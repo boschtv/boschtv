@@ -17,10 +17,9 @@ import css from './Home.module.css'
 /**
  * The Home tab: a few titles to start with at the top, then the TV app's rows (Recommender.home), each moved
  * sideways with a finger. The words in the top line choose films or series only (the TV app's Movies and
- * Series tabs) or open the genres.
+ * Series tabs).
  */
 export function HomeTab(p: { toTop: number }): JSX.Element {
-  const nav = useNav()
   const [kind, setKind] = useState<number | null>(null)
   const rows = useHomeRows(kind, null)
   const [scrolled, setScrolled] = useState(false)
@@ -29,7 +28,6 @@ export function HomeTab(p: { toTop: number }): JSX.Element {
     <Scroller tabs toTop={p.toTop} onScroll={(top) => setScrolled(top > 8)}>
       <TabTop scrolled={scrolled}>
         <KindWords kind={kind} setKind={setKind} />
-        <TopTab label={t('tab_genres')} onTap={() => nav.open({ kind: 'genres' })} />
       </TabTop>
       <HomeFeed rows={rows} />
     </Scroller>
@@ -98,41 +96,14 @@ const HomeFeed = memo(function HomeFeed(p: { rows: readonly HomeRow[] | null }):
   )
 })
 
+const pageName = (subscription: number, profile: number | string, kind: number | null, service: Service | null, kids: boolean) =>
+  's' + subscription + '-p' + profile + '-' + (kind ?? 'all') + '-' + (service?.name ?? 'any') + '-' + (kids ? 'kids' : 'main')
+
 /**
  * The rows for [kind] (null: films and series) and [service] (null: all of them), as the TV app's HomeScreen
  * gets them: the ones of the last visit at once (HomeCache), then fresh ones, again whenever the catalog or
  * what was watched changes.
  */
-/** Home's rows as they are now (or as last kept): nothing is worked out for whoever asks. */
-function useKeptRows(): readonly HomeRow[] {
-  const c = useContainer()
-  const kids = useFlow(c.profiles.active)?.kids ?? false
-  const [rows, setRows] = useState<readonly HomeRow[]>([])
-  useLaunched(
-    async (s) => {
-      const name = pageName(c.subscription, await s.guard(c.profiles.id()), null, null, kids)
-      setRows(c.homeRows.get(name) ?? (await s.guard(c.homeCache.load(name))) ?? [])
-    },
-    [kids],
-  )
-  return rows
-}
-
-/** What is popular, for the Search tab. */
-export function usePopular(): readonly Card[] {
-  const rows = useKeptRows()
-  return useMemo(() => (rows.find((r) => r.id === 'top') ?? rows.find((r) => r.id === 'top10-films'))?.cards ?? [], [rows])
-}
-
-/** Every title Home shows, for the genres' pictures. */
-export function useHomeCards(): readonly Card[] {
-  const rows = useKeptRows()
-  return useMemo(() => rows.flatMap((r) => r.cards), [rows])
-}
-
-const pageName = (subscription: number, profile: number | string, kind: number | null, service: Service | null, kids: boolean) =>
-  's' + subscription + '-p' + profile + '-' + (kind ?? 'all') + '-' + (service?.name ?? 'any') + '-' + (kids ? 'kids' : 'main')
-
 function useHomeRows(kind: number | null, service: Service | null): readonly HomeRow[] | null {
   const c = useContainer()
   const catalogVersion = useFlow(c.sync.version)
@@ -260,7 +231,7 @@ export const HomeRowView = memo(function HomeRowView(p: { row: HomeRow }): JSX.E
   const nav = useNav()
   const row = p.row
   const more = row.more
-  const onMore = row.id === CALENDAR_ROW ? () => nav.open({ kind: 'browse', args: new BrowseArgs(row.title, new TitleQuery(), false, null, null, true) }) : more ? () => nav.open({ kind: 'browse', args: new BrowseArgs(row.title, more.copy({ limit: 60 })) }) : null
+  const onMore = row.id === CALENDAR_ROW ? () => nav.open({ kind: 'browse', args: new BrowseArgs(row.title, new TitleQuery(), null, null, true) }) : more ? () => nav.open({ kind: 'browse', args: new BrowseArgs(row.title, more.copy({ limit: 60 })) }) : null
   if (row.style === RowStyle.SERVICES) {
     if (row.services.length === 0) return null
     return (

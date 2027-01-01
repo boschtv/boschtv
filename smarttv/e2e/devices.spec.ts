@@ -37,7 +37,8 @@ async function connect(page: Page): Promise<void> {
   await page.route(/opensubtitles/i, (route) => route.fulfill({ status: 503, body: '' }))
 }
 
-const focused = (page: Page) => page.evaluate(() => (document.querySelector('[data-focused]') as HTMLElement | null)?.innerText ?? null)
+/** What the remote is on: the first line of it, without what a line of a list says underneath. */
+const focused = (page: Page) => page.evaluate(() => (document.querySelector('[data-focused]') as HTMLElement | null)?.innerText.split('\n')[0] ?? null)
 const press = async (page: Page, key: string, n = 1) => {
   for (let i = 0; i < n; i++) {
     await page.keyboard.press(key)
@@ -71,8 +72,8 @@ const loggedIn = (page: Page) => expect(page.getByTestId('bench-source')).toBeVi
 async function openDevices(page: Page): Promise<void> {
   await page.goto('/#bench/settings?sync=1')
   await page.reload()
-  await expect.poll(() => focused(page), { timeout: 60_000 }).toBe('Subscription')
-  await press(page, 'ArrowDown')
+  await expect.poll(() => focused(page), { timeout: 60_000 }).toBe('What you want to see')
+  for (let i = 0; i < 6 && (await focused(page)) !== 'Your devices'; i++) await press(page, 'ArrowDown')
   expect(await focused(page)).toBe('Your devices')
   await press(page, 'ArrowRight')
 }
@@ -99,6 +100,9 @@ test('two TVs: the first shares, the second comes in by logging in, a removed on
 
   // The recovery code brings a third one in when the login does not: here nobody has the new app yet.
   await choose(a, 'ArrowDown', 'Make a recovery code')
+  // Its panel, with the same words on the button.
+  await a.waitForTimeout(400)
+  await press(a, 'Enter')
   await expect(a.getByText(/Write this code down/)).toBeVisible()
   const recovery = await a.locator('[class*="codeLong"]').innerText()
   await a.screenshot({ path: SHOTS + 'tv-code.png' })
@@ -125,8 +129,11 @@ test('two TVs: the first shares, the second comes in by logging in, a removed on
   // Taken out on A: B says so, and still has everything.
   await openDevices(a)
   await expect(a.getByText(/Last used/)).toHaveCount(2)
-  await choose(a, 'ArrowUp', 'Remove')
-  expect(await focused(a)).toMatch(/Sure/)
+  const onOther = () => a.locator('[data-focused]').getByText(/Last used/).count()
+  for (let i = 0; i < 5 && (await onOther()) === 0; i++) await press(a, 'ArrowDown')
+  await press(a, 'Enter')
+  await expect.poll(() => focused(a)).toMatch(/^Remove /)
+  await a.screenshot({ path: SHOTS + 'tv-remove.png' })
   await press(a, 'Enter')
   await expect(a.getByText(/Last used/)).toHaveCount(1)
   await openDevices(b)
@@ -220,11 +227,12 @@ test('a server out of reach is in nobody\u2019s way when logging in', async ({ b
   down = false
   await press(page, 'Enter')
   await expect(page.getByText('This device', { exact: true })).toBeVisible({ timeout: 15_000 })
-  await expect.poll(() => focused(page)).toBe('Make a recovery code')
-  // Stopping asks twice, and ends where it can be turned on again.
+  await expect(page.locator('[data-focused]')).toContainText('This device')
+  // Stopping says what stays and starts on the way out; it ends where it can be turned on again.
+  await choose(page, 'ArrowDown', 'Stop syncing')
+  await expect.poll(() => focused(page)).toBe('Cancel')
+  await page.screenshot({ path: SHOTS + 'tv-stop.png' })
   await choose(page, 'ArrowDown', 'Stop syncing on this device')
-  expect(await focused(page)).toMatch(/Sure/)
-  await press(page, 'Enter')
   await expect.poll(() => focused(page)).toBe('Sync with other devices')
   await page.context().close()
 })

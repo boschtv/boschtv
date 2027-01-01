@@ -1,6 +1,7 @@
 /**
  * ui/CardMenu.kt: holding OK on a film or series: what can be done with it without opening its page
- * (play it, put it on My List, say whether you like it; in Continue watching, take it out of there).
+ * (play it, put it on My List, say whether you like it, tick off a series seen before; in Continue watching, take it
+ * out of there).
  * The tile gets the remote back when the menu closes.
  */
 import { useEffect, useState } from 'react'
@@ -15,6 +16,7 @@ import { KIND_SERIES, type Card } from './components/types'
 import type { Sym } from './Sym'
 import { t } from './Texts'
 import { SidePanel } from './Notifications'
+import { WatchedPanel, type WatchedLibrary } from './WatchedPanel'
 
 export const CardMenu = {
   shown: new MutableStateFlow<CardMenuShown | null>(null),
@@ -32,7 +34,7 @@ export interface CardMenuShown {
 }
 
 /** What the menu reads and changes in the profile's library (data/Library.kt, ported with the data layer). */
-export interface CardMenuLibrary {
+export interface CardMenuLibrary extends WatchedLibrary {
   inList(key: string): Promise<boolean>
   rating(key: string): Promise<boolean | null>
   toggleList(key: string): Promise<boolean>
@@ -60,6 +62,7 @@ function CardMenuPanel(p: { shown: CardMenuShown; nav: CardMenuNav; library: Car
   const [inList, setInList] = useState<boolean | null>(null)
   const [liked, setLiked] = useState<boolean | null>(null)
   const [ready, setReady] = useState(false)
+  const [marking, setMarking] = useState(false)
   useEffect(() => {
     scope.launch(async (sc) => {
       const l = await sc.guard(lib.inList(card.key))
@@ -110,6 +113,7 @@ function CardMenuPanel(p: { shown: CardMenuShown; nav: CardMenuNav; library: Car
       },
     },
   ]
+  if (card.kind === KIND_SERIES) lines.push({ label: t('mark_watched'), icon: 'Check', run: () => setMarking(true) })
   if (inContinue) {
     lines.push({
       label: t('remove_from_continue'),
@@ -123,10 +127,11 @@ function CardMenuPanel(p: { shown: CardMenuShown; nav: CardMenuNav; library: Car
     })
   }
   const first = useFocusRequester()
+  if (marking) return <WatchedPanel key="watched" library={lib} titleKey={card.key} name={card.title} onDone={() => close()} />
   const kind = t(card.kind === KIND_SERIES ? 'kind_series' : 'kind_movie')
   const subtitle = [kind, card.year != null ? String(card.year) : null].filter((x) => x != null).join(' · ')
   return (
-    <SidePanel title={card.title} onDone={() => close()} subtitle={subtitle} first={first} ready={ready} icon={card.kind === KIND_SERIES ? 'List' : 'Movie'}>
+    <SidePanel key="menu" title={card.title} onDone={() => close()} subtitle={subtitle} first={first} ready={ready} icon={card.kind === KIND_SERIES ? 'List' : 'Movie'}>
       {lines.map((l, i) => (
         <ChoiceRow
           key={l.label}

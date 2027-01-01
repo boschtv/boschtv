@@ -1,23 +1,119 @@
+.aside {
+  transition: opacity 0.2s;
+}
+
+/* Another part of the page is being reordered. */
+.away {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
 .choices {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  width: 100%;
 }
 
-.choices > * + * {
-  margin-top: 8dp;
+.title {
+  color: var(--ink-text);
 }
 
-/* Android's FlowRow: 6 dp between the buttons and between the lines (each carries its own margin). */
+.hintBox {
+  position: relative;
+  margin-top: 2dp;
+}
+
+.hint {
+  display: block;
+  color: var(--ink-muted);
+}
+
+.how {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  color: var(--ink-text);
+}
+
+.unseen {
+  visibility: hidden;
+}
+
+.line {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  width: 100%;
+  margin-top: 10dp;
+}
+
+/* Android's FlowRow: 8 dp between the tiles and between the lines (each carries its own margin). */
 .flow {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
-  margin-right: -6dp;
-  margin-bottom: -6dp;
+  margin-bottom: -8dp;
 }
 
-.flow > * {
-  margin-right: 6dp;
-  margin-bottom: 6dp;
+.spot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-right: 8dp;
+  margin-bottom: 8dp;
+  transition:
+    transform 0.25s ease-out,
+    opacity 0.2s;
+}
+
+.held {
+  padding: 0 4dp;
+  position: relative;
+  z-index: 1;
+}
+
+.dimmed {
+  opacity: 0.45;
+}
+
+.tile {
+  height: 34dp;
+}
+
+.tileBox {
+  height: 100%;
+  padding: 0 11dp;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.n {
+  font-weight: 400;
+  opacity: 0.65;
+}
+
+.name {
+  margin-left: 8dp;
+  font-weight: 600;
+}
+
+.tag {
+  margin-left: 8dp;
+  color: var(--ink-accent-soft);
+}
+
+.turn {
+  display: flex;
+  color: var(--ink-text);
+}
+
+.remove {
+  padding-top: 6dp;
 }

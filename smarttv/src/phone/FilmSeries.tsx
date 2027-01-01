@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Card } from '../data/Catalog'
 import { ContentIds, type ProgressEntity } from '../data/db/UserDatabase'
+import { SeriesList } from '../data/SeriesList'
 import { useFlow, useLaunched } from '../kit/hooks'
 import { Playback } from '../player/Playback'
 import { useContainer } from '../ui/Components'
@@ -9,9 +10,6 @@ import { format, plural, t, Texts } from '../ui/Texts'
 import { useNav } from './nav'
 import { Button, Edge, Empty, firstPicture, Icon, Loading, PageBar, Picture, PictureTop, Progress, Scroller } from './parts'
 import css from './FilmSeries.module.css'
-
-/** What TMDB puts behind the name of every film series; the page says it is one already. */
-const SUFFIX = /[\s:–-]+(collection|collectie|filmreihe|colección|saga|koleksiyonu|\[seri\])$/i
 
 /**
  * A film series as a place of its own, like a series' page: the picture of the film you are at melting into the
@@ -27,7 +25,7 @@ export function FilmSeriesPage(p: { id: number }): JSX.Element {
   useLaunched(
     async (s) => {
       const [name, films] = await s.guard(c.recommender.seriesFilms(p.id))
-      setSeries({ name: name.replace(SUFFIX, '') || name, films })
+      setSeries({ name: SeriesList.shortName(name), films })
     },
     [p.id],
   )
@@ -54,7 +52,7 @@ export function FilmSeriesPage(p: { id: number }): JSX.Element {
     return it !== undefined && !it.finished && it.positionMs > 0 ? it : null
   }
   // The film being watched, else the first not seen yet, else the first again.
-  const at = films.find((f) => started(f) !== null) ?? films.find((f) => of(f)?.finished !== true) ?? films[0]!
+  const at = films[SeriesList.at(films.map((f) => f.key), Array.from(seen.values()))]!
   const half = started(at)
   const picture = firstPicture(at.backdrop, at.altBackdrop, ...films.map((f) => f.backdrop), at.poster)
   const years = films.map((f) => f.year).filter((y): y is number => y !== null)

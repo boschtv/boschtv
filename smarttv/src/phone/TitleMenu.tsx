@@ -10,6 +10,7 @@ import type { Card } from '../data/Catalog'
 import { useNav } from './nav'
 import { Sheet, SheetLine } from './parts'
 import { titleMenu } from './heldTitle'
+import { WatchedLines } from './WatchedLines'
 
 /** Holding a poster or a tile, or the dots beside one: what can be done with it, the TV's menu (ui/CardMenu.tsx) as a sheet. */
 export function TitleMenu(): JSX.Element | null {
@@ -24,6 +25,7 @@ function TitleSheet(p: { card: Card; row?: string }): JSX.Element {
   const scope = useScope()
   const [inList, setInList] = useState(false)
   const [liked, setLiked] = useState<boolean | null>(null)
+  const [marking, setMarking] = useState(false)
   useLaunched(
     async (s) => {
       setInList(await s.guard(c.library.inList(card.key)))
@@ -45,6 +47,13 @@ function TitleSheet(p: { card: Card; row?: string }): JSX.Element {
   }
   // A film series is no title of its own.
   const series = SeriesList.idOf(card.key) !== null
+  if (marking) {
+    return (
+      <Sheet title={t('mark_watched')} subtitle={card.title} onClose={close}>
+        <WatchedLines titleKey={card.key} />
+      </Sheet>
+    )
+  }
   return (
     <Sheet title={card.title} subtitle={[t(card.kind === KIND_SERIES ? 'kind_series' : 'kind_movie'), card.year?.toString(), card.label].filter((x) => !!x).join(' · ')} onClose={close}>
       {series ? null : <SheetLine icon="PlayArrow" label={t('play')} onTap={then(() => Playback.title(card.key))} />}
@@ -62,6 +71,7 @@ function TitleSheet(p: { card: Card; row?: string }): JSX.Element {
           />
           <SheetLine icon="ThumbUp" label={t('like')} on={liked === true} onTap={rate(true)} />
           <SheetLine icon="ThumbDown" label={t('dislike')} on={liked === false} onTap={rate(false)} />
+          {card.kind === KIND_SERIES ? <SheetLine icon="Check" label={t('mark_watched')} testId="mark-watched" onTap={() => setMarking(true)} /> : null}
         </>
       )}
       {p.row === 'continue' || (!series && card.progress != null) ? (

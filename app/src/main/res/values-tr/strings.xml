@@ -48,7 +48,6 @@
     <string name="choose_service">Yayın servisi seçin</string>
     <string name="what_to_watch">Ne izlemek istersiniz?</string>
     <string name="catalog_updating">Katalog güncelleniyor… %%%1$d</string>
-    <string name="all_years">Tüm yıllar</string>
     <string name="years_2010s">2010\'lar</string>
     <string name="years_2000s">2000\'ler</string>
     <string name="years_1990s">1990\'lar</string>
@@ -57,7 +56,6 @@
     <string name="filter_sort">Sırala</string>
     <string name="filter_year">Yıl</string>
     <string name="filter_genres">Türler</string>
-    <string name="filter_mixes">Karışımlar</string>
     <string name="n_chosen">%1$d seçildi</string>
     <string name="all_genres">Tüm türler</string>
     <string name="nothing_found_filter">Bu seçimlerle sonuç bulunamadı.</string>
@@ -68,7 +66,6 @@
     <string name="sort_top">Popüler</string>
     <string name="search_prompt">Ne izlemek istersiniz?</string>
     <string name="search_in">%1$s içinde ara</string>
-    <string name="search_hint">Film, dizi ve TV ara</string>
     <string name="key_space">Boşluk</string>
     <string name="key_delete">Sil</string>
     <string name="key_clear">Temizle</string>
@@ -105,17 +102,14 @@
     <string name="version_other">Diğer sürüm</string>
     <string name="version_multi">Birden çok dil</string>
     <string name="version_copy">Diğer kopya</string>
-    <string name="settings_changed">Değiştirildi. Katalog yeniden oluşturuluyor.</string>
     <string name="subscription">Abonelik</string>
     <string name="server">Sunucu</string>
     <string name="user">Kullanıcı</string>
-    <string name="valid_until">Geçerlilik sonu</string>
     <string name="trial_suffix">%1$s (deneme)</string>
     <string name="unknown">bilinmiyor</string>
     <string name="screens">Eşzamanlı ekran</string>
     <string name="catalog">Katalog</string>
     <string name="failed_msg">Başarısız: %1$s</string>
-    <string name="last_updated">Son güncelleme: %1$s</string>
     <string name="not_updated">Henüz güncellenmedi</string>
     <string name="update_catalog">Şimdi güncelle</string>
     <string name="auto_updates">Güncellemeler günde birkaç kez kendiliğinden yapılır.</string>
@@ -338,7 +332,7 @@
     <string name="reorder_move">Sol ve sağ tuşlarıyla taşı, bırakmak için OK tuşuna bas.</string>
     <string name="reorder_drag">Bir profili yeni yerine sürükle.</string>
     <string name="kids_profile">Çocuk profili</string>
-    <string name="kids_profile_hint">Ana Sayfa, Filmler, Diziler ve Türler yalnızca çocuklara yönelik içerik gösterir.</string>
+    <string name="kids_profile_hint">Ana Sayfa, Filmler, Diziler ve arama yalnızca çocuklara yönelik içerik gösterir.</string>
     <string name="save">Kaydet</string>
     <string name="cancel">İptal</string>
     <string name="delete_profile">Profili sil</string>
@@ -369,7 +363,6 @@
     <string name="films_and_series">Filmler ve diziler</string>
     <string name="add_subscription">Abonelik ekle</string>
     <string name="add_subscription_title">Başka bir IPTV aboneliği ekle</string>
-    <string name="switch_to">%1$s aboneliğine geç</string>
     <string name="forget">Unut</string>
     <string name="building_catalog">Kataloğunuz oluşturuluyor</string>
     <string name="key_speak">Konuş</string>
@@ -757,9 +750,6 @@
     <string name="countries_hint">Canlı TV bu ülkelerin kanallarını bu sırayla gösterir.</string>
     <string name="sport_only">Yalnızca spor</string>
     <string name="add_choice">Ekle</string>
-    <string name="remove_choice">Kaldır</string>
-    <string name="other_languages">Diğer diller</string>
-    <string name="more_countries">Daha fazla ülke</string>
     <string name="version_audio">Ses: %1$s</string>
     <string name="version_dubbed_in">%1$s (dublaj)</string>
     <string name="version_subs_in">%1$s altyazılı</string>

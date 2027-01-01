@@ -20,7 +20,7 @@
 ### Tabs and top bar
 | Feature | Where | Port |
 | --- | --- | --- |
-| Tabs in order: logo/service button, Search (icon only), Home, Movies, Series, Genres, My List; then (right side) Live TV (icon and label), Notifications bell (icon), Settings (icon), profile picture | MainActivity.kt: TopBar, Tab | same |
+| Tabs in order: logo/service button, Search (icon only), Home, Movies, Series, My List; then (right side) Live TV (icon and label), Notifications bell (icon), Settings (icon), profile picture | MainActivity.kt: TopBar, Tab | same |
 | Live TV sits apart on the right side but is an ordinary tab | MainActivity.kt: TopBar | same |
 | Bar is 48 dp from the screen sides, 20 dp from the top, items 4 dp apart; a soft black gradient (60% to 30% to clear) 104 dp tall sits behind it so it stays readable over bright art | MainActivity.kt: TopBar | same |
 | The first item of the bar is the logo; left from it jumps to the profile picture (last), right from the profile picture jumps to the logo (bar wraps) | MainActivity.kt: TopBar (firstItem/lastItem) | same |
@@ -35,8 +35,8 @@
 | A small 9 dp accent dot on the Settings icon says a new version is waiting (nothing interrupts) | MainActivity.kt: TopBar (updateWaiting) | platform: app-store update status (the TV store updates web apps itself; dot likely not needed) |
 | Selected tab: Search and the icon tabs show the active state; the profile button has no ring and does not scale (40 dp, 12 dp corners, own focus ring) | MainActivity.kt: ProfileButton | same |
 | Profile button has the accessible label "<name>, Switch profile" | MainActivity.kt: ProfileButton | same |
-| Tabs by what they show: Home (all rows), Movies (movie rows), Series (series rows), Genres (browse grid with genre filters), My List (browse grid), Search, Settings, Live TV | MainActivity.kt: Main (when(tab)) | same |
-| Kids profile: Home, Movies, Series and Genres only show children's titles (Genres starts with the kids genre held apart from the filters); there is no Kids tab | MainActivity.kt: Main (kids) | same |
+| Tabs by what they show: Home (all rows), Movies (movie rows), Series (series rows), My List (browse grid), Search (typing and filters in one page), Settings, Live TV | MainActivity.kt: Main (when(tab)) | same |
+| Kids profile: Home, Movies, Series and Search only show children's titles; there is no Kids tab | MainActivity.kt: Main (kids) | same |
 
 ### Streaming-service scope (logo button and picker)
 | Feature | Where | Port |
@@ -47,7 +47,7 @@
 | Picker is a 6-column grid: first "All" (logo on accent colour, 88 dp tile, 23 dp corners) then every streaming service in the catalog, label under each (one line, ellipsis) | MainActivity.kt: ScopePicker | same |
 | Focus starts on the current scope's tile in the picker (after 80 ms, once the list is loaded) | MainActivity.kt: ScopePicker | same |
 | The current scope's label is bright, the others muted | MainActivity.kt: ScopePicker | same |
-| Choosing a service (or All) limits Home, Movies, Series, Genres and Search to it, goes to the Home tab and closes the picker | MainActivity.kt: Main (ScopePicker onPick) | same |
+| Choosing a service (or All) limits Home, Movies, Series and Search to it, goes to the Home tab and closes the picker | MainActivity.kt: Main (ScopePicker onPick) | same |
 | Opening a service from a services row on Home does the same: scope set, Home tab, all open pages closed | MainActivity.kt: Main (nav.openService) | same |
 | Back with the picker open closes it with no change | MainActivity.kt: Main (BackHandler picker) | same |
 | In a service scope the hero eyebrow leaves out the service name | Home.kt: HomeScreen (showService = service == null) | same |
@@ -224,7 +224,7 @@
 | --- | --- | --- |
 | Holding OK on a poster, wide or grid tile opens a floating panel on the right, over a 40% dark scrim; titled with the film/series title, subtitle "Movie · 2023" or "Series · 2023", with a list icon (series) or movie icon | CardMenu.kt: CardMenuHost, Notifications.kt: SidePanel | same |
 | Panel is 360 dp wide (28 dp from the screen edge), lines 3 dp apart | Notifications.kt: SidePanel | same |
-| Lines in order: Play (shows "where you are" label under it when the title has progress), More info, My List (a switch, on if on the list), "I like this" (switch), "Not for me" (switch), and "Remove from Continue watching" only for Continue watching tiles or titles with progress | CardMenu.kt: CardMenuHost | same |
+| Lines in order: Play (shows "where you are" label under it when the title has progress), More info, My List (a switch, on if on the list), "I like this" (switch), "Not for me" (switch), "Mark as watched" only for series (opens the seasons, see WatchedPanel.kt), and "Remove from Continue watching" only for Continue watching tiles or titles with progress | CardMenu.kt: CardMenuHost | same |
 | Play starts the title (resume) and closes the menu; More info opens the title page; both close the menu without giving focus back | CardMenu.kt | same |
 | My List, like and not-for-me toggle at once and keep the menu open; like and not-for-me exclude each other (choosing one clears the other; choosing it again clears it) | CardMenu.kt | same |
 | "Remove from Continue watching" hides the title from the row (history is not erased) and closes the menu | CardMenu.kt: removeFromContinue | same |
@@ -258,54 +258,47 @@
 | First focus is the first line (first Enabled line, else first reminder, else first recent) | Notifications.kt: NotificationsPanel (first) | same |
 | Notifications and reminders are only delivered while the app is open (alerts need the app running) | Notices.kt | platform: no work while closed; push notifications are not possible in a web TV app |
 
-### Browse grids: Genres tab, My List, "See all", actor page - Browse.kt
+### Browse grids: My List, "See all", actor page - Browse.kt
 | Feature | Where | Port |
 | --- | --- | --- |
-| One screen serves the Genres tab (with a filter rail), My List, "See all" from a row and an actor's page (these without a rail) | Browse.kt: BrowseScreen | same |
+| One screen serves My List, "See all" from a row and an actor's page; choosing by genre or year is done in Search | Browse.kt: BrowseScreen | same |
 | Page background is the poster-colour gradient (PageTint) and changes as focus moves over posters; content starts 84 dp from the top (under the top bar) | Browse.kt: BrowseScreen, HeroArt.kt: PageTint | same |
-| Heading (28 sp bold): with the rail, "<genres or mix> . <year> . <service>" (genres joined with " + "; "All genres" when none); without the rail, the row title ("My List", the row name) | Browse.kt: BrowseScreen | same |
+| Heading (28 sp bold): the row title ("My List", the row name) | Browse.kt: BrowseScreen | same |
 | Next to the heading, the count in muted text: "N titles" ("1 title") once known | Browse.kt: n_titles | same |
-| No results: "Nothing found with these choices." under the heading | Browse.kt: nothing_found_filter | same |
-| Grid of posters 118 x 177 dp, columns as many as fit (adaptive), 12 dp across and 16 dp down, 22 dp above, 64 dp below, left padding 16 dp with the rail or 48 dp without | Browse.kt: LazyVerticalGrid | same |
+| Grid of posters 118 x 177 dp, columns as many as fit (adaptive), 12 dp across and 16 dp down, 22 dp above, 64 dp below, left padding 48 dp | Browse.kt: LazyVerticalGrid | same |
 | One selection ring for the whole grid that slides from the tile you leave to the tile you land on (160 ms, fast-out-slow-in) and stays on the tile while the grid scrolls; first appearance snaps; the ring fades in/out over 120 ms | Components.kt: RingHostBox, RingHost | same |
 | Grid tiles do not grow; they are posters (no wide-on-focus in a grid) with the New badge | Browse.kt, Components.kt: PosterCard | same |
 | Pages of 60 titles; the next page loads when focus is within the last 14 tiles; a short page ends the list | Browse.kt: PAGE, itemsIndexed | same |
 | Fixed lists (My List, actor titles) show everything at once, no paging | Browse.kt: fixed | same |
 | My List refreshes when the list changes (add/remove from a card menu) | MainActivity.kt: MyList | same |
 | Opening a poster opens its title page; hold OK opens the card menu | Browse.kt: PosterCard | same |
-| With the rail (Genres tab): focus starts on the first genre ("Action") after 150 ms | Browse.kt: firstFilter | same |
-| Without a rail: focus goes to the first poster as soon as the titles exist (retries for up to 2 s); so Back is not the only thing that works | Browse.kt: firstCard | same |
-| Filter rail 232 dp wide (left padding 48 dp): five collapsible filters, each a 48 dp header with an upper-case small name and the current choice; an up/down arrow shows open or closed; OK opens/closes it | Browse.kt: FilterHeader | same |
-| Rail order: Type (Everything, Movies, Series), Sort (Newest, Highest rated, Year, A-Z), Year, Genres, Combinations | Browse.kt: BrowseScreen | same |
-| Year choices: All years, this year, last year, the year before, "2020 - <three years ago>", 2010s, 2000s, 1990s, Older (up to 1989) | Browse.kt: yearChoices | same |
-| Genres section is open when the page opens; the others start closed; only one section is open at a time | Browse.kt: open | same |
-| Choosing a Type, Sort, Year or Combination closes its section and puts focus on its header; choosing Newest also puts the Dutch listing first | Browse.kt: pick | same |
-| Genres are multi-choice: each OK adds or removes the genre (titles must have all chosen genres) and the section stays open; the header shows "N chosen" or "Everything" | Browse.kt: genres | same |
-| Genre list shows every genre in the app's order (Action, Adventure, Comedy, Drama, Thriller, Crime, Romance, Science fiction, Fantasy, Horror, Mystery, Family, Kids, Animation, Anime, Documentary, History, War, Western, Music, Reality, Sport) | Browse.kt, Taxonomy.kt: Genre | same |
-| Combinations: one of 11 ready-made pairs (e.g. Romantic comedy, Crime thriller) as a single choice; choosing the active pair clears it; the header shows the pair name or a dash | Browse.kt, Taxonomy.kt: Mix | same |
-| Chosen options show as selected pills (filled) in their lists | Browse.kt: Pill selected | same |
-| On the Genres tab, a service scope limits the grid; a Kids profile starts with only children's titles that the genre filters cannot undo | MainActivity.kt: Tab.GENRES | same |
+| Focus goes to the first poster as soon as the titles exist (retries for up to 2 s); so Back is not the only thing that works | Browse.kt: firstCard | same |
 | Back from a "See all" or actor page fades the page out and returns to the row it came from | MainActivity.kt | same |
 
 ### Search - Search.kt
 | Feature | Where | Port |
 | --- | --- | --- |
-| Left 300 dp: an on-screen keyboard with the typed text above it (28 sp, or the hint in muted text while empty); right: results grid | Search.kt: SearchScreen, SearchKeyboard | same |
-| Hint text "Search films, series and TV" (or "Search <service>" inside a service scope) | strings.xml: search_hint, search_in | same |
+| One page to look for something: type a name, choose type, genres and years, or both at once. Left 248 dp: the text field with either the filters or the keyboard under it; right: five posters of 104 dp beside each other, 16 dp apart; the page starts 88 dp from the top | Search.kt: SearchScreen | same |
+| Opening the page puts focus on the text field after 120 ms. With the remote on it the field is white and says "Press OK to type" (string search_press_ok), otherwise its hint, or "Search <service>" inside a service; a keyboard icon stands at its end | Search.kt: SearchField | same |
+| OK on the field opens the keyboard under it in place of the filters, on its first key; OK on the field again, Back, or going to the titles closes it and the filters come back | Search.kt: typing | same |
+| Filters: Type, Genres, Year, Sort, each a line with an icon and what is set now ("Any", one or two names, else "N chosen"; a ready-made combination by its own name). OK opens its choices in the panel at the right; Back or a single choice returns to the line | Search.kt: Line, FilterPanel | same |
+| Every choice shows how many titles it gives together with the rest that is set. Genres and years take more than one: a title has all chosen genres, and is from one of the chosen years. Only what there is can be chosen | Search.kt: FilterPanel; Catalog.kt: genreCounts, yearCounts, kindCounts | same |
+| Sort: Best match (only with text, and then the default), Newest, Highest rated, Year, A to Z | Search.kt: Line.SORT; Wanted | same |
+| "Clear filters" stands under the lines as soon as a filter or an order is set; the text stays | Search.kt: clear_filters | same |
+| Before anything is asked: a row "Popular now", then every genre the catalog has and the ready-made combinations among them, by name, three beside each other (64 dp high) on a picture of one of their titles. OK on one sets it as the filter and goes to its first title | Search.kt: start, GenreCard; Recommender.kt: genreArt | same |
+| Above the titles a heading that says what is meant and how many there are. 60 titles at a time; the next come in 15 before the end | Search.kt: titles | same |
+| Nothing fits all of it: the page says so, and offers the titles without the filters and the one filter that is in the way; up to 10 titles without the filters stand below. With nothing at all: "Nothing found for "<text>"." | Search.kt: nothing | same |
 | Keyboard: 36 keys, A-Z then 1-0, 6 per row (6 rows), each 38 dp square, 4 dp gaps; focused key is near-white with dark letter; keys type upper-case letters but the query is case-insensitive | Search.kt: SearchKeyboard | same |
 | Left on the first key of a row jumps to the last key of that row (wraps); Right on the last key goes on to the results grid (does not wrap) | Search.kt: rowEnds | same |
 | Bottom row of four 59 x 38 dp keys: Speak (blue mic), Space, Delete (one character), Clear (everything) | Search.kt | same |
 | Another alphabet (Persian, Arabic, Russian, Greek, Hebrew) is there only for who has that language among the languages of films and series, or a country that speaks it among the TV countries (not one for sport only). Then the bottom row starts with one more key that says what it switches to ("فا", "ABC"); with more alphabets it goes through them. Five keys: four of 38 dp, Clear 80 x 38 dp. The typed text stays, the digits are on every keyboard, and each profile gets the alphabet it last used | Alphabet.kt: offered, chosen; Search.kt: SearchKeyboard; Prefs.kt: keyboards | same |
 | Persian, Arabic and Hebrew letters run from right to left (the first letter is at the right, and there the remote starts); the digits count from left to right | Alphabet.kt: rows, first | same |
 | Speak starts the TV's own speech recognition (free-form, in the language of the alphabet on the keys; with A to Z the first content language without an alphabet of its own, prompt "What do you want to watch?") and puts the first result in the box | Search.kt: voice | platform: speech recognition / voice remote (webOS, Tizen and VIDAA each have different voice APIs; may be absent) |
-| Opening the Search tab puts focus on the "A" key after 120 ms | Search.kt: firstKey | same |
 | Returning focus into the keyboard goes to the key it was on, else "A" | Search.kt: focusRestorer | same |
-| Results update as you type: nothing below 2 characters; after 180 ms (typing pauses) up to 60 titles matching the folded text (accents/case ignored), limited to the service scope; no genre exclusions (sport and kids titles are found) | Search.kt, Catalog.kt: search | same |
+| Results follow while typing: from 2 characters, after 180 ms, on the folded text (accents/case ignored), limited to the service scope; a filter works at once. A Kids profile only finds children's titles | Search.kt, Catalog.kt: find; Wanted | same |
 | Text in Persian, Arabic, Hebrew, Greek or Russian letters is matched on the title as the provider wrote it, with the spelling rules of 6-catalog-rules.md | Catalog.kt: search; SearchText.kt | same |
-| Titles appear as a poster grid (118 x 177 dp) with the sliding ring, 28 dp from the keyboard; the page colour follows the poster in focus | Search.kt | same |
-| Outside a service scope live TV is searched too (after 200 ms, 2 or more letters): a section "Channels" (number, logo, name, what is on now), then "On now", "Later", "Watch again" with up to 10 rows each, shown above the titles (they arrive after the films: while the remote is not in the results the list scrolls back to the top so "On now" shows, with the remote on a result it stays put); OK on a channel plays it live, OK on a programme opens its programme page | Search.kt: rememberLiveHits, liveRows; LiveSearch.kt | same |
-| When both live results and titles are shown, a heading "Films and series" separates them | Search.kt | same |
-| No results (2+ letters): "Nothing found for "<text>"." (in a service scope, or when live search also has none) | Search.kt: nothing_found_for | same |
+| The sliding ring and the page colour follow the poster or genre in focus | Search.kt: RingHostBox, PageTint | same |
+| Outside a service scope, and without a filter, live TV is searched too (after 200 ms, 2 or more letters) and stands above the titles under "Live TV": channels and what is on now, then "Later" and "Watch again", two beside each other. With titles below it only the first four, and "Show all N". They arrive after the films: while the remote is not in the results the list goes back to the top. OK on a channel plays it live, OK on a programme opens its page | Search.kt: rememberLiveHits, live; LiveSearch.kt | same |
 | An assistant voice search ("search for X on BoschTV") fills X into the box and shows results straight away | MainActivity.kt: searchFor | platform: voice assistant deep link |
 | Inside a service scope the search is limited to that service and skips live TV | Search.kt: service | same |
 
@@ -324,10 +317,9 @@
 | --- | --- | --- | --- | --- | --- |
 | Whole app / Home, Movies, Series | First tile of the first row (60 ms after rows load); tile left from when coming back | At the first tile of a non-looping row: stays; looping row: first tile stays, further in it goes round; wide-"continue" same | Last tile of a non-looping row (and the services row): stays; looping rows have no end | From the first row: to the top bar's item of the current tab (bar is shown again); from other rows: to the row above (remembered tile) | To the next row, landing on that row's remembered tile (or its first) |
 | Top bar | The item of the current tab (when coming up from the page) | First item (logo) wraps to the profile picture | Profile picture wraps to the logo | Nothing (top of screen) | Back into the page content (last tile or the first) |
-| Genres tab (rail) | First genre in the rail | Rail: stays; grid first column: to the rail | Rail: to the grid; grid: stays at the last column | Rail first header: top bar; grid first row: top bar | Rail: next header or option; grid: next row, loading more near the end |
-| My List / See all / actor page (no rail) | First poster | First column stays | Last column stays | First row: top bar (My List, tab) or nothing on a layer page (the bar is hidden under layers) | Next grid row |
-| Search | "A" key | First key of a row wraps to last key of the row | Last key of a row: results grid | Keyboard top row: top bar | Down through rows; bottom row of four keys has nothing below |
-| Search results | First result is reached from the keyboard's right edge | First column: back to the keyboard | Stays | First row: top bar | Next row |
+| My List / See all / actor page | First poster | First column stays | Last column stays | First row: top bar (My List, tab) or nothing on a layer page (the bar is hidden under layers) | Next grid row |
+| Search | The text field | Keyboard: first key of a row wraps to the last key of the row | The titles or genres; on the keyboard from the last key of a row | From the field: top bar | The filters, or the keyboard once it is open |
+| Search results | First title after choosing a genre on the page; else from the left part | First column: back to the field, or the line left from | Stays | First row: top bar | Next row, loading more near the end |
 | Scope picker (logo) | Current scope's tile | Stays within the grid | Stays within the grid | Stays in the panel (focus trapped) | Stays in the panel |
 | Notifications panel / card menu | First line (after 80 ms) | Trapped in panel | Trapped | Previous line; at the first line stays | Next line; at the last line stays |
 | Update window | "Update now" | Between the two buttons | Between the two buttons | Trapped | Trapped |
@@ -374,7 +366,7 @@
 - Page tint: saturation max 0.6, lightness 0.11, change over 600 ms (HeroArt.kt: darkTint, rememberTint)
 - Preview: starts after 2500 ms of rest, plays 30 s, resumes 3 s before saved position or starts at 240 000 ms (INTRO_SKIP_MS Home.kt:288), volume 0.5, fades in 500 ms; letterbox probes at 1.5/3.5/5 s, max crop 20%
 - PAGE = 60 (Browse.kt:47): titles per page in a grid; next page when within the last 14 tiles
-- Search: min 2 characters, 180 ms title delay, 200 ms live delay, max 60 titles, 10 live rows per section, keyboard 38 dp keys, 300 dp keyboard column (Search.kt)
+- Search: min 2 characters, 180 ms title delay, 200 ms live delay, 60 titles a page, 4 live results above the titles, keyboard 38 dp keys, 248 dp left column (Search.kt)
 - Colours (Theme.kt:18-26): Bg #0A0D22, Surface #141A40, SurfaceHi #1E275C, Line #2A3468, Accent #3B6CFF, AccentSoft #B9BEFF, Text #F1F0FF, Soft #C4C8E6, Muted #9098B8
 - Font: Geist (weights 400-800). Sizes (Theme.kt:38-48): displayLarge 44/800 -1.2 spacing, displayMedium 34/800 -0.8, headlineLarge 28/700, headlineMedium 22/700, titleLarge 17/700, titleMedium 15/600, bodyLarge 15/400 (22 line), bodyMedium 13/400 (18 line), labelLarge 14/600, labelMedium 12/600 (0.8 spacing), labelSmall 11/700 (1.0 spacing)
 - Wash (non-primary button fill) = white 14% (Components.kt: Wash); focus glow = Accent 70%, 10 dp (6 dp pressed)

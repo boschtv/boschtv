@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type PointerEvent } from 'react'
 import { Profiles } from '../data/Profiles'
 import type { ProfileEntity } from '../data/db/UserDatabase'
 import { preloadEmoji } from '../kit/Emoji'
@@ -12,7 +12,7 @@ import css from './Profiles.module.css'
 
 /**
  * Who's watching: the profiles as a grid of avatars. A tap picks one (the shell starts over for it); "Manage
- * profiles" turns the taps into editing, as the TV's ProfilesScreen. The rules are the TV's (data/Profiles.ts):
+ * profiles" turns the taps into editing, "Reorder" lets a finger drag them, as the TV's ProfilesScreen. The rules are the TV's (data/Profiles.ts):
  * at most Profiles.MAX profiles, names up to Profiles.MAX_NAME, the last profile cannot be deleted.
  */
 export function ProfilesPage(): JSX.Element {
@@ -22,6 +22,7 @@ export function ProfilesPage(): JSX.Element {
   const list = useFlow(c.profiles.all)
   const active = useFlow(c.profiles.active)
   const [managing, setManaging] = useState(false)
+  const [ordering, setOrdering] = useState(false)
   const [editing, setEditing] = useState<ProfileEntity | null>(null)
   // The editor's pictures come from the emoji cache: have them ready before it opens.
   useLaunched(async () => preloadEmoji(Avatars.emoji), [])
@@ -30,10 +31,11 @@ export function ProfilesPage(): JSX.Element {
     return (
       <Scroller>
         <PageBar title={t(editing.id === 0 ? 'new_profile' : 'edit_profile')} />
-        <ProfileEditor start={editing} canDelete={editing.id !== 0 && list.length > 1} onDone={() => setEditing(null)} />
+        <ProfileEditor start={editing} others={list.length > 1} onDone={() => setEditing(null)} />
       </Scroller>
     )
   }
+  if (ordering) return <ReorderPage list={list} onDone={() => setOrdering(false)} />
   return (
     <Scroller>
       <PageBar title={t(managing ? 'manage_profiles' : 'whos_watching')} />
@@ -75,17 +77,108 @@ export function ProfilesPage(): JSX.Element {
       </div>
       <div className={css.manage}>
         <Button label={t(managing ? 'done' : 'manage_profiles')} icon={managing ? 'Check' : 'Edit'} kind="plain" onTap={() => setManaging(!managing)} />
+        {!managing && list.length > 1 ? <Button label={t('reorder')} icon="SwapHoriz" kind="plain" onTap={() => setOrdering(true)} /> : null}
       </div>
       <p className={css.own}>{t('profile_own')}</p>
     </Scroller>
   )
 }
 
+/** The gaps of the grid (`.grid`), pixels. */
+const GAP_X = 12
+const GAP_Y = 20
+const COLUMNS = 2
+
+/** A finger that carries a profile: where it came down, where that profile lay, and how far it has gone. */
+interface Carried {
+  readonly id: number
+  readonly x: number
+  readonly y: number
+  readonly from: number
+  readonly dx: number
+  readonly dy: number
+}
+
+/** The same grid, where a finger takes a profile to another place. The TV picks one up with OK instead. */
+function ReorderPage(p: { list: ProfileEntity[]; onDone: () => void }): JSX.Element {
+  const c = useContainer()
+  const scope = useScope()
+  // Every tile stays where it is in the page and is only shown elsewhere: the one under the finger must not be replaced.
+  const [start] = useState(() => p.list.map((x) => x.id))
+  const [order, setOrder] = useState(start)
+  const [carried, setCarried] = useState<Carried | null>(null)
+  const laid = Profiles.arranged(p.list, start)
+  const shown = Profiles.arranged(p.list, order)
+  const placeOf = (id: number) => shown.findIndex((x) => x.id === id)
+
+  const drag = (e: PointerEvent<HTMLElement>) => {
+    if (carried === null || !e.isPrimary) return
+    const dx = e.clientX - carried.x
+    const dy = e.clientY - carried.y
+    setCarried({ ...carried, dx, dy })
+    const box = e.currentTarget
+    const column = Math.round((carried.from % COLUMNS) + dx / (box.offsetWidth + GAP_X))
+    const row = Math.round(Math.floor(carried.from / COLUMNS) + dy / (box.offsetHeight + GAP_Y))
+    const to = Math.max(0, row) * COLUMNS + Math.min(COLUMNS - 1, Math.max(0, column))
+    const place = Math.min(shown.length, to + 1)
+    if (place !== placeOf(carried.id) + 1) setOrder(Profiles.moved(shown, carried.id, place).map((x) => x.id))
+  }
+  const drop = (e: PointerEvent<HTMLElement>) => {
+    if (carried === null || !e.isPrimary) return
+    const at = placeOf(carried.id)
+    setCarried(null)
+    if (at !== carried.from) scope.launch(() => c.profiles.move(carried.id, at + 1))
+  }
+  /** From where tile [i] of the page lies to place [at], in its own sizes: right at every width. */
+  const shift = (i: number, at: number): string => {
+    const columns = (at % COLUMNS) - (i % COLUMNS)
+    const rows = Math.floor(at / COLUMNS) - Math.floor(i / COLUMNS)
+    return `translate(calc(${columns} * (100% + ${GAP_X}px)), calc(${rows} * (100% + ${GAP_Y}px)))`
+  }
+
+  return (
+    <Scroller>
+      <PageBar title={t('reorder')} />
+      <div className={css.grid}>
+        {laid.map((x, i) => {
+          const mine = carried?.id === x.id ? carried : null
+          return (
+            <div
+              key={x.id}
+              data-carries
+              className={css.profile + ' ' + css.movable + (mine ? ' ' + css.carried : carried ? ' ' + css.dimmed : '')}
+              style={{ transform: mine ? `translate(${mine.dx}px, ${mine.dy}px) ${shift(i, mine.from)}` : shift(i, placeOf(x.id)) }}
+              onPointerDown={(e) => {
+                if (carried !== null || !e.isPrimary) return
+                e.currentTarget.setPointerCapture(e.pointerId)
+                setCarried({ id: x.id, x: e.clientX, y: e.clientY, from: placeOf(x.id), dx: 0, dy: 0 })
+              }}
+              onPointerMove={drag}
+              onPointerUp={drop}
+              onPointerCancel={drop}
+            >
+              <span className={css.picture}>
+                <Avatar avatar={x.avatar} color={x.color} size={40} name={x.name} />
+              </span>
+              <span className={css.name}>{x.name}</span>
+            </div>
+          )
+        })}
+      </div>
+      <div className={css.manage}>
+        <Button label={t('done')} icon="Check" kind="plain" onTap={p.onDone} />
+      </div>
+      <p className={css.own}>{t('reorder_drag')}</p>
+    </Scroller>
+  )
+}
+
 /** Name, avatar, colour and Kids switch of a profile; a new one when its id is 0. */
-function ProfileEditor(p: { start: ProfileEntity; canDelete: boolean; onDone: () => void }): JSX.Element {
+function ProfileEditor(p: { start: ProfileEntity; others: boolean; onDone: () => void }): JSX.Element {
   const c = useContainer()
   const scope = useScope()
   const start = p.start
+  const others = start.id !== 0 && p.others
   const [name, setName] = useState(start.name)
   const [avatar, setAvatar] = useState(start.avatar)
   const [color, setColor] = useState(start.color)
@@ -186,7 +279,7 @@ function ProfileEditor(p: { start: ProfileEntity; canDelete: boolean; onDone: ()
       <div className={css.buttons}>
         <Button label={t('save')} icon="Check" kind="main" wide onTap={save} />
         <Button label={t('cancel')} kind="plain" wide onTap={p.onDone} />
-        {p.canDelete ? <Button label={t('delete_profile')} icon="Delete" kind="plain" wide onTap={() => setAsking(true)} /> : null}
+        {others ? <Button label={t('delete_profile')} icon="Delete" kind="plain" wide onTap={() => setAsking(true)} /> : null}
       </div>
 
       {asking ? (

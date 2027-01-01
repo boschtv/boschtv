@@ -34,9 +34,9 @@ function Browse(p: { args: BrowseArgs; fixed?: import('../data/Catalog').Card[] 
   return <BrowseScreen args={p.args} nav={benchNav()} focus={focus} fixed={p.fixed} />
 }
 
-function Search(p: { initial: string | null }): JSX.Element {
+function Search(p: { initial: string | null; kids: boolean }): JSX.Element {
   const focus = useFocusRequester()
-  return <SearchScreen nav={benchNav()} focus={focus} initial={p.initial} />
+  return <SearchScreen nav={benchNav()} focus={focus} initial={p.initial} kids={p.kids} />
 }
 
 export const benches: Benches = {
@@ -45,10 +45,8 @@ export const benches: Benches = {
     const kind = params.get('kind')
     return <Browse args={new BrowseArgs(kind === '1' ? 'Series' : 'Films', new TitleQuery({ kind: kind === null ? 0 : Number(kind) }))} />
   },
-  /** #bench/browse-filters: the Genres page, with its filter rail. */
-  'browse-filters': () => <Browse args={new BrowseArgs('Genres', new TitleQuery(), true)} />,
   /** #bench/browse-list: a fixed list (My List): the first eight films. */
   'browse-list': async (_params, c) => <Browse args={new BrowseArgs('My List', new TitleQuery())} fixed={(await c.catalog.cards(new TitleQuery({ kind: 0, limit: 8 })))} />,
-  /** #bench/search, #bench/search?initial=big */
-  search: (params) => <Search initial={params.get('initial')} />,
+  /** #bench/search, #bench/search?initial=big, #bench/search?kids=1 */
+  search: (params) => <Search initial={params.get('initial')} kids={params.get('kids') === '1'} />,
 }

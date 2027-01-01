@@ -22,6 +22,7 @@ import { Card, Sort, TitleQuery, type Catalog } from './Catalog'
 import { javaStringHash, type Library, type Taste } from './Library'
 import { daypart, neighbours, quality, spread } from './Ranking'
 import { FilmSeries, type Trends } from './Trends'
+import { Wanted } from './Wanted'
 import { Watching } from './Watching'
 import { SeriesList, type KnownSeries } from './SeriesList'
 import { EpisodeDates, episodeCard, today, type EpisodeCalendar } from './EpisodeDates'
@@ -208,6 +209,21 @@ export class Recommender {
       .filter((it): it is Card => it !== undefined && (services === 0 || maskHas(it.services, services)) && maskHas(it.genres, Genre.KIDS.bit) === kids)
     if (hot.length >= 5) return hot.slice(0, limit)
     return this.catalog.cards(new TitleQuery({ services, genresAll: kids ? Genre.KIDS.bit : 0, sort: Sort.TOP, dutchFirst: false, limit }))
+  }
+
+  /** A picture for each of these genres ([Genre.bit], [Mix.bits]): of what is popular now, else the best there is of it. */
+  async genreArt(bits: readonly number[], services: number, kids: boolean): Promise<Map<number, string>> {
+    const art = genreArt(bits, await this.popular(services, kids, 400))
+    const used = new Set(art.values())
+    for (const b of bits) {
+      if (art.has(b)) continue
+      const best = await this.catalog.find(new Wanted({ genres: b, services, kids, sort: Sort.RATING }), 40)
+      const card = best.find((it) => it.backdrop !== null && !isBlank(it.backdrop) && !used.has(it.backdrop))
+      if (card === undefined) continue
+      used.add(card.backdrop!)
+      art.set(b, card.backdrop!)
+    }
+    return art
   }
 
   /**
@@ -669,4 +685,17 @@ export class Recommender {
 function inSeason(d: Date, s: Season): boolean {
   const md = (d.getMonth() + 1) * 100 + d.getDate()
   return !(md < s.from[0] * 100 + s.from[1]) && !(md > s.to[0] * 100 + s.to[1])
+}
+
+/** A picture for each genre or mix, each of another title. The mixes choose first: fewer titles are both. */
+export function genreArt(bits: readonly number[], cards: readonly Card[]): Map<number, string> {
+  const used = new Set<string>()
+  const art = new Map<number, string>()
+  for (const b of sortedByDescending(bits, (it) => Genre.of(it).length)) {
+    const card = cards.find((it) => maskAnd(it.genres, b) === b && it.backdrop !== null && !isBlank(it.backdrop) && !used.has(it.backdrop))
+    if (card === undefined) continue
+    used.add(card.backdrop!)
+    art.set(b, card.backdrop!)
+  }
+  return art
 }

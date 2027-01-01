@@ -492,6 +492,11 @@
   color: var(--ink-text);
 }
 
+.buttonAccent {
+  background: var(--ink-accent);
+  color: var(--ink-text);
+}
+
 .button:active {
   opacity: 0.8;
 }
@@ -576,6 +581,13 @@
 .chipOn {
   background: var(--ink-text);
   color: var(--ink-bg);
+}
+
+.chipOpens {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 10px;
 }
 
 .loading {
@@ -707,6 +719,31 @@
   font-weight: 700;
 }
 
+.sheetHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheetAction {
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  margin: -6px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-accent-soft);
+}
+
+/* The lines go on under it. */
+.sheetFoot {
+  position: sticky;
+  bottom: calc(-12px - var(--phone-bottom));
+  margin: 0 -8px calc(-12px - var(--phone-bottom));
+  padding: 12px 16px calc(12px + var(--phone-bottom));
+  background: linear-gradient(rgba(24, 24, 62, 0), rgb(24, 24, 62) 12px);
+}
+
 .sheetSubtitle {
   margin: 4px 0 0;
   padding: 0 12px;
@@ -734,6 +771,31 @@
 
 .sheetLine:active {
   background: rgba(255, 255, 255, 0.08);
+}
+
+.pickLine {
+  color: var(--ink-soft);
+}
+
+.pickOn {
+  font-weight: 700;
+  color: var(--ink-text);
+}
+
+.pickCount {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+.pickOn .pickCount {
+  color: inherit;
+}
+
+.pickTick {
+  flex: 0 0 20px;
+  height: 20px;
+  color: var(--ink-accent-soft);
 }
 
 .sheetLabel {

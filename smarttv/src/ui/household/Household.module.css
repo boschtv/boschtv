@@ -52,19 +52,21 @@
   margin-top: 8dp;
 }
 
-.device {
-  align-self: stretch;
-  max-width: 640dp;
-  min-height: 40dp;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
+.sides {
+  padding-left: 12dp;
+  padding-right: 12dp;
 }
 
-.deviceText {
-  flex: 1;
-  min-width: 0;
-  margin-right: 16dp;
+.turnOn {
+  margin-top: 12dp;
+}
+
+.hint {
+  padding: 6dp 12dp;
+}
+
+.panelCode {
+  padding: 8dp 14dp;
 }
 
 .max640 {

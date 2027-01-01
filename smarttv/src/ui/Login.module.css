@@ -117,16 +117,13 @@
   margin-top: 12dp;
 }
 
-.languageStack > .languages {
-  padding-top: 4dp;
-}
-
-.languageStack > .countries {
-  padding-top: 8dp;
-}
-
-.max760 {
-  max-width: 760dp;
+/* spacedBy(12.dp) and its own padding(vertical = 6.dp). */
+.languageStack > .between {
+  width: 100%;
+  height: 1dp;
+  margin-top: 18dp;
+  margin-bottom: 6dp;
+  background: var(--ink-line);
 }
 
 /* spacedBy(12.dp) of the column plus the Pill's own padding(top = 10.dp). */

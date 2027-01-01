@@ -48,7 +48,6 @@
     <string name="choose_service">Choisir un service de streaming</string>
     <string name="what_to_watch">Que voulez-vous regarder ?</string>
     <string name="catalog_updating">Mise à jour du catalogue… %1$d %%</string>
-    <string name="all_years">Toutes les années</string>
     <string name="years_2010s">Années 2010</string>
     <string name="years_2000s">Années 2000</string>
     <string name="years_1990s">Années 1990</string>
@@ -57,7 +56,6 @@
     <string name="filter_sort">Trier</string>
     <string name="filter_year">Année</string>
     <string name="filter_genres">Genres</string>
-    <string name="filter_mixes">Combinaisons</string>
     <string name="n_chosen">%1$d sélectionnés</string>
     <string name="all_genres">Tous les genres</string>
     <string name="nothing_found_filter">Aucun résultat avec ces choix.</string>
@@ -68,7 +66,6 @@
     <string name="sort_top">Populaires</string>
     <string name="search_prompt">Que voulez-vous regarder ?</string>
     <string name="search_in">Rechercher sur %1$s</string>
-    <string name="search_hint">Films, séries et TV</string>
     <string name="key_space">Espace</string>
     <string name="key_delete">Effacer</string>
     <string name="key_clear">Vider</string>
@@ -105,17 +102,14 @@
     <string name="version_other">Autre version</string>
     <string name="version_multi">Plusieurs langues</string>
     <string name="version_copy">Autre copie</string>
-    <string name="settings_changed">Modifié. Le catalogue est en cours de reconstruction.</string>
     <string name="subscription">Abonnement</string>
     <string name="server">Serveur</string>
     <string name="user">Utilisateur</string>
-    <string name="valid_until">Valable jusqu\'au</string>
     <string name="trial_suffix">%1$s (essai)</string>
     <string name="unknown">inconnu</string>
     <string name="screens">Écrans simultanés</string>
     <string name="catalog">Catalogue</string>
     <string name="failed_msg">Échec : %1$s</string>
-    <string name="last_updated">Dernière mise à jour : %1$s</string>
     <string name="not_updated">Pas encore mis à jour</string>
     <string name="update_catalog">Mettre à jour</string>
     <string name="auto_updates">Les mises à jour se font toutes seules, plusieurs fois par jour.</string>
@@ -338,7 +332,7 @@
     <string name="reorder_move">Déplacez-le avec gauche et droite, puis appuyez sur OK pour le poser.</string>
     <string name="reorder_drag">Faites glisser un profil vers sa nouvelle place.</string>
     <string name="kids_profile">Profil enfant</string>
-    <string name="kids_profile_hint">Accueil, Films, Séries et Genres ne montrent que des titres pour enfants.</string>
+    <string name="kids_profile_hint">Accueil, Films, Séries et la recherche ne montrent que des titres pour enfants.</string>
     <string name="save">Enregistrer</string>
     <string name="cancel">Annuler</string>
     <string name="delete_profile">Supprimer le profil</string>
@@ -369,7 +363,6 @@
     <string name="films_and_series">Films et séries</string>
     <string name="add_subscription">Ajouter un abonnement</string>
     <string name="add_subscription_title">Ajouter un autre abonnement IPTV</string>
-    <string name="switch_to">Passer à %1$s</string>
     <string name="forget">Oublier</string>
     <string name="building_catalog">Création de votre catalogue</string>
     <string name="key_speak">Dicter</string>
@@ -757,9 +750,6 @@
     <string name="countries_hint">Le direct montre les chaînes de ces pays, dans cet ordre.</string>
     <string name="sport_only">Sport seulement</string>
     <string name="add_choice">Ajouter</string>
-    <string name="remove_choice">Retirer</string>
-    <string name="other_languages">Autres langues</string>
-    <string name="more_countries">Plus de pays</string>
     <string name="version_audio">Audio : %1$s</string>
     <string name="version_dubbed_in">%1$s (doublé)</string>
     <string name="version_subs_in">%1$s : sous-titres</string>

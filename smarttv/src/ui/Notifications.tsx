@@ -19,7 +19,7 @@ import { LazyListState } from '../kit/lazy/LazyListState'
 import { orNull } from '../kit/scope'
 import { DP } from '../kit/stage'
 import { substringAfter, substringBefore } from '../kit/strings'
-import { ChoiceRow, floatingPanel, PanelHeader, PanelSection } from './components/Basics'
+import { ChoiceRow, floatingPanel, solidPanel, PanelHeader, PanelSection } from './components/Basics'
 import { useContainer } from './Components'
 import type { Sym } from './Sym'
 import { t, Texts } from './Texts'
@@ -93,7 +93,7 @@ export function SidePanel(p: {
   p.children.forEach((c) => items.push(c))
   return (
     <PanelOver onDone={p.onDone} keys={keys}>
-      <div className={floatingPanel + ' ' + css.panel} style={{ width: 360 * DP + 'px' }}>
+      <div className={floatingPanel + ' ' + solidPanel + ' ' + css.panel} style={{ width: 360 * DP + 'px' }}>
         <Focusable className={css.frame} focus={frameFocus} />
         <LazyColumn
           state={state}
@@ -155,7 +155,7 @@ export function panelHeading(text: string): JSX.Element {
 /** A line of explanation in a [SidePanel]. */
 export function panelNote(text: string): JSX.Element {
   return (
-    <div key={'n/' + text} className={'text-bodySmall lines ' + css.note}>
+    <div key={'n/' + text} className={'text-note lines ' + css.note}>
       {text}
     </div>
   )

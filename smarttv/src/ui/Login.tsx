@@ -23,7 +23,7 @@ import { VerticalScroll } from '../kit/scroll'
 import { px } from '../kit/stage'
 import { QrCode, useSetupServer } from '../setup/PhoneSetupView'
 import { IptvForm } from '../setup/SetupServer'
-import { CountryChoices, LanguageChoices } from './Choices'
+import { CountryChoices, LanguageChoices, useMoving, usePanels } from './Choices'
 import { Pill, useContainer } from './Components'
 import { isImeCancel, isImeDone, useKeyboardHidden } from './components/Ime'
 import { SetupSteps } from './household/SetupSteps'
@@ -211,6 +211,8 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
   const scope = useScope()
   const content = useFlow(c.prefs.content)
   const go = useFocusRequester()
+  const panels = usePanels()
+  const moving = useMoving()
   const save = (next: ContentPrefs): void => {
     scope.launch(async () => void (await c.prefs.saveContent(next)))
   }
@@ -220,23 +222,23 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
     go.requestFocus()
   }, [])
   return (
-    <VerticalScroll className={css.language} margin={8}>
-      <div className={css.languageStack}>
-        <div className={css.logoRow}>
-          <DrawableIcon name="ic_logo" size={52} />
-          <span className={'text-displayMedium ' + css.pre}>{'  boschtv'}</span>
+    <>
+      <VerticalScroll className={css.language} margin={8}>
+        <div className={css.languageStack}>
+          <div className={css.logoRow}>
+            <DrawableIcon name="ic_logo" size={52} />
+            <span className={'text-displayMedium ' + css.pre}>{'  boschtv'}</span>
+          </div>
+          <span className={'text-headlineMedium ' + css.text}>{t('your_language_title')}</span>
+          <LanguageChoices content={content} counts={NO_LANGUAGE_COUNTS} panels={panels} moving={moving} onChange={save} />
+          <div className={css.between} />
+          <CountryChoices content={content} counts={NO_COUNTS} panels={panels} moving={moving} onChange={save} />
+          <Pill text={t('language_continue')} onClick={p.onDone} className={css.continueButton} focus={{ requester: go }} primary height={40} />
+          <span className={'text-bodyMedium lines ' + css.muted}>{t('language_later')}</span>
         </div>
-        <span className={'text-headlineMedium ' + css.text}>{t('your_language_title')}</span>
-        <span className={'text-titleLarge ' + css.text + ' ' + css.languages}>{t('languages_title')}</span>
-        <LanguageChoices content={content} counts={NO_LANGUAGE_COUNTS} onChange={save} />
-        <span className={'text-bodyMedium lines ' + css.soft + ' ' + css.max760}>{t('languages_hint')}</span>
-        <span className={'text-titleLarge ' + css.text + ' ' + css.countries}>{t('countries_title')}</span>
-        <CountryChoices content={content} counts={NO_COUNTS} onChange={save} />
-        <span className={'text-bodyMedium lines ' + css.soft + ' ' + css.max760}>{t('countries_hint')}</span>
-        <Pill text={t('language_continue')} onClick={p.onDone} className={css.continueButton} focus={{ requester: go }} primary height={40} />
-        <span className={'text-bodyMedium lines ' + css.muted}>{t('language_later')}</span>
-      </div>
-    </VerticalScroll>
+      </VerticalScroll>
+      {panels.open}
+    </>
   )
 }
 

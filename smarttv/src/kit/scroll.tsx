@@ -12,15 +12,15 @@
  * subjects at the far left, which is nearer to the top but not under the tab.
  */
 import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { focusEngine } from './focus/engine'
+import { focusEngine, type FocusProps } from './focus/engine'
 import { useFocusGroup } from './focus/react'
 import { DP, stageScale } from './stage'
 
 const BOX: CSSProperties = { overflowY: 'auto', overflowX: 'hidden' }
 
-export function VerticalScroll(p: { className?: string; style?: CSSProperties; margin?: number; children?: ReactNode }): JSX.Element {
+export function VerticalScroll(p: { className?: string; style?: CSSProperties; margin?: number; pivot?: boolean; focus?: FocusProps; children?: ReactNode }): JSX.Element {
   const box = useRef<HTMLDivElement | null>(null)
-  const group = useFocusGroup({})
+  const group = useFocusGroup({ focus: p.focus })
   const groupRef = group.ref
   const setBox = useCallback(
     (el: HTMLDivElement | null) => {
@@ -30,6 +30,7 @@ export function VerticalScroll(p: { className?: string; style?: CSSProperties; m
     [groupRef],
   )
   const margin = p.margin ?? 0
+  const pivot = p.pivot === true
   useEffect(() => {
     return focusEngine.onMove((to) => {
       // Pointed at, not walked to: the item stays where it lies (see FocusEngine.holdsScroll).
@@ -42,10 +43,14 @@ export function VerticalScroll(p: { className?: string; style?: CSSProperties; m
       const r = el.getBoundingClientRect()
       const e = target.getBoundingClientRect()
       const m = margin * DP * s
-      if (e.top - m < r.top) el.scrollTop -= (r.top - (e.top - m)) / s
+      if (pivot) {
+        // As a scrolling column on a TV with Android: the item at 30% from the top, or against the bottom when it is too tall for that.
+        const at = Math.min(r.height * 0.3, Math.max(0, r.height - e.height))
+        el.scrollTop += (e.top - r.top - at) / s
+      } else if (e.top - m < r.top) el.scrollTop -= (r.top - (e.top - m)) / s
       else if (e.bottom + m > r.bottom) el.scrollTop += (e.bottom + m - r.bottom) / s
     })
-  }, [margin])
+  }, [margin, pivot])
   return (
     <div ref={setBox} className={p.className} style={p.style ? { ...BOX, ...p.style } : BOX}>
       <group.Provider>{p.children}</group.Provider>

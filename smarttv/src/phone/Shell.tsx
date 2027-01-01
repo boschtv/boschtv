@@ -11,7 +11,7 @@ import { t } from '../ui/Texts'
 import { SeriesList } from '../data/SeriesList'
 import { TitleQuery } from '../data/Catalog'
 import { BrowseArgs } from '../ui/Home'
-import { BrowsePage, GenresPage } from './Browse'
+import { BrowsePage } from './Browse'
 import { CalendarPage } from './EpisodeCalendar'
 import { DetailPage } from './Detail'
 import { DevicesSheet } from './Devices'
@@ -89,7 +89,7 @@ export function Shell(): JSX.Element {
       openTitle: (key, from) => {
         // A film series is no title: its films, as on the TV (MainActivity's nav).
         const series = SeriesList.idOf(key)
-        open(series === null ? { kind: 'detail', key, from } : { kind: 'browse', args: new BrowseArgs('', new TitleQuery(), false, null, series) })
+        open(series === null ? { kind: 'detail', key, from } : { kind: 'browse', args: new BrowseArgs('', new TitleQuery(), null, series) })
       },
       overlay(onBack) {
         history.push()
@@ -237,8 +237,6 @@ const PageView = memo(function PageView(p: { page: Page }): JSX.Element {
       return page.args.calendar ? <CalendarPage /> : <BrowsePage args={page.args} photo={page.photo} />
     case 'downloads':
       return <DownloadsPage />
-    case 'genres':
-      return <GenresPage />
     case 'service':
       return <ServicePage service={page.service} />
     case 'guide':

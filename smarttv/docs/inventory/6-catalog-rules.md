@@ -48,6 +48,7 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 | A catalog counts as due when the last complete sync is 6 hours old or older, when the app now reads names differently (CATALOG_FORMAT changed), or when the last sync was cut off | Watching.kt: catalogUpdate, CATALOG_DUE_MS | same |
 | A catalog 3 days old or older is updated anyway, even while something plays or the app just opened | Watching.kt: CATALOG_OVERDUE_MS | same |
 | Right after a sync (and on start) every series you are caught up on gets its episode list re-checked so a new episode appears in Continue watching | Library.kt: refreshNextUp | same |
+| After a refresh the 40 series watched last are asked for new episodes; of up to 400 watched longer ago only those where the provider says something came in since (or says nothing: once a week), at most 40 at a time | Library.kt: refreshNextUp, mayHaveMore | same |
 | After the catalog check: trending lists refresh (12-hour rule), guide, 200 film details and up to 4000 TMDB look-ups; each waits while something plays; screens rebuild after the first look-up batch and after the last | App.kt: refreshExtras | same |
 | Background downloads (catalog, guide, details, posters) pause while any player or trailer is on screen | Watching.kt: awaitIdle | same |
 
@@ -91,10 +92,11 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 | Feature | Where | Port |
 | --- | --- | --- |
 | Copies of one film or series across categories are one tile; the key is the TMDB number ("m:t123", "s:t123") or else kind + folded name + year ("m:n:landman:2025") | Sync.kt: collect, Candidate | same |
+| A film listed under another film's TMDB number becomes a film of its own, by name and year ("m:n:avengers endgame encore:2026"), so no device plays it in the other's place. Only when the list itself has it under another number: the film it is an edition of (a name ending in encore, extended, remastered, IMAX, uncut or unrated), or one of the same name and year while the other names under the number are more than a year away. Translated names stay one film | WrongNumbers.kt; Sync.kt: partFilms | same |
 | Which copy is shown and played first is the lowest score: place of its language in the viewer's list x 100 (first 0, second 100, ...), +50 for a listing that names no language (MULTI), +10 dubbed, +4 for 4K/Dolby/HEVC; so an earlier language beats a later one whatever the quality, a language-labelled listing beats MULTI, undubbed (or subtitled) beats dubbed, plain beats 4K | Sync.kt: listingScore | same |
 | Flemish and Dutch are one step in the viewer's list but stay distinct exact languages | Language.kt: spoken; Sync.kt: Listing | same |
 | Merged copies keep the best poster (the winner's, else any), plot and backdrop, the highest rating and the newest added time, and the union of genres, services and flags | Sync.kt: merge | same |
-| A film's copy in another of the viewer's languages stays as a version named by its language ("en", "fa") only when it is not dubbed and has no quality marker; a provider's own "(Dub)"/"(Sub)" copies are named "dub:fa"/"sub:fa"; otherwise it is a "copy" with a description like "en 4K" | Sync.kt: filmAlts | same |
+| A film's copy in another of the viewer's languages stays as a version named by its language ("en", "fa") only when it is not dubbed and has no quality marker, and only where it sounds different: between languages that keep the original sound (Dutch and English, say) it is a "copy", except for children's, family and animation films and next to a dubbed or unlabelled listing; a provider's own "(Dub)"/"(Sub)" copies are named "dub:fa"/"sub:fa"; otherwise it is a "copy" with a description like "en 4K" | Sync.kt: filmAlts | same |
 | A film's other quality copies are kept under their quality label (4K, Dolby Vision, HEVC) or "dub", one per label; extra copies with an already-used label are "copy" entries | Sync.kt: merge (alt) | same |
 | At most 4 "copy" entries per film; at most 12 other listings are collected per title | Sync.kt: MAX_COPIES, merge | same |
 | A film's sharper version (4K or Dolby Vision) from a listing made for exactly the language of the one that plays is marked "same": same subtitles, so it may play first; a MULTI listing or another language is never marked | Sync.kt: filmAlts | same |
@@ -148,7 +150,7 @@ Source: `app/src/main/java/nl/boschtv/tv/` (version 2.31.0). Paths below are rel
 ### Kids rules
 | Feature | Where | Port |
 | --- | --- | --- |
-| Kids is a switch on a profile ("Kids profile"); there is no Kids tab. A kids profile sees Home, Movies, Series and Genres limited to titles with the Kids genre | MainActivity.kt: Tab.HOME/MOVIES/SERIES/GENRES; Recommender.kt: home (must) | same |
+| Kids is a switch on a profile ("Kids profile"); there is no Kids tab. A kids profile sees Home, Movies, Series and Search limited to titles with the Kids genre | MainActivity.kt: Tab.HOME/MOVIES/SERIES/SEARCH; Recommender.kt: home (must) | same |
 | Kids genre comes from category or genre words: kids, kinderen, kinder, jeugd, baby, peuter, K3, nick..., cartoon, sinterklaas, enfants, jeunesse, ninos, infantil, bambini, dzieci, cocuk | core/Taxonomy.kt: Genre.KIDS | same |
 | Outside a kids profile, kids and sport titles are left out of every normal row and grid by default ("not sport, not kids"), except when the row itself asks for that genre | Catalog.kt: TitleQuery.genresNone | same |
 | In a kids profile Continue watching, My List and "Watch again" rows are not shown on Home; Top 10 and trend rows only hold kids titles; a plain Home page shows kids-only recommendation rows | Recommender.kt: home | same |
@@ -246,7 +248,7 @@ The same builder makes Home (films and series mixed), Movies, Series, a streamin
 | A title is not the first tile of several rows: a title already in view (first 7 tiles) in an earlier row moves behind the first 7 tiles of later rows; it stays in every row it belongs to; Continue watching, My List, the Top 10s and all non-poster rows are never reordered | Recommender.kt: spreadOut, ROW_IN_VIEW | same |
 | Personal rows take 3 times the wanted tiles from the catalog, order them by taste score, and keep the wanted number | Recommender.kt: home (add, personal) | same |
 | Page with no rows shows "Nothing yet" | ui/Home.kt: HomeScreen | same |
-| The Genres tab is the full catalog browser: filters on genres and service; a kids profile starts with the kids genre locked in | MainActivity.kt: Tab.GENRES | same |
+| Search is the full catalog browser: text, type, genres, years and order, within the chosen service; a kids profile only finds titles with the kids genre | Search.kt; Wanted | same |
 | Without a TMDB token (no trend lists): no Top 10 rows, no service "New and popular" rows, "Popular right now" falls back to the provider's own Top category | Recommender.kt: home; Trends.kt: enabled | same |
 
 ### Rankings and sorting
@@ -402,4 +404,5 @@ Numbers that define this area's rules and timing (no drawing sizes live in this 
 ## Film series and the episode calendar
 
 - `data/SeriesList.kt` with the list in `app/src/main/assets/filmseries.txt`: which films belong together. A series with at least two films in the catalog gets a tile. TMDB's own list is added to ours (`SeriesList.whole`), so new films arrive by themselves and a series TMDB splits in two (The Hunger Games and its prequels) stays one. The row is high on the page: the series you are busy with, then by taste, those seen whole last. A series' own row needs a part watched in the last month. Name, poster and backdrop come from TMDB's collection, asked once a month.
+- `ui/FilmSeries.kt`: the page of a series, made of Home's own parts (`FocusedHero`, one `CardRow`, the page colour). The row starts at the film you are at (`SeriesList.at`: the one being watched, else the first not seen, all seen: the first) and keeps its two ends. Seen films say "watched" in the line under the title. The name is TMDB's without "Collection" (`SeriesList.shortName`). Back from a film lands on that film.
 - `data/EpisodeDates.kt`: the series you watched in the last half year and those in My List. TMDB's air dates, from a week back to six weeks ahead, corrected with TVmaze (`EpisodeDates.better`): a channel's moment becomes the day here, and a series of Apple TV takes TVmaze's day when that is one later. TVmaze silent or unknown there: TMDB's day, or what TVmaze said last time. An episode the catalog has is "Ready to watch". One you cannot watch yet has a darker picture with a word on it: "Tomorrow", "In 3 days", or "Not here yet" when it is out and the provider does not have it. OK on that one opens a small panel (`ui/EpisodePanel.kt`) with the day and a button to the series; Back gives the remote back to the tile. The same in the row on Home and on the calendar page. Not for kids profiles.

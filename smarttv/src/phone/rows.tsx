@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { PhoneIcon } from './parts'
+import { Icon, PhoneIcon } from './parts'
 import css from './Settings.module.css'
 
 /** A titled block of rows. */
@@ -16,7 +16,7 @@ export function Section(p: { title: string; children: ReactNode }): JSX.Element 
  * One 52px row: label on the left; a value, a switch ([on] given) or a chevron on the right. A row without
  * [onTap] is only information.
  */
-export function Row(p: { icon?: ReactNode; danger?: boolean; label: string; hint?: string; value?: string; lead?: ReactNode; on?: boolean; chevron?: boolean; muted?: boolean; onTap?: () => void }): JSX.Element {
+export function Row(p: { icon?: ReactNode; danger?: boolean; label: string; hint?: string; value?: string; lead?: ReactNode; on?: boolean; /** The one that is chosen. */ ticked?: boolean; chevron?: boolean; onTap?: () => void }): JSX.Element {
   const inner = (
     <>
       {p.icon ? (
@@ -26,7 +26,7 @@ export function Row(p: { icon?: ReactNode; danger?: boolean; label: string; hint
       ) : null}
       {p.lead ? <span className={css.lead}>{p.lead}</span> : null}
       <span className={css.rowText}>
-        <span className={css.rowLabel + (p.muted ? ' ' + css.muted : '')}>{p.label}</span>
+        <span className={css.rowLabel}>{p.label}</span>
         {p.hint ? <span className={css.rowHint}>{p.hint}</span> : null}
       </span>
       {p.value !== undefined ? <span className={css.value}>{p.value}</span> : null}
@@ -35,6 +35,7 @@ export function Row(p: { icon?: ReactNode; danger?: boolean; label: string; hint
           <span className={css.knob} />
         </span>
       ) : null}
+      {p.ticked ? <Icon sym="Check" size={22} style={{ color: 'var(--ink-accent-soft)' }} /> : null}
       {p.chevron ? <PhoneIcon name="chevron" size={22} style={{ color: 'var(--ink-muted)' }} /> : null}
     </>
   )

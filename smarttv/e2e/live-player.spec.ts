@@ -207,9 +207,18 @@ test('OK brings the playback bar; pause 22 seconds, resume behind live, Back goe
   await expect(page.getByTestId('bar-behind')).toBeVisible()
   await page.screenshot({ path: `${SHOTS}bar-behind.png` })
   expect(await streams(page)).toBeLessThanOrEqual(1)
-  // Back: to live, with the banner.
+  // It goes away by itself and stays away, behind live too.
+  await expect(bar).toHaveCount(0, { timeout: 10_000 })
+  await page.waitForTimeout(2_500)
+  await expect(bar).toHaveCount(0)
+  // Back with the bar up only puts it away; the next Back is to live, with the banner.
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('bar-behind')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(bar).toHaveCount(0)
+  await expect(page.getByTestId('live-banner')).toHaveCount(0)
+  await page.waitForTimeout(500) // a Back counts once the screen shows what the one before it did
+  await page.keyboard.press('Escape')
   await expect(page.getByTestId('live-banner')).toBeVisible()
   await playing(page)
   expect(real(errors)).toEqual([])
@@ -221,8 +230,12 @@ test('a programme from catch-up plays with the seek bar; Right and Left skip 30 
   await open(page, 'channel=2001&ago=40')
   await playing(page)
   const bar = page.getByTestId('live-bar')
-  await expect(bar).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByTestId('bar-behind')).toBeVisible()
+  // It went away by itself; OK brings it back, with the place in that programme (it began 40 minutes ago or more).
+  await expect(bar).toHaveCount(0, { timeout: 10_000 })
+  await page.waitForTimeout(2_500)
+  await expect(bar).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('bar-behind')).toHaveText(/−(\d+:)?\d\d:\d\d/)
   await page.screenshot({ path: `${SHOTS}replay.png` })
   const time = () => page.evaluate(() => (document.querySelector('[data-testid="live-video"] video') as HTMLVideoElement).currentTime)
   const before = await time()

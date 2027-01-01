@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { devices, expect, test, type Page } from '@playwright/test'
+import { devices, expect, test, type Locator, type Page } from '@playwright/test'
+import { shots } from './shots'
 
 // The phone app (src/phone, `npm run build -- phone`) on an iPhone-sized screen with touch, against the demo
 // provider on 8189. Its build is served on PHONE_PORT (playwright.config.ts). Skipped when it is not built.
@@ -11,6 +12,7 @@ const PORT = Number(process.env.PHONE_PORT ?? 5196)
 const { defaultBrowserType: _webkit, ...iphone } = devices['iPhone 14']
 
 test.use({ ...iphone, baseURL: `http://127.0.0.1:${PORT}`, locale: 'en-US' })
+const SHOTS = shots('phone')
 
 async function logIn(page: Page): Promise<void> {
   // No OpenSubtitles from a test (an answer, not a refusal).
@@ -300,8 +302,9 @@ test.describe('phone app', () => {
     await logIn(page)
     // The light in the bar slides to the tab that was tapped, and that tab comes in from its side.
     const under = async (name: string) => {
-      const tab = (await page.locator('nav').getByRole('button', { name }).boundingBox())!
-      await expect.poll(async () => Math.abs(Math.round((await page.getByTestId('bar-on').boundingBox())!.x - tab.x))).toBe(0)
+      const x = async (it: Locator) => (await it.boundingBox())!.x
+      // Measured together each time: a tab just tapped is still a little smaller.
+      await expect.poll(async () => Math.abs(Math.round((await x(page.getByTestId('bar-on'))) - (await x(page.locator('nav').getByRole('button', { name })))))).toBe(0)
     }
     await under('Home')
     await page.getByRole('button', { name: 'Live TV' }).tap()
@@ -421,6 +424,95 @@ test.describe('phone app', () => {
     }
   })
 
+  test('a profile gets another place in the list', async ({ page }) => {
+    test.setTimeout(150_000)
+    await logIn(page)
+    await page.getByRole('button', { name: 'Switch profile' }).tap()
+    const profiles = page.locator('[data-page="profiles"]')
+    const order = () => profiles.locator('button').allTextContents().then((all) => all.map((x) => x.trim()).filter((x) => /(First|Second)$/.test(x)).map((x) => x.replace(/.*(First|Second)$/s, '$1')))
+    await profiles.getByRole('button', { name: 'Manage profiles' }).tap()
+    await profiles.locator('button').filter({ hasNotText: /Add profile|Done/ }).filter({ hasText: /\S/ }).first().tap()
+    await profiles.locator('#profile-name').fill('First')
+    await profiles.getByRole('button', { name: 'Save' }).tap()
+    await profiles.getByRole('button', { name: 'Add profile' }).tap()
+    await profiles.locator('#profile-name').fill('Second')
+    await profiles.getByRole('button', { name: 'Save' }).tap()
+    await expect.poll(order).toEqual(['First', 'Second'])
+    await profiles.getByRole('button', { name: 'Done' }).tap()
+
+    await profiles.getByRole('button', { name: 'Reorder' }).tap()
+    const names = () =>
+      profiles.getByText(/^(First|Second)$/).evaluateAll((all) =>
+        all
+          .map((el) => ({ at: el.getBoundingClientRect(), name: el.textContent }))
+          .sort((a, b) => a.at.top - b.at.top || a.at.left - b.at.left)
+          .map((it) => it.name),
+      )
+    expect(await names()).toEqual(['First', 'Second'])
+    // A finger takes the second one to the left.
+    const from = (await profiles.getByText('Second', { exact: true }).boundingBox())!
+    const to = (await profiles.getByText('First', { exact: true }).boundingBox())!
+    const touch = await page.context().newCDPSession(page)
+    const x = from.x + from.width / 2
+    const y = from.y - 50
+    const far = to.x + to.width / 2 - x
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (let i = 1; i <= 10; i++) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (far * i) / 10, y: y + 2 * i }] })
+      await page.waitForTimeout(20)
+      if (i === 7) {
+        await page.waitForTimeout(250)
+        await page.screenshot({ path: SHOTS + 'profile-drag.png' })
+      }
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(names).toEqual(['Second', 'First'])
+    await profiles.getByRole('button', { name: 'Done' }).tap()
+    await expect.poll(order).toEqual(['Second', 'First'])
+  })
+
+  test('languages: added when logging in, carried to the front, and taken out again in Settings', async ({ page }) => {
+    test.setTimeout(150_000)
+    await page.route(/opensubtitles/i, (route) => route.fulfill({ status: 503, body: '' }))
+    await page.goto('/')
+    await page.getByTestId('login-server').fill('http://127.0.0.1:8189')
+    await page.getByTestId('login-username').fill('demo')
+    await page.getByTestId('login-password').fill('demo')
+    await page.getByTestId('login-submit').tap()
+    const languages = page.getByTestId('languages')
+    const order = () =>
+      languages.getByTestId('choice').evaluateAll((all) => all.sort((a, b) => Number(a.dataset['place']) - Number(b.dataset['place'])).map((it) => (it.textContent ?? '').trim()))
+    await expect.poll(order, { timeout: 60_000 }).toEqual(['1English'])
+
+    // The phone's Back closes the sheet, not the page under it.
+    await languages.getByRole('button', { name: 'Add' }).tap()
+    await expect(page.getByTestId('add-choice')).toBeVisible()
+    await page.goBack()
+    await expect(page.getByTestId('add-choice')).toHaveCount(0)
+    await languages.getByRole('button', { name: 'Add' }).tap()
+    await page.getByTestId('add-choice').getByRole('button', { name: /^Dutch/ }).tap()
+    await expect.poll(order).toEqual(['1English', '2Dutch'])
+    await page.getByRole('button', { name: 'Continue' }).tap()
+    await expect(page.locator('nav')).toBeVisible({ timeout: 120_000 })
+
+    await page.getByRole('button', { name: 'Settings' }).tap()
+    await page.getByRole('button', { name: /^What you want to see/ }).tap()
+    await expect.poll(order).toEqual(['1English', '2Dutch'])
+    await page.waitForTimeout(500) // the page has slid in
+    const grip = (await languages.getByRole('button', { name: 'Reorder Dutch' }).boundingBox())!
+    const x = grip.x + grip.width / 2
+    const y = grip.y + grip.height / 2
+    await swipe(page, [x, y], [x, y - grip.height], 300)
+    await expect.poll(order).toEqual(['1Dutch', '2English'])
+
+    await languages.getByTestId('choice').filter({ hasText: 'English' }).getByRole('button').last().tap()
+    await page.getByTestId('one-choice').getByRole('button', { name: 'Remove English' }).tap()
+    await expect.poll(order).toEqual(['1Dutch'])
+    // The last one stays.
+    await languages.getByTestId('choice').getByRole('button').last().tap()
+    await expect(page.getByTestId('one-choice')).toContainText('One always stays')
+  })
+
   test('profiles and settings open from Home, and Back closes them', async ({ page }) => {
     test.setTimeout(150_000)
     await logIn(page)
@@ -430,8 +522,8 @@ test.describe('phone app', () => {
     await expect(page.locator('[data-page="profiles"]')).toHaveCount(0)
     await page.getByRole('button', { name: 'Settings' }).tap()
     const settings = page.locator('[data-page="settings"]')
-    await expect(settings.getByText('Log out')).toBeVisible()
-    await settings.getByRole('button', { name: 'Back' }).tap()
+    await expect(settings.getByText('What you want to see')).toBeVisible()
+    await settings.getByRole('button', { name: 'Back', exact: true }).tap()
     await expect(settings).toHaveCount(0)
   })
 
@@ -440,7 +532,7 @@ test.describe('phone app', () => {
     await logIn(page)
     await page.getByRole('button', { name: 'Settings' }).tap()
     const settings = page.locator('[data-page="settings"]')
-    await expect(settings.getByText('Log out')).toBeVisible()
+    await expect(settings.getByText('What you want to see')).toBeVisible()
     await page.waitForTimeout(400) // the page has slid in
     await swipe(page, [4, 400], [60, 402], 900)
     await page.waitForTimeout(500)
@@ -467,13 +559,15 @@ test.describe('a phone in Dutch', () => {
     await expect(bar.getByRole('button', { name: 'Zoeken' })).toBeVisible({ timeout: 60_000 })
     const open = async (name: string) => page.locator('[data-tab="home"]').getByRole('button', { name }).tap()
     await open('Instellingen')
+    await page.getByRole('button', { name: /^App/ }).tap()
     await page.getByRole('button', { name: /Taal van de app/ }).tap()
     await page.screenshot({ path: 'test-results/app-language-phone.png' })
     await page.getByRole('button', { name: 'English', exact: true }).tap()
     await expect(bar.getByRole('button', { name: 'Search' })).toBeVisible({ timeout: 60_000 })
     await open('Settings')
+    await expect(page.getByRole('button', { name: /^What you want to see/ })).toContainText('Dutch')
+    await page.getByRole('button', { name: /^App/ }).tap()
     await expect(page.getByRole('button', { name: /App language/ })).toContainText('English')
-    await expect(page.getByRole('button', { name: /^Movies and series/ })).toContainText('Dutch')
     await page.screenshot({ path: 'test-results/app-language-phone2.png' })
     // And back to the phone's own.
     await page.getByRole('button', { name: /App language/ }).tap()

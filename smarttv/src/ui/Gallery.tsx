@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { focusEngine } from '../kit/focus/engine'
+import { MutableStateFlow } from '../kit/flow'
 import { useConst } from '../kit/hooks'
 import { LazyColumn, LocalBringIntoViewSpec } from '../kit/lazy/LazyList'
 import { LazyVerticalGrid } from '../kit/lazy/LazyVerticalGrid'
@@ -185,6 +186,9 @@ function memoryLibrary(): CardMenuLibrary {
       ratings.set(k, v)
     },
     removeFromContinue: async () => {},
+    watchedSeasons: async () => null,
+    progressOf: async () => [],
+    version: new MutableStateFlow(0),
   }
 }
 

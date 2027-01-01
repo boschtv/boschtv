@@ -9,7 +9,6 @@ const card = (key: string) => new Card(key, 0, 'T ' + key, 2020, null, null, 7, 
 describe('BrowseArgs and Nav', () => {
   it('have the Kotlin defaults', () => {
     const a = new BrowseArgs('Genres', new TitleQuery())
-    expect(a.filters).toBe(false)
     expect(a.person).toBeNull()
     const nav = new Nav(() => {}, () => {}, () => {}, () => {}, () => {})
     expect(() => nav.openProgramme({} as never, {} as never)).not.toThrow()

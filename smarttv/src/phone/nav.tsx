@@ -5,6 +5,7 @@ import type { LiveChannel } from '../data/LiveChannels'
 import type { LiveSport } from '../data/sport/LiveSport'
 import type { FilmArt } from '../data/Trends'
 import type { BrowseArgs } from '../ui/Home'
+import type { Section } from '../ui/useSettings'
 
 /** The tabs of the bar at the bottom. */
 export type Tab = 'home' | 'search' | 'live' | 'mylist'
@@ -16,7 +17,6 @@ export type Tab = 'home' | 'search' | 'live' | 'mylist'
 export type Page =
   | { readonly kind: 'detail'; readonly key: string; /** The tile it grows out of (Grow.ts). */ readonly from?: HTMLElement }
   | { readonly kind: 'browse'; readonly args: BrowseArgs; /** A person's portrait. */ readonly photo?: string }
-  | { readonly kind: 'genres' }
   /** What is kept on the phone. */
   | { readonly kind: 'downloads' }
   /** Live TV's guide and its list of channels, as pages (nothing plays until a tap). */
@@ -33,7 +33,10 @@ export type Page =
   | { readonly kind: 'match'; readonly m: LiveSport.Match }
   | { readonly kind: 'profiles' }
   /** [part]: one subject of the settings, on a page of its own. */
-  | { readonly kind: 'settings'; readonly part?: 'languages' | 'countries' | 'subtitles' | 'app-language' | 'devices' }
+  | { readonly kind: 'settings'; readonly part?: SettingsSubject }
+
+/** The TV's subjects (ui/useSettings.ts), and what has a page of its own in one of them. */
+export type SettingsSubject = Section | 'SUBTITLES' | 'LANGUAGE'
 
 /** What a phone screen uses to go somewhere: `useNav()`. The same one all along: a tab chosen draws no screen again. */
 export interface PhoneNav {
