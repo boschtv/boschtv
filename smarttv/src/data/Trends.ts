@@ -19,11 +19,12 @@ import { Cancelled, delay, orDefault, orNull } from '../kit/scope'
 import { associate, chunked, distinct, firstOrNull, mapNotNull, maxByOrNull, sortedBy, sortedByDescending } from '../kit/collections'
 import { isBlank, removeSuffix, substringAfter, substringBefore, toLongOrNull } from '../kit/strings'
 import type { AppDatabase } from './db/AppDatabase'
-import { KIND_MOVIE, type CollectionEntity, type EpisodeEntity, type TrendEntity } from './db/Entities'
+import { KIND_MOVIE, type CollectionEntity, type EpisodeEntity, type TitleEntity, type TrendEntity } from './db/Entities'
 import type { Prefs } from './Prefs'
 import { Watching } from './Watching'
 import { SeriesList } from './SeriesList'
 import { EpisodeDates, parseDay, today, type AirDate, type MazeDate } from './EpisodeDates'
+import { type Candidate, FilmByName } from './FilmByName'
 import { FightNight } from './sport/FightNight'
 
 /** A film on TV with its picture, as LiveArt.Art in Kotlin. */
@@ -64,11 +65,15 @@ interface Found {
   logo: string
   keyArt: string
   alt: string
+  /** Found by the film's name, not by the provider's number. */
+  byName: boolean
 }
 
 const found = (key: string, locale: string, o: Partial<Found> = {}): Found => ({
-  key, poster: '', backdrop: null, genres: 0, plot: null, locale, english: null, runtime: 0, logo: '', keyArt: '', alt: '', ...o,
+  key, poster: '', backdrop: null, genres: 0, plot: null, locale, english: null, runtime: 0, logo: '', keyArt: '', alt: '', byName: false, ...o,
 })
+
+const listedName = (t: TitleEntity): string => removeSuffix(t.name, ' (NL gesproken)')
 
 /** TMDB's ids for the services (the same in every country; availability is filtered by region). */
 const providers: Array<[Service, number]> = [
@@ -531,15 +536,15 @@ export class Trends {
     if (!t) return false
     // Asked before, in this language, and (for a film) with its running time: nothing new to get.
     // Asked again after a month: TMDB's best voted picture (and description, poster) can change.
-    const nothing = t.tmdbAt > 0 && tmdbKey.find(key) !== null && t.tBackdrop === null && t.lPlot === null && (t.tRuntime ?? 0) === 0 && !t.tCard
+    const nothing = t.tmdbAt > 0 && (t.kind === KIND_MOVIE || tmdbKey.find(key) !== null) && t.tBackdrop === null && t.lPlot === null && (t.tRuntime ?? 0) === 0 && !t.tCard
     const fresh = Math.max(await this.prefs.tmdbRulesAt(), Date.now() - (nothing ? TMDB_NOTHING_MS : TMDB_FRESH_MS))
     if (t.tmdbAt >= fresh && t.lPlotLocale === (await this.prefs.contentNow()).home.locale && (t.kind !== KIND_MOVIE || t.tRuntime !== null) && t.tCard !== null) return false
     const got = await this.fetch(key)
     if (got === null) return false
     const answered = got.backdrop !== null || got.plot !== null || got.runtime > 0
     // It went by another film's name until now: what the provider's page said then is about that one. Also
-    // without a catalog update, which takes a provider that answers.
-    if (nothing && answered) await this.db.catalog().forgetDetail([key])
+    // without a catalog update, which takes a provider that answers. Found by its name, the page is its own.
+    if (nothing && answered && !got.byName) await this.db.catalog().forgetDetail([key])
     return (await this.store([got])) > 0 && (answered || !nothing)
   }
 
@@ -601,31 +606,77 @@ export class Trends {
   private async fetch(key: string): Promise<Found | null> {
     const locale = (await this.prefs.contentNow()).home.locale
     const m = tmdbKey.find(key)
-    if (!m) return found(key, locale)
+    if (!m) return this.fetchByName(key, locale)
     const type = m.groupValues[1] === 'm' ? 'movie' : 'tv'
-    // With the images in the same request, in TMDB's own order by votes: backdrops without text, and the
-    // title logos in the viewer's language or English.
-    const lang = substringBefore(locale, '-')
     let o: JsonObj | null
     try {
-      o = await this.item(`${type}/${m.groupValues[2]}?language=${locale}&append_to_response=images&include_image_language=null,${lang},en`)
+      o = await this.details(type, m.groupValues[2]!, locale)
     } catch (e) {
-      if (e instanceof Error && e.message === 'TMDB 404') return found(key, locale)
+      if (e instanceof Error && e.message === 'TMDB 404') return this.fetchByName(key, locale)
       if (e instanceof Cancelled) throw e
       return null
     }
     if (o === null) return found(key, locale)
-    // The provider's TMDB id names another title: nothing from TMDB, the provider's own name and poster stay.
+    // The provider's TMDB id names another title: nothing of that one, the provider's own name and poster stay.
     const dbTitle = await this.db.catalog().title(key)
-    const name = dbTitle ? removeSuffix(dbTitle.name, ' (NL gesproken)') : null
+    const name = dbTitle ? listedName(dbTitle) : null
     if (name !== null) {
       const names = [o.str('title') ?? o.str('name'), o.str('original_title') ?? o.str('original_name')]
       if (!Titles.sameTitle(name, names)) {
         const en = locale.indexOf('en') === 0 ? null
           : await orNull(() => this.item(`${type}/${m.groupValues[2]}?language=en-US`)).then((r) => (r ? r.str('title') ?? r.str('name') : null))
-        if (!Titles.sameTitle(name, [...names, en])) return found(key, locale)
+        if (!Titles.sameTitle(name, [...names, en])) return this.fetchByName(key, locale)
       }
     }
+    return this.foundIn(o, key, type, m.groupValues[2]!, locale)
+  }
+
+  /** With the images in the same request, in TMDB's own order by votes: backdrops without text, and the title logos in the viewer's language or English. */
+  private details(type: string, id: string, locale: string): Promise<JsonObj | null> {
+    return this.item(`${type}/${id}?language=${locale}&append_to_response=images&include_image_language=null,${substringBefore(locale, '-')},en`)
+  }
+
+  /** TMDB's answer for a film without a number of its own, by the rules of [FilmByName]; empty when none goes by its name. */
+  private async fetchByName(key: string, locale: string): Promise<Found | null> {
+    const t = await this.db.catalog().title(key)
+    const name = t !== null && t.kind === KIND_MOVIE ? listedName(t) : ''
+    if (t === null || isBlank(name)) return found(key, locale)
+    try {
+      const id = await this.filmNamed(name, t.year, locale)
+      const o = id !== null ? await this.details('movie', `${id}`, locale) : null
+      return o !== null ? { ...(await this.foundIn(o, key, 'movie', `${id}`, locale)), byName: true } : found(key, locale)
+    } catch (e) {
+      if (e instanceof Error && e.message === 'TMDB 404') return found(key, locale)
+      if (e instanceof Cancelled) throw e
+      return null
+    }
+  }
+
+  private async filmNamed(name: string, year: number | null, locale: string): Promise<number | null> {
+    const search = async (more: string): Promise<Candidate[]> => {
+      const out: Candidate[] = []
+      for (const o of await this.results(`search/movie?query=${urlEncode(name)}&language=${locale}${more}`)) {
+        const id = o.long('id')
+        const y = parseInt((o.str('release_date') ?? '').slice(0, 4), 10)
+        if (id !== null) out.push({ id, names: [o.str('title'), o.str('original_title')].filter((n): n is string => n !== null), year: isNaN(y) ? null : y })
+      }
+      return out
+    }
+    const ofYear = year !== null ? FilmByName.pick(name, year, await search(`&year=${year}`)) : null
+    if (ofYear !== null) return ofYear.id
+    const all = await search('')
+    const named = FilmByName.pick(name, year, all)
+    if (named !== null) return named.id
+    for (const c of FilmByName.releasesOf(name, all)) {
+      const also = (await this.item(`movie/${c.id}/alternative_titles`))?.list('titles') ?? []
+      if (also.some((a) => FilmByName.same(name, asObj(a)?.str('title') ?? ''))) return c.id
+    }
+    return null
+  }
+
+  /** What the app keeps of [o], TMDB's answer for [type] number [id]. */
+  private async foundIn(o: JsonObj, key: string, type: string, id: string, locale: string): Promise<Found> {
+    const lang = substringBefore(locale, '-')
     // No description in the viewer's language and none from the provider: TMDB's English one.
     const ov = o.str('overview')
     const plot = ov !== null && !isBlank(ov) ? ov : null
@@ -633,7 +684,7 @@ export class Trends {
     if (plot === null && locale.indexOf('en') !== 0) {
       const t = await this.db.catalog().title(key)
       if (t !== null && isBlank(t.dPlot ?? t.pPlot)) {
-        const e = await orNull(async () => (await this.item(`${type}/${m.groupValues[2]}?language=en-US`))?.str('overview') ?? null)
+        const e = await orNull(async () => (await this.item(`${type}/${id}?language=en-US`))?.str('overview') ?? null)
         english = e !== null && !isBlank(e) ? e : null
       }
     }
@@ -669,6 +720,7 @@ export class Trends {
       locale,
       english: english !== null ? english.slice(0, 1200) : null,
       runtime: rt !== null && rt > 0 ? rt : 0,
+      byName: false,
     }
   }
 

@@ -18,6 +18,7 @@ import nl.boschtv.tv.data.db.AppDatabase
 import nl.boschtv.tv.data.db.CollectionEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.EpisodeEntity
+import nl.boschtv.tv.data.db.TitleEntity
 import nl.boschtv.tv.data.db.TrendEntity
 import nl.boschtv.tv.data.sport.FightNight
 import nl.boschtv.tv.data.xtream.USER_AGENT
@@ -373,14 +374,14 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         val t = db.catalog().title(key) ?: return@withContext false
         // Asked before, in this language, and (for a film) with its running time: nothing new to get.
         // Asked again after a month: TMDB's best voted picture (and description, poster) can change.
-        val nothing = t.tmdbAt > 0 && tmdbKey.find(key) != null && t.tBackdrop == null && t.lPlot == null && (t.tRuntime ?: 0) == 0 && t.tCard.isNullOrEmpty()
+        val nothing = t.tmdbAt > 0 && (t.kind == KIND_MOVIE || tmdbKey.find(key) != null) && t.tBackdrop == null && t.lPlot == null && (t.tRuntime ?: 0) == 0 && t.tCard.isNullOrEmpty()
         val fresh = maxOf(prefs.tmdbRulesAt(), System.currentTimeMillis() - if (nothing) TMDB_NOTHING_MS else TMDB_FRESH_MS)
         if (t.tmdbAt >= fresh && t.lPlotLocale == prefs.content().home.locale && (t.kind != KIND_MOVIE || t.tRuntime != null) && t.tCard != null) return@withContext false
         val found = fetch(key) ?: return@withContext false
         val answered = found.backdrop != null || found.plot != null || found.runtime > 0
         // It went by another film's name until now: what the provider's page said then is about that one. Also
-        // without a catalog update, which takes a provider that answers.
-        if (nothing && answered) db.catalog().forgetDetail(listOf(key))
+        // without a catalog update, which takes a provider that answers. Found by its name, the page is its own.
+        if (nothing && answered && !found.byName) db.catalog().forgetDetail(listOf(key))
         store(listOf(found)) > 0 && (answered || !nothing)
     }
 
@@ -425,37 +426,74 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         return (o.str("original_language") ?: "en") != "en" || Titles.fold(local) == Titles.fold(original)
     }
 
-    /** [english]: TMDB's English description, only when there is none in [locale] and none from the provider. */
-    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null, val runtime: Int = 0, val logo: String = "", val keyArt: String = "", val alt: String = "")
+    /**
+     * [english]: TMDB's English description, only when there is none in [locale] and none from the provider.
+     * [byName]: found by the film's name, not by the provider's number.
+     */
+    private class Found(val key: String, val poster: String, val backdrop: String?, val genres: Long, val plot: String?, val locale: String, val english: String? = null, val runtime: Int = 0, val logo: String = "", val keyArt: String = "", val alt: String = "", val byName: Boolean = false)
 
     /** TMDB's answer for one title; an empty one when TMDB has no such title; null when TMDB could not be asked. */
     private suspend fun fetch(key: String): Found? {
         val locale = prefs.content().home.locale
-        val m = tmdbKey.find(key) ?: return Found(key, "", null, 0, null, locale)
+        val m = tmdbKey.find(key) ?: return fetchByName(key, locale)
         val type = if (m.groupValues[1] == "m") "movie" else "tv"
-        // With the images in the same request, in TMDB's own order by votes: backdrops without text, and the
-        // title logos in the viewer's language or English.
-        val lang = locale.substringBefore('-')
-        val r = runCatching { item("$type/${m.groupValues[2]}?language=$locale&append_to_response=images&include_image_language=null,$lang,en") }
-        if (r.isFailure) return if (r.exceptionOrNull()?.message == "TMDB 404") Found(key, "", null, 0, null, locale) else null
+        val r = runCatching { details(type, m.groupValues[2], locale) }
+        if (r.isFailure) return if (r.exceptionOrNull()?.message == "TMDB 404") fetchByName(key, locale) else null
         val o = r.getOrNull() ?: return Found(key, "", null, 0, null, locale)
-        // The provider's TMDB id names another title: nothing from TMDB, the provider's own name and poster stay.
-        val name = db.catalog().title(key)?.name?.removeSuffix(" (NL gesproken)")
+        // The provider's TMDB id names another title: nothing of that one, the provider's own name and poster stay.
+        val name = listedName(db.catalog().title(key))
         if (name != null) {
             val names = listOf(o.str("title") ?: o.str("name"), o.str("original_title") ?: o.str("original_name"))
             if (!Titles.sameTitle(name, names)) {
                 val en = if (locale.startsWith("en")) null
                     else runCatching { item("$type/${m.groupValues[2]}?language=en-US") }.getOrNull()?.let { it.str("title") ?: it.str("name") }
-                if (!Titles.sameTitle(name, names + en)) return Found(key, "", null, 0, null, locale)
+                if (!Titles.sameTitle(name, names + en)) return fetchByName(key, locale)
             }
         }
+        return foundIn(o, key, type, m.groupValues[2], locale)
+    }
+
+    private fun listedName(t: TitleEntity?): String? = t?.name?.removeSuffix(" (NL gesproken)")
+
+    /** With the images in the same request, in TMDB's own order by votes: backdrops without text, and the title logos in the viewer's language or English. */
+    private fun details(type: String, id: String, locale: String): JsonObj? =
+        item("$type/$id?language=$locale&append_to_response=images&include_image_language=null,${locale.substringBefore('-')},en")
+
+    /** TMDB's answer for a film without a number of its own, by the rules of [FilmByName]; empty when none goes by its name. */
+    private suspend fun fetchByName(key: String, locale: String): Found? {
+        val none = Found(key, "", null, 0, null, locale)
+        val t = db.catalog().title(key)?.takeIf { it.kind == KIND_MOVIE } ?: return none
+        val name = listedName(t)?.takeIf { it.isNotBlank() } ?: return none
+        val r = runCatching {
+            val id = filmNamed(name, t.year, locale)?.toString() ?: return none
+            details("movie", id, locale)?.let { foundIn(it, key, "movie", id, locale, byName = true) }
+        }
+        return if (r.isSuccess || r.exceptionOrNull()?.message == "TMDB 404") r.getOrNull() ?: none else null
+    }
+
+    private fun filmNamed(name: String, year: Int?, locale: String): Long? {
+        val q = java.net.URLEncoder.encode(name, "UTF-8")
+        fun search(more: String) = results("search/movie?query=$q&language=$locale$more").mapNotNull { o ->
+            FilmByName.Candidate(o.long("id") ?: return@mapNotNull null, listOfNotNull(o.str("title"), o.str("original_title")), o.str("release_date")?.take(4)?.toIntOrNull())
+        }
+        if (year != null) FilmByName.pick(name, year, search("&year=$year"))?.let { return it.id }
+        val all = search("")
+        FilmByName.pick(name, year, all)?.let { return it.id }
+        return FilmByName.releasesOf(name, all).firstOrNull { c ->
+            item("movie/${c.id}/alternative_titles")?.list("titles").orEmpty().any { a -> a.asObj()?.str("title")?.let { FilmByName.same(name, it) } == true }
+        }?.id
+    }
+
+    /** What the app keeps of [o], TMDB's answer for [type] number [id]. */
+    private suspend fun foundIn(o: JsonObj, key: String, type: String, id: String, locale: String, byName: Boolean = false): Found {
+        val lang = locale.substringBefore('-')
         // No description in the viewer's language and none from the provider: TMDB's English one.
         val plot = o.str("overview")?.takeIf { it.isNotBlank() }
         var english: String? = null
         if (plot == null && !locale.startsWith("en")) {
             val t = db.catalog().title(key)
             if (t != null && (t.dPlot ?: t.pPlot).isNullOrBlank()) {
-                english = runCatching { item("$type/${m.groupValues[2]}?language=en-US")?.str("overview") }.getOrNull()?.takeIf { it.isNotBlank() }
+                english = runCatching { item("$type/$id?language=en-US")?.str("overview") }.getOrNull()?.takeIf { it.isNotBlank() }
             }
         }
         // Backdrops without text only (TMDB marks those with no language). TMDB's own main backdrop counts only
@@ -477,6 +515,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
             locale = locale,
             english = english?.take(1200),
             runtime = o.int("runtime")?.takeIf { it > 0 } ?: 0,
+            byName = byName,
         )
     }
 
