@@ -1404,7 +1404,7 @@ private fun LiveTileMenu(
             add(Act(Texts.get(R.string.later_add), Sym.BookmarkAdd, c.liveLibrary.isLater(saved, a), bg { c.liveLibrary.toggleLater(a) }))
             if (match == null) add(Act(Texts.get(R.string.follow), Sym.Star, c.liveLibrary.isFollowed(saved, a.title), bg { c.liveLibrary.toggleFollow(a) }))
         }
-        if (match != null && match.event.sport == Sport.SOCCER) add(Act(Texts.get(R.string.match_stats), Sym.Leaderboard, run = go { onStats(match) }))
+        if (match != null && LiveSport.hasStats(match.event)) add(Act(Texts.get(R.string.match_stats), Sym.Leaderboard, run = go { onStats(match) }))
         if (a != null) add(Act(Texts.get(R.string.about_programme), Sym.Info, run = go { onPage(ch, a) }))
         add(Act(Texts.get(R.string.favorite_channel), Sym.LiveTv, ch.family in favorites, bg { c.library.toggleFavorite(ch.copies) }))
     }

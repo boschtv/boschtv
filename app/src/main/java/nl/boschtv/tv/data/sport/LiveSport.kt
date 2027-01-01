@@ -137,6 +137,9 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     /** Goals, cards and the numbers of a soccer match; null when ESPN has none (yet) or can't be reached. */
     suspend fun stats(m: Match): MatchStats? = runCatching { espn.summary(m.event) }.getOrNull()
 
+    /** The numbers of a basketball, American football or ice hockey game; null when ESPN has none (yet) or can't be reached. */
+    suspend fun game(m: Match): GameStats? = runCatching { espn.game(m.event) }.getOrNull()
+
     /** A goal or a card of a match on one of the viewer's channels with catch-up: one line of the Moments list. */
     data class MatchMoment(val match: Match, val moment: Moment, val channel: LiveChannel) {
         /** The same moment from one minute to the next, as the list is refreshed. */
@@ -247,6 +250,9 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     companion object {
         /** A channel this close to its start is as good as on. */
         private const val SOON = 10 * 60_000L
+
+        /** Whether [e] has a panel with its numbers: football, basketball, American football and ice hockey. */
+        fun hasStats(e: SportEvent): Boolean = e.sport == Sport.SOCCER || Leagues.of(e.league)?.let { Game.has(it.kind) } == true
 
         /** The channels that show it at [now] before those that start later or are done with it; further as they were. */
         fun onNowFirst(list: List<Version>, now: Long): List<Version> = list.sortedBy { if (it.start <= now && it.until > now) 0 else 1 }

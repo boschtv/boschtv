@@ -5,7 +5,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Scores } from '../data/sport/Scores'
 import { SportTile } from '../data/sport/SportTile'
-import { EventState, Form, Leagues, MatchStats, MomentKind, type Goal, type Moment, type SideStats, type SportEvent, type Team, type Tries } from '../data/sport/Model'
+import { Game, type GameStats } from '../data/sport/Game'
+import { EventState, Form, Leagues, MatchStats, MomentKind, type Goal, type Moment, type SideStats, type SportEvent, type SportKind, type Team, type Tries } from '../data/sport/Model'
 import type { LiveSport } from '../data/sport/LiveSport'
 import { Football } from '../data/sport/Football'
 import { useFlow, useLaunched } from '../kit/hooks'
@@ -20,6 +21,7 @@ import { dayLabel } from '../player/TimelineClock'
 import { LiveBadge } from '../player/LiveActivity'
 import { ChoiceRow, floatingPanel, floatingPanelFocus, solidPanel } from './components/Basics'
 import { ordinal } from './DartsPanel'
+import { addGame, addPlayers, gameGroups, Records } from './GameStats'
 import { LineUps } from './LineUps'
 import { AWAY_BAR, HOME_BAR, OnTopChart, ShooterLine, ShotKey, ShotMap } from './MatchCharts'
 import { DuelLine, MatchSection, PanelFoot, PanelTabs, readsOn, VersusMiddle } from './MatchParts'
@@ -42,11 +44,11 @@ export interface StatLine {
   right: number
 }
 
-type Labels = (key: StringKey) => string
+export type Labels = (key: StringKey) => string
 
 const isLine = (x: StatLine | null): x is StatLine => x !== null
 
-const line = (label: string, home: string, away: string, h: number, a: number, of: number = Math.max(h, a)): StatLine => ({
+export const line = (label: string, home: string, away: string, h: number, a: number, of: number = Math.max(h, a)): StatLine => ({
   label,
   home,
   away,
@@ -142,13 +144,16 @@ export function goalText(g: Goal): string {
 type MatchTab = 'OVERVIEW' | 'NUMBERS' | 'SHOTS' | 'LINE_UPS'
 type Replay = ((moment: Moment) => void) | null
 type Places = readonly [number | null, number | null]
-type Add = (key: string, size: number, node: ReactNode) => void
+/** Puts a line in the list of a panel: its key, how high it is in dp, and what it shows. */
+export type Add = (key: string, size: number, node: ReactNode) => void
 
 /**
  * A football match, kept up to date while it is open: ESPN's summary is cached for a minute. [solid]: over a page full
  * of words. [replay]: a goal or a card can be watched again on this channel.
  */
 export function MatchPanel(p: { match: LiveSport.Match; solid?: boolean; replay?: Replay }): JSX.Element {
+  const kind = Leagues.of(p.match.event.league)?.kind
+  if (kind !== undefined && Game.has(kind)) return <GamePanelBody key={p.match.event.id} match={p.match} kind={kind} solid={p.solid === true} />
   return <MatchPanelBody key={p.match.event.id} match={p.match} solid={p.solid === true} replay={p.replay ?? null} />
 }
 
@@ -182,7 +187,6 @@ function MatchPanelBody(p: { match: LiveSport.Match; solid: boolean; replay: Rep
   }, [])
   const e = m.event
   const shown = useScoreShown(e)
-  const hiding = useFlow(Scores.hide)
   const groups = useMemo(() => (stats === null ? [] : statGroups(stats.home, stats.away, (k) => t(k))), [stats])
   const tabs: Array<[MatchTab, string]> = [['OVERVIEW', t('match_overview')]]
   if (shown && groups.length > 0) tabs.push(['NUMBERS', t('match_numbers')])
@@ -190,54 +194,139 @@ function MatchPanelBody(p: { match: LiveSport.Match; solid: boolean; replay: Rep
   if (stats !== null && (stats.homeLineUp ?? stats.awayLineUp) !== null) tabs.push(['LINE_UPS', t('lineups')])
   const [wanted, setWanted] = useState<MatchTab>('OVERVIEW')
   const tab: MatchTab = tabs.some((it) => it[0] === wanted) ? wanted : 'OVERVIEW'
+  return (
+    <MatchFrame
+      m={m}
+      shown={shown}
+      solid={p.solid}
+      tabs={tabs}
+      tab={tab}
+      onTab={setWanted}
+      arrived={(stats !== null ? 1 : 0) + (shown && stats !== null && stats.shots.length > 0 ? 1 : 0)}
+      ownKeys={tab === 'LINE_UPS'}
+      foot={e.state === EventState.LIVE ? 'stats_source' : tab === 'SHOTS' ? 'shots_espn' : 'numbers_espn'}
+      fill={(add) => {
+        if (tab === 'OVERVIEW') addOverview(add, e, stats, shown, loaded, shown || e.state === EventState.PRE ? places : [null, null], p.replay)
+        else if (tab === 'NUMBERS') addNumbers(add, groups)
+        else if (tab === 'SHOTS') {
+          add('map', 253, <ShotMap e={e} s={stats!} />)
+          add('key', 27, <ShotKey />)
+          const most = Football.shooters(stats!)
+          if (most.length > 0) add('most', 30, <MatchSection text={t('shots_most')} />)
+          most.forEach((it, i) => add('most' + i, 21, <ShooterLine p={it} />))
+        } else add('line-ups', 800, <LineUps e={e} stats={stats!} shown={shown} />)
+      }}
+    />
+  )
+}
+
+type GameTab = 'OVERVIEW' | 'NUMBERS' | 'PLAYERS'
+
+/** A basketball, American football or ice hockey game: who was likely to win when, all the numbers, every player. */
+function GamePanelBody(p: { match: LiveSport.Match; kind: SportKind; solid: boolean }): JSX.Element {
+  const c = useContainer()
+  const [m, setM] = useState(p.match)
+  const [stats, setStats] = useState<GameStats | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  useLaunched(async (s) => {
+    let cur = p.match
+    for (;;) {
+      cur = await s.guard(c.sport.fresh(cur))
+      setM(cur)
+      const st = await s.guard(c.sport.game(cur))
+      if (st !== null) setStats(st)
+      setLoaded(true)
+      if (cur.event.state === EventState.DONE) break
+      await s.delay(30_000)
+    }
+  }, [])
+  const e = m.event
+  const shown = useScoreShown(e)
+  const groups = useMemo(() => (stats === null ? [] : gameGroups(stats, (k) => t(k))), [stats])
+  const tabs: Array<[GameTab, string]> = [['OVERVIEW', t('match_overview')]]
+  const playing = shown && e.state !== EventState.PRE && stats !== null
+  if (playing && groups.length > 0) tabs.push(['NUMBERS', t('match_numbers')])
+  if (playing && stats.home.tables.length + stats.away.tables.length > 0) tabs.push(['PLAYERS', t('game_players')])
+  const [wanted, setWanted] = useState<GameTab>('OVERVIEW')
+  const tab: GameTab = tabs.some((it) => it[0] === wanted) ? wanted : 'OVERVIEW'
+  return (
+    <MatchFrame
+      m={m}
+      shown={shown}
+      solid={p.solid}
+      tabs={tabs}
+      tab={tab}
+      onTab={setWanted}
+      arrived={(stats !== null ? 1 : 0) + (playing && stats.chance.length > 1 ? 1 : 0)}
+      ownKeys={false}
+      foot={e.state === EventState.LIVE ? 'stats_source' : 'numbers_espn'}
+      fill={(add) => {
+        if (tab === 'NUMBERS') addNumbers(add, groups)
+        else if (tab === 'PLAYERS') addPlayers(add, e, stats!)
+        else {
+          if (playing) addGame(add, e, stats)
+          // How many they won and lost says who won this one too.
+          const records: [string | null, string | null] = [stats?.home.record ?? null, stats?.away.record ?? null]
+          if (shown && (records[0] ?? records[1]) !== null) add('record', 56, <Records kind={p.kind} home={records[0]} away={records[1]} />)
+          else if (shown && !playing) add('none', 41, <div className={css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
+        }
+      }}
+    />
+  )
+}
+
+/** The panel every match has: its header, the tabs, and under them what [fill] adds, which Down and Up read. */
+function MatchFrame<T extends string>(p: {
+  m: LiveSport.Match
+  shown: boolean
+  solid: boolean
+  /** The first one has the large header, and the switch for results. */
+  tabs: Array<[T, string]>
+  tab: T
+  onTab: (tab: T) => void
+  fill: (add: Add) => void
+  /** Goes up with everything that comes in later, above what is there already. */
+  arrived: number
+  /** What is under the tabs takes the remote itself. */
+  ownKeys: boolean
+  foot: StringKey
+}): JSX.Element {
+  const e = p.m.event
+  const first = p.tab === p.tabs[0]![0]
+  const hiding = useFlow(Scores.hide)
   const chip = useFocusRequester()
   const onTabs = useRef(false)
   useLaunched(async (s) => {
     await s.delay(80)
     chip.requestFocus()
   }, [])
-  const list = useMemo(() => new LazyListState(), [tab])
+  const list = useMemo(() => new LazyListState(), [p.tab])
   // What comes in later lands above what is there already, and a list stays with the line it was on: back to the top.
-  const charted = shown && stats !== null && stats.shots.length > 0
   useLayoutEffect(() => {
     void list.scrollToItem(0)
-  }, [stats !== null, charted])
+  }, [p.arrived])
 
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
   const add: Add = (key, size, node) => items.push({ key, size, node })
-  if (tab === 'OVERVIEW') {
-    if (hiding && e.state !== EventState.PRE)
-      add(
-        'results',
-        62,
-        <div className={css.switch}>
-          <ChoiceRow text={t('scores_show')} selected={false} onClick={() => Scores.toggle(e)} icon="Trophy" toggle={shown} detail={shown ? undefined : t('results_hidden')} />
-        </div>,
-      )
-    addOverview(add, e, stats, shown, loaded, shown || e.state === EventState.PRE ? places : [null, null], p.replay)
-  } else if (tab === 'NUMBERS') {
-    groups.forEach((g, i) => {
-      add('g' + i, g.title === null ? 8 : 30, g.title === null ? <div className={css.air} /> : <MatchSection text={g.title} note={g.note} />)
-      g.lines.forEach((l) => add('g' + i + l.label, 23, <NumberLine l={l} />))
-    })
-  } else if (tab === 'SHOTS') {
-    add('map', 253, <ShotMap e={e} s={stats!} />)
-    add('key', 27, <ShotKey />)
-    const most = Football.shooters(stats!)
-    if (most.length > 0) add('most', 30, <MatchSection text={t('shots_most')} />)
-    most.forEach((it, i) => add('most' + i, 21, <ShooterLine p={it} />))
-  } else add('line-ups', 800, <LineUps e={e} stats={stats!} shown={shown} />)
-
+  if (first && hiding && e.state !== EventState.PRE)
+    add(
+      'results',
+      62,
+      <div className={css.switch}>
+        <ChoiceRow text={t('scores_show')} selected={false} onClick={() => Scores.toggle(e)} icon="Trophy" toggle={p.shown} detail={p.shown ? undefined : t('results_hidden')} />
+      </div>,
+    )
+  p.fill(add)
   return (
     <FocusGroup
       className={floatingPanel + ' ' + css.panel + (p.solid ? ' ' + solidPanel : '')}
-      focus={{ ...floatingPanelFocus, onPreviewKey: readsOn(list, () => onTabs.current || tab === 'LINE_UPS', () => tab === 'LINE_UPS') }}
+      focus={{ ...floatingPanelFocus, onPreviewKey: readsOn(list, () => onTabs.current || p.ownKeys, () => p.ownKeys) }}
       data-testid="match-panel"
     >
-      <MatchHeader m={m} shown={shown} big={tab === 'OVERVIEW'} />
-      <PanelTabs tabs={tabs} selected={tab} focus={chip} onSelect={setWanted} onFocus={(it) => void (onTabs.current = it)} />
+      <MatchHeader m={p.m} shown={p.shown} big={first} />
+      <PanelTabs tabs={p.tabs} selected={p.tab} focus={chip} onSelect={p.onTab} onFocus={(it) => void (onTabs.current = it)} />
       <LazyColumn
-        key={tab}
+        key={p.tab}
         state={list}
         count={items.length}
         itemKey={(i) => items[i]!.key}
@@ -247,9 +336,16 @@ function MatchPanelBody(p: { match: LiveSport.Match; solid: boolean; replay: Rep
       >
         {(i) => items[i]!.node}
       </LazyColumn>
-      <PanelFoot text={t(e.state === EventState.LIVE ? 'stats_source' : tab === 'SHOTS' ? 'shots_espn' : 'numbers_espn')} />
+      <PanelFoot text={t(p.foot)} />
     </FocusGroup>
   )
+}
+
+function addNumbers(add: Add, groups: StatGroup[]): void {
+  groups.forEach((g, i) => {
+    add('g' + i, g.title === null ? 8 : 30, g.title === null ? <div className={css.air} /> : <MatchSection text={g.title} note={g.note} />)
+    g.lines.forEach((l) => add('g' + i + l.label, 23, <NumberLine l={l} />))
+  })
 }
 
 function addOverview(add: Add, e: SportEvent, s: MatchStats | null, shown: boolean, loaded: boolean, places: Places, replay: Replay): void {
@@ -258,7 +354,7 @@ function addOverview(add: Add, e: SportEvent, s: MatchStats | null, shown: boole
     if (s.shots.length > 0)
       add(
         'top',
-        169,
+        153,
         <>
           <MatchSection text={t(e.state === EventState.LIVE ? 'match_on_top_live' : 'match_on_top')} note={t('match_on_top_note')} />
           <OnTopChart s={s} />

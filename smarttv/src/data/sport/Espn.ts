@@ -3,6 +3,7 @@ import { distinctBy, sortedBy } from '../../kit/collections'
 import { Http } from '../../kit/http'
 import { orNull } from '../../kit/scope'
 import { EspnParser } from './EspnParser'
+import { Game, type GameStats } from './Game'
 import { EventState, F1Standings, League, Leagues, MatchStats, Sport, SportEvent, SportKind, TableGroup, Team } from './Model'
 import type { Tournament } from './Tournament'
 
@@ -129,6 +130,14 @@ export class Espn {
     if (event.sport !== Sport.SOCCER) return null
     const ttl = event.state === EventState.LIVE ? LIVE : 30 * MINUTE
     return this.cached(`${SITE}/soccer/${event.league}/summary?event=${event.id}`, () => ttl, (it) => EspnParser.summary(it))
+  }
+
+  /** The numbers of a basketball, American football or ice hockey game; null for another sport or when ESPN has none. */
+  async game(event: SportEvent): Promise<GameStats | null> {
+    const league = Leagues.of(event.league)
+    if (league === null || !Game.has(league.kind)) return null
+    const ttl = event.state === EventState.LIVE ? LIVE : 30 * MINUTE
+    return this.cached(`${SITE}/${pathOf(league)}/summary?event=${event.id}`, () => ttl, (it) => Game.read(it, league.kind))
   }
 
   /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */

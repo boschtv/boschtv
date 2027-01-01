@@ -2170,7 +2170,7 @@ export function useTileMenu(item: LiveItem, favorites: ReadonlySet<string>, to: 
     if (match == null) acts.push(new Act(t('follow'), 'Star', c.liveLibrary.isFollowed(saved, aa.title), bg(() => c.liveLibrary.toggleFollow(aa))))
   }
   const stats = to.stats
-  if (stats && match != null && match.event.sport === Sport.SOCCER) {
+  if (stats && match != null && LiveSport.hasStats(match.event)) {
     const found = match
     acts.push(new Act(t('match_stats'), 'Leaderboard', false, go(() => stats(found))))
   }

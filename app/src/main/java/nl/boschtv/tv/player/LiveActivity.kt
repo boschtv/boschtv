@@ -255,7 +255,7 @@ class LiveActivity : ComponentActivity() {
     private fun saveForBreak(mm: LiveSport.MatchMoment) {
         val q = ui.queue
         val list = q?.moments.orEmpty().let { l -> if (l.any { it.key == mm.key }) l.filter { it.key != mm.key } else l + mm }
-        ui.queue = if (list.isEmpty()) null else BreakQueue(list, halfTime = q?.halfTime ?: (ui.match != null),
+        ui.queue = if (list.isEmpty()) null else BreakQueue(list, halfTime = q?.halfTime ?: (ui.match?.event?.sport == nl.boschtv.tv.data.sport.Sport.SOCCER),
             fullTime = q?.fullTime ?: (ui.match?.event?.secondHalf == true),
             show = q?.show ?: s.programmes.firstOrNull()?.title.orEmpty(),
             until = q?.until ?: (s.programmes.firstOrNull()?.stop ?: (System.currentTimeMillis() + 45 * 60_000)))
@@ -662,7 +662,7 @@ class LiveActivity : ComponentActivity() {
                     note(LiveNote(Texts.get(R.string.cameras), Texts.get(R.string.cameras_note), { open(LivePanel.CAMERAS) }))
                 }
                 ui.match = on
-                    ?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.SOCCER && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }
+                    ?.takeIf { LiveSport.hasStats(it.event) && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }
                 c.alerts.watching(ui.match?.event.takeIf { s.replay == null }, s.current)
                 // The last answer stays when the scoreboard doesn't give one now.
                 ui.race = if (ui.cameras == null && racing == null) null else c.sport.race().takeIf { it.weekend.isNotEmpty() || it.standings != null } ?: ui.race
@@ -776,7 +776,7 @@ class LiveActivity : ComponentActivity() {
             }
             AnimatedVisibility(ui.panel == LivePanel.MOMENTS, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
                 nl.boschtv.tv.ui.MomentsPanel(ui.moments, current = s.current?.family, queued = ui.queue?.moments.orEmpty().mapTo(HashSet()) { it.key },
-                    breakLabel = stringResource(when { ui.match?.event?.secondHalf == true -> R.string.at_full_time; ui.match != null -> R.string.at_half_time; else -> R.string.at_show_end }),
+                    breakLabel = stringResource(when { ui.match?.event?.secondHalf == true -> R.string.at_full_time; ui.match?.event?.sport == nl.boschtv.tv.data.sport.Sport.SOCCER -> R.string.at_half_time; else -> R.string.at_show_end }),
                     onWatch = { mm -> close(); ui.bar = false; watchClips(listOf(mm)) },
                     onLater = { mm -> saveForBreak(mm) })
             }
@@ -1219,7 +1219,7 @@ private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null, race: 
             // A match on this channel: the score, from ESPN.
             val c = nl.boschtv.tv.ui.rememberContainer()
             val match by produceState<nl.boschtv.tv.data.sport.LiveSport.Match?>(null, ch.family) { value = runCatching { c.sport.onChannel(ch.family) }.getOrNull() }
-            match?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.SOCCER && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }?.let { m ->
+            match?.takeIf { LiveSport.hasStats(it.event) && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }?.let { m ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         m.event.home?.logo?.let { AsyncImage(it, null, Modifier.size(36.dp)) }
