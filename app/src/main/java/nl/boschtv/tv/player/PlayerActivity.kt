@@ -1963,7 +1963,6 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
     val notRight = stringResource(R.string.subs_not_right)
     val timing = stringResource(R.string.subs_timing)
     val search = stringResource(R.string.search_online)
-    val context = androidx.compose.ui.platform.LocalContext.current
     // The languages you did not ask for stay folded away until you open them.
     var allText by remember { mutableStateOf(false) }
     var allAudio by remember { mutableStateOf(false) }
@@ -1971,7 +1970,7 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
         val shown = all.filter { open || !it.folded || it.selected }
         val hidden = all.size - shown.size
         return shown.map { o -> PanelLine(o.label, o.selected, o.detail, o.badges) { o.select(); ui.tracksOpen = false } } +
-            (if (hidden > 0) listOf(PanelLine(context.getString(R.string.more_languages, hidden), opens = true, act = onOpen)) else emptyList())
+            (if (hidden > 0) listOf(PanelLine(Texts.get(R.string.more_languages, hidden), opens = true, act = onOpen)) else emptyList())
     }
     // A sound can be a track of this file or another version; which one is the player's business.
     val sounds = ui.audio + ui.otherAudio
