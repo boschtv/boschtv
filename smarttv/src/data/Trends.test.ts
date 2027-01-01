@@ -320,6 +320,57 @@ describe('Trends', () => {
     expect((await db.catalog().title(key))!.actors).toBe('Encore cast')
   })
 
+  describe('a film without a number of its own is found by its name', () => {
+    const endgame = { id: 299534, title: 'Avengers: Endgame', original_title: 'Avengers: Endgame', release_date: '2019-04-24' }
+    const tmdb = (p: string) => {
+      if (p === 'search/movie') return { results: [endgame] }
+      if (p === 'movie/299534/alternative_titles') return { titles: [{ title: 'Avengers 4' }, { title: 'Avengers Endgame: Encore' }] }
+      if (p === 'movie/299534') return { ...endgame, overview: 'Na de vernietiging', runtime: 181, backdrop_path: '/end.jpg', poster_path: '/e.jpg', genres: [] }
+      if (p === 'movie/1003596') return { title: 'Avengers: Doomsday', overview: 'Helden uit drie universums', runtime: 165, genres: [] }
+      return 404
+    }
+
+    it('a new release of an older film, without a number or with the number of another film', async () => {
+      for (const key of ['m:n:avengers endgame encore:2026', 'm:t1003596']) {
+        const { db, trends } = await make(tmdb)
+        await db.catalog().upsertTitles([core(key, 'Avengers: Endgame Encore')])
+        await db.catalog().setDetail(key, 'Its own page', null, 1, 8940, 'Its own cast', null, null, 5)
+        expect(await trends.lookUpOne(key)).toBe(true)
+        const t = (await db.catalog().title(key))!
+        expect([t.name, t.lPlot, t.tBackdrop, t.tRuntime, t.actors]).toEqual(['Avengers: Endgame Encore', 'Na de vernietiging', 'https://image.tmdb.org/t/p/w1280/end.jpg', 181, 'Its own cast'])
+      }
+    })
+
+    it('nothing was found before: asked again after an hour, and its own page stays', async () => {
+      const { db, trends, prefs } = await make(tmdb)
+      const key = 'm:n:avengers endgame encore:2026'
+      await db.catalog().upsertTitles([core(key, 'Avengers: Endgame Encore')])
+      await db.catalog().setDetail(key, 'Its own page', null, 1, 8940, 'Its own cast', null, null, 5)
+      prefs.tmdbRulesAt = async () => 0
+      const before = async (ms: number) => db.catalog().setTmdb(key, '', null, 0, null, (await prefs.contentNow()).home.locale, null, 0, '', '', '', Date.now() - ms)
+      await before(60_000)
+      expect(await trends.lookUpOne(key)).toBe(false)
+      await before(2 * 3600_000)
+      expect(await trends.lookUpOne(key)).toBe(true)
+      const t = (await db.catalog().title(key))!
+      expect([t.lPlot, t.dPlot, t.actors]).toEqual(['Na de vernietiging', 'Its own page', 'Its own cast'])
+    })
+
+    it('a sequel TMDB does not have gets nothing, and is not taken for an answer when TMDB is unreachable', async () => {
+      const key = 'm:n:avengers endgame returns:2026'
+      const { db, trends } = await make(tmdb)
+      await db.catalog().upsertTitles([core(key, 'Avengers: Endgame Returns')])
+      await trends.lookUpOne(key)
+      const t = (await db.catalog().title(key))!
+      expect([t.lPlot, t.tBackdrop]).toEqual([null, null])
+      expect(t.tmdbAt).toBeGreaterThan(0)
+      const down = await make(() => 503)
+      await down.db.catalog().upsertTitles([core(key, 'Avengers: Endgame Returns')])
+      expect(await down.trends.lookUpOne(key)).toBe(false)
+      expect((await down.db.catalog().title(key))!.tmdbAt).toBe(0)
+    })
+  })
+
   it('finds a film on TV by title, and says so when TMDB does not know it', async () => {
     const { trends } = await make((_p, q) => ({
       results: q.get('query') === 'Nine' ? [{ title: 'Nine', poster_path: '/p.jpg', backdrop_path: '/b.jpg', vote_average: 7.5, overview: 'o' }] : [{ title: 'Other' }],
