@@ -313,11 +313,24 @@ export class TableRow {
     readonly goalsAgainst: number,
     readonly points: number,
     readonly note: string | null,
+    readonly teamId: string = '',
+    /** Lost after extra time, which ice hockey counts apart. */
+    readonly lostLate: number = 0,
   ) {}
 
   get goalDifference(): number {
     return this.goalsFor - this.goalsAgainst
   }
+}
+
+/**
+ * One table of a competition: most have one, American leagues one for each half of the country ([short]: "East").
+ * [season] is ESPN's year for it, [seasonName] how it is written ("2026–27").
+ */
+export class TableGroup {
+  constructor(
+    readonly name: string, readonly short: string, readonly season: number | null, readonly seasonName: string | null, readonly rows: TableRow[],
+  ) {}
 }
 
 /** A driver or a team in the championship. [abbreviation] is the three-letter code ("VER"), when ESPN has one. */
@@ -342,6 +355,11 @@ export class League {
     readonly minutes: number = 120,
     readonly art: string | null = null,
   ) {}
+
+  /** Plays nearly every day: a month of it is too much to ask for at once. */
+  get daily(): boolean {
+    return this.kind === SportKind.BASKETBALL || this.kind === SportKind.ICE_HOCKEY
+  }
 
   /** Its logo, small; [dark]: the version for a dark background. */
   logo(dark: boolean): string | null {

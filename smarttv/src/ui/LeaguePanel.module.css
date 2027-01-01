@@ -1,0 +1,242 @@
+/* LeaguePanel.kt: floatingPanel(460.dp).fillMaxHeight(); 24 dp is MatchSide. */
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 460dp;
+  height: 484dp;
+}
+
+.list {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.header {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 88dp;
+  padding: 0 24dp;
+  overflow: hidden;
+}
+
+.shade {
+  position: absolute;
+  right: -18dp;
+  top: -22dp;
+  width: 132dp;
+  height: 132dp;
+  opacity: 0.1;
+}
+
+.headText {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 0;
+  padding-left: 12dp;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--ink-text);
+  font-size: 20sp;
+  font-weight: 600;
+  line-height: 24sp;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.season {
+  color: var(--ink-soft);
+  font-size: 12sp;
+  font-weight: 500;
+  line-height: 16sp;
+  white-space: nowrap;
+}
+
+/* ---- the table --------------------------------------------------------------------------------- */
+
+.tableHead {
+  display: flex;
+  align-items: center;
+  height: 28dp;
+  padding: 0 24dp;
+}
+
+.group {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 12sp;
+  font-weight: 600;
+  line-height: 16sp;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.columnName {
+  flex-shrink: 0;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: 10sp;
+  font-weight: 500;
+  line-height: 14sp;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tableRow {
+  display: flex;
+  align-items: center;
+  height: 33dp;
+  margin: 0 10dp;
+  padding: 0 14dp;
+  border-radius: 8dp;
+  font-size: 13sp;
+  font-weight: 400;
+  line-height: 17sp;
+}
+
+.tableRow.mine {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.rank {
+  flex-shrink: 0;
+  width: 24dp;
+  color: var(--ink-muted);
+  font-size: 12sp;
+  font-weight: 500;
+  line-height: 16sp;
+}
+
+.crest {
+  flex-shrink: 0;
+  width: 20dp;
+  height: 20dp;
+}
+
+.team {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding-left: 10dp;
+  overflow: hidden;
+  color: var(--ink-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mine .team {
+  font-weight: 600;
+}
+
+.figure {
+  flex-shrink: 0;
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.figure.strong {
+  color: var(--ink-text);
+  font-weight: 600;
+}
+
+.next {
+  display: flex;
+  align-items: center;
+  height: 26dp;
+  padding: 0 24dp;
+  font-size: 12sp;
+  font-weight: 500;
+  line-height: 16sp;
+  white-space: nowrap;
+}
+
+.nextWhen {
+  flex-shrink: 0;
+  width: 118dp;
+  color: var(--ink-muted);
+}
+
+.nextSides {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-soft);
+  text-overflow: ellipsis;
+}
+
+/* ---- results and what comes -------------------------------------------------------------------- */
+
+.nothing {
+  padding: 24dp;
+  color: var(--ink-muted);
+  font-size: 13sp;
+  font-weight: 500;
+  line-height: 17sp;
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  height: 34dp;
+  margin: 0 10dp;
+  padding: 0 14dp;
+  border-radius: 10dp;
+  color: var(--ink-text);
+  font-size: 13sp;
+  font-weight: 400;
+  line-height: 17sp;
+}
+
+.score.own {
+  font-weight: 600;
+}
+
+.score[data-focused] {
+  background: var(--ink-text);
+  color: var(--ink-bg);
+}
+
+.middle {
+  flex-shrink: 0;
+  width: 66dp;
+  font-weight: 600;
+  text-align: center;
+  white-space: pre;
+}
+
+.clock {
+  overflow: hidden;
+  color: #e5484d;
+  font-size: 10sp;
+  line-height: 12sp;
+  text-overflow: ellipsis;
+}
+
+.side {
+  display: flex;
+  flex: 1 1 0%;
+  align-items: center;
+  min-width: 0;
+}
+
+.sideName {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.toMiddle {
+  padding-right: 8dp;
+  text-align: right;
+}
+
+.fromMiddle {
+  padding-left: 8dp;
+}

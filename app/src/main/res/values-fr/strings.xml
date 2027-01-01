@@ -914,4 +914,34 @@
     <string name="duration_h">%1$d h</string>
     <plurals name="screens_at_once"><item quantity="one">%d écran à la fois</item><item quantity="other">%d écrans à la fois</item><item quantity="many">%d écrans à la fois</item></plurals>
     <plurals name="n_days"><item quantity="one">%d jour</item><item quantity="other">%d jours</item><item quantity="many">%d jours</item></plurals>
+    <!-- The Stats page of live TV: a row per sport, and all of one league -->
+    <string name="sport_stats">Stats</string>
+    <string name="sport_stats_shortcut_line">Classements et résultats</string>
+    <string name="sport_stats_choose">Choisir les championnats</string>
+    <string name="sport_stats_choose_line">Ce que vous voyez sur la page Stats</string>
+    <string name="sport_stats_n_on">%1$d sur %2$d activés</string>
+    <string name="sport_stats_netherlands">Pays-Bas</string>
+    <string name="sport_stats_europe">Europe</string>
+    <string name="sport_stats_countries">Autres pays</string>
+    <string name="sport_stats_follow">Vous suivez %1$s</string>
+    <string name="sport_stats_following">Vous le suivez</string>
+    <string name="sport_stats_table">Classement</string>
+    <string name="sport_stats_results">Résultats</string>
+    <string name="sport_stats_coming">Matchs à venir</string>
+    <string name="sport_stats_next_round">Prochaine journée</string>
+    <string name="sport_stats_next">À suivre : %1$s</string>
+    <string name="sport_stats_played">Joués</string>
+    <string name="sport_stats_goals">Buts</string>
+    <string name="sport_stats_points">Points</string>
+    <string name="sport_stats_won">Gagnés</string>
+    <string name="sport_stats_lost">Perdus</string>
+    <string name="sport_stats_tied">Nuls</string>
+    <string name="sport_stats_won_lost">Gagnés – perdus</string>
+    <string name="sport_stats_round">journée %1$d</string>
+    <string name="sport_stats_drivers">Pilotes</string>
+    <string name="sport_stats_teams">Équipes</string>
+    <string name="sport_stats_next_race">Prochaine course</string>
+    <string name="sport_stats_last_race">Dernière course</string>
+    <string name="sport_stats_final">Classement final</string>
+    <string name="sport_stats_nothing">Rien à afficher pour le moment</string>
 </resources>

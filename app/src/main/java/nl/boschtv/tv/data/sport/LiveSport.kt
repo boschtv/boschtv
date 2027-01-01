@@ -157,6 +157,21 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     /** The clubs of [league], to follow one. */
     suspend fun teams(league: League): List<Team> = runCatching { espn.teams(league) }.getOrDefault(emptyList())
 
+    /** The tables of [league], what it plays this round, and what it played lately and plays soon. Empty when there is nothing. */
+    suspend fun tables(league: League): List<TableGroup> = runCatching { espn.tables(league) }.getOrDefault(emptyList())
+    suspend fun round(league: League): List<SportEvent> = runCatching { espn.round(league) }.getOrDefault(emptyList())
+    suspend fun matches(league: League): List<SportEvent> = runCatching { espn.matches(league) }.getOrDefault(emptyList())
+
+    /** The darts world championship, while there is one to show. */
+    suspend fun worlds(now: Long = System.currentTimeMillis()): Tournament? = runCatching { darts.worlds(now) }.getOrNull()
+
+    /** The leagues of [kind] the followed clubs play in: by code, with the name of the club. */
+    suspend fun leaguesOf(kind: SportKind, follows: List<Follow>): Map<String, String> = coroutineScope {
+        val clubs = follows.filter { it.key.startsWith("${kind.name}:") }.associate { it.key to it.name }
+        if (clubs.isEmpty()) return@coroutineScope emptyMap()
+        StatsLeagues.of(kind).map { l -> async { teams(l).firstNotNullOfOrNull { t -> clubs[Follows.key(kind, t)] }?.let { l.code to it } } }.mapNotNull { it.await() }.toMap()
+    }
+
     private suspend fun find(now: Long): List<Match> = coroutineScope {
         val other = async { runCatching { espn.tournaments(now) }.getOrDefault(emptyList()) }
         val worlds = async { runCatching { darts.worlds(now) }.getOrNull() }

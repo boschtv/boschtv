@@ -62,7 +62,7 @@ describe('EspnParserTest', () => {
   })
 
   it('eredivisieTable', () => {
-    const t = EspnParser.table(fixture('eredivisie-table.json'))
+    const t = EspnParser.tables(fixture('eredivisie-table.json'))[0]!.rows
     expect(t.length).toBe(18)
     expect(t.map((it) => it.rank)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1))
     const psv = t[0]!
@@ -162,10 +162,30 @@ describe('EspnParserTest', () => {
     expect(s.constructors[0]!.abbreviation).toBeNull()
   })
 
+  it('tablesOfOtherSports', () => {
+    const nba = EspnParser.tables(fixture('nba-table.json'))
+    expect(nba.map((it) => it.short)).toEqual(['East', 'West'])
+    expect([nba[0]!.name, nba[0]!.seasonName, nba[0]!.season]).toEqual(['Eastern Conference', '2026–27', 2027])
+    // ESPN gives them in no order: the seed is the place.
+    nba[0]!.rows.forEach((it, i, all) => expect(i === 0 || all[i - 1]!.rank <= it.rank).toBe(true))
+    nba[0]!.rows.forEach((it) => expect(it.played > 0 && it.played === it.won + it.lost).toBe(true))
+    const hurricanes = EspnParser.tables(fixture('nhl-table.json'))[0]!.rows.find((it) => it.teamId === '7')!
+    expect([hurricanes.played, hurricanes.won, hurricanes.lost, hurricanes.lostLate, hurricanes.points]).toEqual([40, 31, 6, 3, 65])
+    const bills = EspnParser.tables(fixture('nfl-table.json'))[0]!.rows.find((it) => it.teamId === '2')!
+    expect([bills.played, bills.won, bills.lost, bills.drawn]).toEqual([15, 13, 2, 0])
+    const prem = EspnParser.tables(fixture('rugby-prem-table.json'))
+    expect(prem.length).toBe(1)
+    expect(prem[0]!.seasonName).toBe('2026–27')
+    const first = prem[0]!.rows[0]!
+    expect([first.rank, first.played, first.won, first.drawn, first.lost, first.points]).toEqual([1, 8, 6, 0, 2, 32])
+    // A league ESPN no longer keeps up gives the table of years ago.
+    expect(EspnParser.tables(fixture('rugby-top14-table.json'))[0]!.season).toBe(2023)
+  })
+
   it('nonsenseGivesNothing', () => {
     expect(EspnParser.soccer(new JsonObj({ events: 'oops' })).length).toBe(0)
     expect(EspnParser.f1(new JsonObj({})).length).toBe(0)
-    expect(EspnParser.table(new JsonObj({})).length).toBe(0)
+    expect(EspnParser.tables(new JsonObj({})).length).toBe(0)
     expect(EspnParser.summary(new JsonObj({}))).toBeNull()
   })
 })

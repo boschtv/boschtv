@@ -11,7 +11,7 @@ import { Latest } from '../Latest'
 import type { LiveChannel, LiveChannels, Snapshot } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
 import type { Darts } from './Darts'
-import type { Face } from './Tournament'
+import type { Face, Tournament } from './Tournament'
 import type { Espn } from './Espn'
 import { EventChannels } from './EventChannels'
 import type { F1Api } from './F1Api'
@@ -19,9 +19,10 @@ import { FightNight } from './FightNight'
 import { Follows, type Follow } from './Follows'
 import { GuideItem, MatchFinder, type EventVersion } from './MatchFinder'
 import { SportTile } from './SportTile'
-import { EventState, League, MatchStats, Moment, Sport, SportEvent, SportKind, Team } from './Model'
+import { EventState, League, MatchStats, Moment, Sport, SportEvent, SportKind, TableGroup, Team } from './Model'
 import { RaceBoard } from './RaceBoard'
 import { SportRanking } from './SportRanking'
+import { StatsLeagues } from './StatsLeagues'
 
 const HOUR = 3_600_000
 
@@ -183,6 +184,36 @@ export class LiveSport {
   /** The clubs of [league], to follow one. */
   async teams(league: League): Promise<Team[]> {
     return (await orNull(() => this.espn.teams(league))) ?? []
+  }
+
+  /** The tables of [league], what it plays this round, and what it played lately and plays soon. Empty when there is nothing. */
+  async tables(league: League): Promise<TableGroup[]> {
+    return (await orNull(() => this.espn.tables(league))) ?? []
+  }
+
+  async round(league: League): Promise<SportEvent[]> {
+    return (await orNull(() => this.espn.round(league))) ?? []
+  }
+
+  async matches(league: League): Promise<SportEvent[]> {
+    return (await orNull(() => this.espn.matches(league))) ?? []
+  }
+
+  /** The darts world championship, while there is one to show. */
+  worlds(now: number = Date.now()): Promise<Tournament | null> {
+    return orNull(() => this.darts.worlds(now))
+  }
+
+  /** The leagues of [kind] the followed clubs play in: by code, with the name of the club. */
+  async leaguesOf(kind: SportKind, follows: Follow[]): Promise<Map<string, string>> {
+    const clubs = new Map(follows.filter((it) => it.key.indexOf(kind.name + ':') === 0).map((it): [string, string] => [it.key, it.name]))
+    const out = new Map<string, string>()
+    if (clubs.size === 0) return out
+    await Promise.all(StatsLeagues.of(kind).map(async (l) => {
+      const found = (await this.teams(l)).map((t) => clubs.get(Follows.key(kind, t))).find((it) => it !== undefined)
+      if (found !== undefined) out.set(l.code, found)
+    }))
+    return out
   }
 
   private async find(now: number): Promise<LiveSport.Match[]> {

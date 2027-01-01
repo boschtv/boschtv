@@ -84,6 +84,7 @@ import { goalText, MatchPanel } from './MatchStats'
 import { AlertPanel } from './AlertPanel'
 import { panelHeading, PanelOver, panelNote, SidePanel } from './Notifications'
 import { ProgrammePage } from './ProgrammePage'
+import { SportStatsPage } from './SportStatsPage'
 import { SymIcon, type Sym } from './Sym'
 import { format, t, Texts } from './Texts'
 import { Ink, alpha } from './Theme'
@@ -119,11 +120,11 @@ export class MatchTile {
 
 /** The way into the TV guide ([guide]), all channels, ([search]) a search of live TV, or ([sports]) every sport there is. */
 export class ShortcutTile {
-  constructor(readonly guide: boolean, readonly search: boolean = false, readonly clubs: boolean = false, readonly sports: boolean = false,
+  constructor(readonly guide: boolean, readonly search: boolean = false, readonly clubs: boolean = false, readonly sports: boolean = false, readonly stats: boolean = false,
     /** On the tile of all sports: the first few sports of today, and how many matches there are. */
     readonly kinds: readonly SportKind[] = [], readonly count: number = 0) {}
   get key(): string {
-    return this.sports ? 's/sports' : this.clubs ? 's/clubs' : this.search ? 's/search' : this.guide ? 's/guide' : 's/channels'
+    return this.sports ? 's/sports' : this.stats ? 's/stats' : this.clubs ? 's/clubs' : this.search ? 's/search' : this.guide ? 's/guide' : 's/channels'
   }
 }
 
@@ -458,7 +459,7 @@ const USUAL_SPORTS = [SportKind.FOOTBALL, SportKind.DARTS, SportKind.TENNIS]
 function sportsTile(sport: LiveSport.Match[]): ShortcutTile {
   const on = sport.filter(watchable)
   const kinds = distinctBy(on.map((m) => SportTile.kindOfEvent(m.event)), (k) => k.name).slice(0, FAN)
-  return new ShortcutTile(false, false, false, true, kinds.length > 0 ? kinds : USUAL_SPORTS, on.length)
+  return new ShortcutTile(false, false, false, true, false, kinds.length > 0 ? kinds : USUAL_SPORTS, on.length)
 }
 
 /** Every sport there is, a row for each: its matches, then what else of it is on now and tomorrow. */
@@ -558,7 +559,7 @@ export function useLiveRows(onFirst?: () => void, warm = false): LiveRows {
     const today = todayRow(sport, follows, asked && (rows ?? []).some((it) => SPORT_ROWS.has(it.id)))
     if (today !== null) out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, today)
     // The whole guide and every channel, near the top: the rows only show a selection.
-    out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('browse', t('live_browse'), [new ShortcutTile(true), new ShortcutTile(false), new ShortcutTile(false, true), new ShortcutTile(false, false, true)]))
+    out.splice(out[0]?.id === 'continue' ? 1 : 0, 0, new LiveRowData('browse', t('live_browse'), [new ShortcutTile(true), new ShortcutTile(false, false, false, false, true), new ShortcutTile(false), new ShortcutTile(false, true), new ShortcutTile(false, false, true)]))
     return out
   }, [rows, sport, follows, asked]) // eslint-disable-line react-hooks/exhaustive-deps
   // The rows follow the clock: once a show on them has ended they are made again, the next one in its place.
@@ -718,6 +719,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   // Search of live TV only, over this page: a channel plays, a programme opens its page (Back: the search again).
   const [searching, setSearching] = useState(false)
   const [clubsOpen, setClubsOpen] = useState(false)
+  const [tablesOpen, setTablesOpen] = useState(false)
   // The line-ups and numbers of this match, over the page.
   const [statsOf, setStatsOf] = useState<LiveSport.Match | null>(null)
   const [versionsOf, setVersionsOf] = useState<LiveSport.Match | null>(null)
@@ -766,7 +768,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   const alertPanel = useFlow(AlertPanel.shown)
   const overlay = actions != null || versionsOf != null || menuOf != null || statsOf != null || clubsOpen || alertPanel != null
   // Whatever lies over the rows, the live search too: closed, the remote goes back to the tile it was on.
-  const covering = overlay || searching
+  const covering = overlay || searching || tablesOpen
   useLaunched(
     async (sc) => {
       if (covering) {
@@ -860,6 +862,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
     else if (tap.kind === 'sports') sportsPage(true)
     else if (tap.kind === 'search') setSearching(true)
     else if (tap.kind === 'clubs') setClubsOpen(true)
+    else if (tap.kind === 'stats') setTablesOpen(true)
     else Playback.live(s.current.value?.main.id ?? null, tap.kind)
   }
   /** To the page with every sport, and back to the tile it was opened from. */
@@ -903,7 +906,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   const leftAt = useRef<string | null>(null)
   const [backAt, setBackAt] = useState(0)
   const overlayRef = useLatest(overlay)
-  const searchingRef = useLatest(searching)
+  const coveringRef = useLatest(covering)
   const focusedTile = (row: LiveRowData, item: LiveItem) => {
     const now = Date.now()
     spot[1] = spot[0]
@@ -912,13 +915,13 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   }
   useLifecycleEventEffect('ON_STOP', () => {
     const sp = spot[0]
-    leftAt.current = sp != null && activeRef.current && !overlayRef.current && !searchingRef.current && !leftRows.current ? sp.row + '\n' + sp.key + '\n' + sp.index : null
+    leftAt.current = sp != null && activeRef.current && !coveringRef.current && !leftRows.current ? sp.row + '\n' + sp.key + '\n' + sp.index : null
   })
   useLifecycleEventEffect('ON_RESUME', () => setBackAt(Date.now()))
   useLaunched(
     async (sc) => {
       await sc.delay(250) // after the main screen has put the focus back on this page, and the rows are in place
-      if (!atLeast(lifecycle.currentState, 'RESUMED') || !activeRef.current || overlayRef.current || searchingRef.current || leftRows.current) return
+      if (!atLeast(lifecycle.currentState, 'RESUMED') || !activeRef.current || coveringRef.current || leftRows.current) return
       const now = Date.now()
       const parts = leftAt.current?.split('\n') ?? null
       const back = parts != null && parts.length === 3 && now - backAt < 10_000 ? new Spot(parts[0], parts[1], parseInt(parts[2], 10) || 0, 0, true, firstOrNull(spot, (it) => it?.key === parts[1])?.item ?? null) : null
@@ -1090,6 +1093,7 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
           </div>
           {digits !== '' ? <div className={'text-displayLarge ' + css.digits} data-testid="live-digits">{digits}</div> : null}
           {searching ? <LiveSearch covered={actions != null} onClose={() => setSearching(false)} onChannel={(ch) => { setSearching(false); watch(ch) }} onAiring={(ch, a) => setActions([ch, a])} /> : null}
+          {tablesOpen ? <SportStatsPage onBack={() => setTablesOpen(false)} /> : null}
           {actions != null ? (
             <ProgrammePage
               ch={actions[0]}
@@ -1185,8 +1189,8 @@ export type LiveTap =
   | { readonly kind: 'page'; readonly ch: LiveChannel; readonly a: Airing }
   /** A match on more than one channel: which one. */
   | { readonly kind: 'versions'; readonly m: LiveSport.Match }
-  /** 'sports': every sport there is; 'clubs': the sports and clubs you follow. */
-  | { readonly kind: 'guide' | 'channels' | 'search' | 'sports' | 'clubs' }
+  /** 'sports': every sport there is; 'clubs': the sports and clubs you follow; 'stats': the tables and results. */
+  | { readonly kind: 'guide' | 'channels' | 'search' | 'sports' | 'clubs' | 'stats' }
 
 export function liveTap(it: LiveItem, now: number = Date.now()): LiveTap | null {
   if (it instanceof ChannelTile) return { kind: 'watch', ch: it.ch }
@@ -1203,7 +1207,7 @@ export function liveTap(it: LiveItem, now: number = Date.now()): LiveTap | null 
     if (it.m.versions.length > 1 || it.m.unsure) return { kind: 'versions', m: it.m }
     return { kind: 'watch', ch: it.m.best.channel }
   }
-  if (it instanceof ShortcutTile) return { kind: it.sports ? 'sports' : it.clubs ? 'clubs' : it.search ? 'search' : it.guide ? 'guide' : 'channels' }
+  if (it instanceof ShortcutTile) return { kind: it.sports ? 'sports' : it.stats ? 'stats' : it.clubs ? 'clubs' : it.search ? 'search' : it.guide ? 'guide' : 'channels' }
   const ch = it.ch
   if (!ch) return null
   // A film opens its page (watch it now, from your library, remind me, every airing).
@@ -1805,6 +1809,7 @@ function NameInTile(p: { name: string }): JSX.Element {
 export function shortcutOf(item: ShortcutTile): { sym: Sym; name: string; line: string | null } {
   if (item.sports) return { sym: 'Trophy', name: t('all_sports'), line: null }
   if (item.search) return { sym: 'Search', name: t('search_live_title'), line: t('search_shortcut_line') }
+  if (item.stats) return { sym: 'Leaderboard', name: t('sport_stats'), line: t('sport_stats_shortcut_line') }
   if (item.clubs) return { sym: 'StarOutline', name: t('clubs'), line: t('clubs_shortcut_line') }
   if (item.guide) return { sym: 'Calendar', name: t('tv_guide'), line: t('guide_shortcut_line') }
   return { sym: 'List', name: t('all_channels'), line: t('channels_shortcut_line') }

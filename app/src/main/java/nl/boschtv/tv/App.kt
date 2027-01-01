@@ -91,6 +91,7 @@ class AppContainer(private val app: Application) {
     val liveArt = nl.boschtv.tv.data.LiveArt(catalog, trends)
     val liveSearch by lazy { nl.boschtv.tv.data.LiveSearch(db, live, sport) }
     val follows = nl.boschtv.tv.data.sport.Follows(prefs, profiles, scope)
+    val statsLeagues = nl.boschtv.tv.data.sport.StatsLeagues(prefs, profiles, scope)
     val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), nl.boschtv.tv.data.sport.F1Api(http), nl.boschtv.tv.data.sport.Darts(http), db, live, prefs) { follows.mine.value }
     val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope, follows.mine).apply {
         airingName = { family, start ->
@@ -359,6 +360,7 @@ class App : Application(), ImageLoaderFactory {
         SyncWorker.schedule(this)
         container.scope.launch { container.prefs.hideScores.collect { nl.boschtv.tv.data.sport.Scores.hide.value = it } }
         container.follows.start()
+        container.statsLeagues.start()
         container.alerts.start()
         container.reminders.start()
         container.notices.start()

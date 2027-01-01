@@ -914,4 +914,34 @@
     <string name="duration_h">%1$d u</string>
     <plurals name="screens_at_once"><item quantity="one">%d scherm tegelijk</item><item quantity="other">%d schermen tegelijk</item></plurals>
     <plurals name="n_days"><item quantity="one">%d dag</item><item quantity="other">%d dagen</item></plurals>
+    <!-- The Stats page of live TV: a row per sport, and all of one league -->
+    <string name="sport_stats">Stats</string>
+    <string name="sport_stats_shortcut_line">Standen en uitslagen</string>
+    <string name="sport_stats_choose">Competities kiezen</string>
+    <string name="sport_stats_choose_line">Wat je ziet op de pagina Stats</string>
+    <string name="sport_stats_n_on">%1$d van %2$d aan</string>
+    <string name="sport_stats_netherlands">Nederland</string>
+    <string name="sport_stats_europe">Europa</string>
+    <string name="sport_stats_countries">Andere landen</string>
+    <string name="sport_stats_follow">Je volgt %1$s</string>
+    <string name="sport_stats_following">Je volgt deze</string>
+    <string name="sport_stats_table">Stand</string>
+    <string name="sport_stats_results">Uitslagen</string>
+    <string name="sport_stats_coming">Komende wedstrijden</string>
+    <string name="sport_stats_next_round">Volgende ronde</string>
+    <string name="sport_stats_next">Straks: %1$s</string>
+    <string name="sport_stats_played">Gespeeld</string>
+    <string name="sport_stats_goals">Doelsaldo</string>
+    <string name="sport_stats_points">Punten</string>
+    <string name="sport_stats_won">Winst</string>
+    <string name="sport_stats_lost">Verlies</string>
+    <string name="sport_stats_tied">Gelijk</string>
+    <string name="sport_stats_won_lost">Gewonnen – verloren</string>
+    <string name="sport_stats_round">ronde %1$d</string>
+    <string name="sport_stats_drivers">Coureurs</string>
+    <string name="sport_stats_teams">Teams</string>
+    <string name="sport_stats_next_race">Volgende race</string>
+    <string name="sport_stats_last_race">Laatste race</string>
+    <string name="sport_stats_final">Eindstand</string>
+    <string name="sport_stats_nothing">Nu niets te zien</string>
 </resources>

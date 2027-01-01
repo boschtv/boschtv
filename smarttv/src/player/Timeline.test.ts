@@ -16,6 +16,10 @@ describe('clock texts', () => {
     expect(dayLabel(at(2026, 12, 18, 0, 5), now)).toBe('Tomorrow ')
     expect(dayLabel(at(2026, 12, 16, 23, 59), now)).toBe('Yesterday ')
     expect(dayLabel(at(2026, 12, 20, 12), now)).toBe('Sunday ')
+    // The same day of a later week is not this one.
+    expect(dayLabel(at(2026, 12, 23, 12), now)).toBe('Wednesday ')
+    expect(dayLabel(at(2026, 12, 24, 12), now)).toBe('Thu 24 Dec ')
+    expect(dayLabel(at(2026, 12, 10, 12), now)).toBe('Thu 10 Dec ')
   })
 
   it('counts calendar days across a clock change', () => {

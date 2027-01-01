@@ -83,6 +83,8 @@ class Prefs(private val context: Context) {
         val SERVICE_LOGOS = stringPreferencesKey("service_logos")
         val PROFILE = longPreferencesKey("profile")
         val SPORT_FOLLOWS = stringPreferencesKey("sport_follows")
+        /** The leagues switched on or off for the Stats page, per profile; see StatsLeagues. */
+        val STATS_LEAGUES = stringPreferencesKey("stats_leagues")
         /** The alphabet each profile last typed with: "3:PERSIAN,1:LATIN". */
         val KEYBOARDS = stringPreferencesKey("keyboards")
         val HIDE_SCORES = booleanPreferencesKey("hide_scores")
@@ -281,6 +283,8 @@ class Prefs(private val context: Context) {
     /** The clubs and drivers followed, of every profile ([nl.boschtv.tv.data.sport.Follows]). */
     suspend fun sportFollows(): String = context.store.data.first()[K.SPORT_FOLLOWS].orEmpty()
     suspend fun saveSportFollows(v: String) = context.store.edit { it[K.SPORT_FOLLOWS] = v }
+    suspend fun statsLeagues(): String = context.store.data.first()[K.STATS_LEAGUES].orEmpty()
+    suspend fun saveStatsLeagues(v: String) = context.store.edit { it[K.STATS_LEAGUES] = v }
 
     suspend fun matchAlerts(): String = context.store.data.first()[K.MATCH_ALERTS].orEmpty()
     suspend fun saveMatchAlerts(v: String) = context.store.edit { it[K.MATCH_ALERTS] = v }

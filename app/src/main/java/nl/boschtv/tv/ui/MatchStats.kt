@@ -136,7 +136,7 @@ fun MatchPanel(match: LiveSport.Match, back: PanelBack, replay: ((Moment) -> Uni
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (e.state == EventState.LIVE) LiveBadge()
-                Text(listOf(e.leagueName, m.best.name).joinToString(" · ").uppercase(), style = MaterialTheme.typography.labelLarge,
+                Text(listOfNotNull(e.leagueName, m.versions.firstOrNull()?.name).joinToString(" · ").uppercase(), style = MaterialTheme.typography.labelLarge,
                     color = Ink.AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

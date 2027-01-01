@@ -101,9 +101,9 @@ data class ProgrammeTile(val a: Airing, val ch: LiveChannel?, val missed: Boolea
 data class MatchTile(val m: LiveSport.Match) : LiveItem { override val key get() = "m/${m.event.id}" }
 /** The way into the whole TV guide, or the full channel list: the page itself only shows a selection. */
 /** The way into the TV guide ([guide]), all channels, ([search]) a search of live TV, or ([sports]) every sport there is. */
-data class ShortcutTile(val guide: Boolean, val search: Boolean = false, val clubs: Boolean = false, val sports: Boolean = false,
+data class ShortcutTile(val guide: Boolean, val search: Boolean = false, val clubs: Boolean = false, val sports: Boolean = false, val stats: Boolean = false,
     /** On the tile of all sports: the first few sports of today, and how many matches there are. */
-    val kinds: List<SportKind> = emptyList(), val count: Int = 0) : LiveItem { override val key get() = when { sports -> "s/sports"; clubs -> "s/clubs"; search -> "s/search"; guide -> "s/guide"; else -> "s/channels" } }
+    val kinds: List<SportKind> = emptyList(), val count: Int = 0) : LiveItem { override val key get() = when { sports -> "s/sports"; stats -> "s/stats"; clubs -> "s/clubs"; search -> "s/search"; guide -> "s/guide"; else -> "s/channels" } }
 /** [posters]: a row of films, shown as posters as on the film pages. */
 data class LiveRowData(val id: String, val title: String, val items: List<LiveItem>, val posters: Boolean = false) {
     /** Every tile once: a guide can have the same programme twice, and two tiles with one key end the app. */
@@ -417,7 +417,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         // Today's sport goes right under Continue watching, when there is any.
         todayRow(sport, follows, asked && rows.orEmpty().any { it.id in SPORT_ROWS })?.let { add(if (firstOrNull()?.id == "continue") 1 else 0, it) }
         // The whole guide and every channel, near the top: the rows only show a selection.
-        add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false), ShortcutTile(false, search = true), ShortcutTile(false, clubs = true))))
+        add(if (firstOrNull()?.id == "continue") 1 else 0, LiveRowData("browse", Texts.get(R.string.live_browse), listOf(ShortcutTile(true), ShortcutTile(false, stats = true), ShortcutTile(false), ShortcutTile(false, search = true), ShortcutTile(false, clubs = true))))
     } }
     val list = if (inSports) everySport else page
     val focused = remember { mutableStateOf<LiveItem?>(null) }
@@ -425,6 +425,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     // Search of live TV only, over this page: a channel plays, a programme opens its page (Back: the search again).
     var searching by remember { mutableStateOf(false) }
     var clubsOpen by remember { mutableStateOf(false) }
+    var tablesOpen by remember { mutableStateOf(false) }
     /** The line-ups and numbers of this match, over the page. */
     var statsOf by remember { mutableStateOf<LiveSport.Match?>(null) }
     var versionsOf by remember { mutableStateOf<LiveSport.Match?>(null) }
@@ -463,7 +464,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     val alertPanel by AlertPanel.shown.collectAsState()
     val overlay = actions != null || versionsOf != null || menuOf != null || statsOf != null || clubsOpen || alertPanel != null
     // Whatever lies over the rows, the live search too: closed, the remote goes back to the tile it was on.
-    val covering = overlay || searching
+    val covering = overlay || searching || tablesOpen
     LaunchedEffect(covering) {
         if (covering) { restoreTo = focusedRow?.let { r -> focused.value?.let { r to it.key } }; return@LaunchedEffect }
         val (r, k) = restoreTo ?: return@LaunchedEffect
@@ -607,7 +608,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                     else -> watch(it.m.best.channel)
                 }
             }
-            is ShortcutTile -> if (it.sports) sportsPage(true) else if (it.search) searching = true else if (it.clubs) clubsOpen = true else Playback.live(ctx, s.current?.main?.id, if (it.guide) "guide" else "channels")
+            is ShortcutTile -> if (it.sports) sportsPage(true) else if (it.search) searching = true else if (it.clubs) clubsOpen = true else if (it.stats) tablesOpen = true else Playback.live(ctx, s.current?.main?.id, if (it.guide) "guide" else "channels")
             is ProgrammeTile -> {
                 val ch = it.ch ?: return
                 when {
@@ -640,12 +641,12 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
         leftRows = false
     }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-        leftAt = spot[0]?.takeIf { active && !overlay && !searching && !leftRows }?.let { "${it.row}\n${it.key}\n${it.index}" }
+        leftAt = spot[0]?.takeIf { active && !covering && !leftRows }?.let { "${it.row}\n${it.key}\n${it.index}" }
     }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { backAt = System.currentTimeMillis() }
     LaunchedEffect(list, backAt) {
         delay(250)   // after the main screen has put the focus back on this page, and the rows are in place
-        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) || !active || overlay || searching || leftRows) return@LaunchedEffect
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) || !active || covering || leftRows) return@LaunchedEffect
         val now = System.currentTimeMillis()
         android.util.Log.i("BoschTV", "live focus: back=${leftAt?.replace('\n', '|')} now=${spot[0]?.let { "${it.row}|${it.key}|${it.index}|${it.byRemote}" }}")
         val back = leftAt?.split('\n')?.takeIf { it.size == 3 && now - backAt < 10_000 }?.let { p -> Spot(p[0], p[1], p[2].toIntOrNull() ?: 0, 0L, true, spot.firstOrNull { it?.key == p[1] }?.item) }
@@ -737,6 +738,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
             LiveSearchPanel(onChannel = { ch -> searching = false; watch(ch) }, onAiring = { ch, a -> actions = ch to a }, covered = actions != null)
             androidx.activity.compose.BackHandler(actions == null) { searching = false }
         }
+        if (tablesOpen) SportStatsPage { tablesOpen = false }
         actions?.let { (ch, a) ->
             ProgrammePage(ch, a, onDone = { actions = null }, onWatch = { och -> actions = null; searching = false; watch(och) },
                 onReplay = { och, oa -> actions = null; Playback.liveReplay(ctx, och.main.id, oa.start) })
@@ -1132,6 +1134,7 @@ private fun Shortcut(item: ShortcutTile, modifier: Modifier, onFocus: () -> Unit
         sportsLook(item.kinds), onClick, modifier.size(WIDE_W, WIDE_H).focusRing(true), onFocus, open = true) { SportCard(item.kinds[it]) }
     val (icon, name, line) = when {
         item.search -> Triple(Sym.Search, R.string.search_live_title, R.string.search_shortcut_line)
+        item.stats -> Triple(Sym.Leaderboard, R.string.sport_stats, R.string.sport_stats_shortcut_line)
         item.clubs -> Triple(Sym.StarOutline, R.string.clubs, R.string.clubs_shortcut_line)
         item.guide -> Triple(Sym.Calendar, R.string.tv_guide, R.string.guide_shortcut_line)
         else -> Triple(Sym.List, R.string.all_channels, R.string.channels_shortcut_line)

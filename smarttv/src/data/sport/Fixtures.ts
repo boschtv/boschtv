@@ -6,9 +6,14 @@ import eredivisieTable from './fixtures/eredivisie-table.json'
 import f1AbuDhabi from './fixtures/f1-abu-dhabi.json'
 import f1SaoPauloSprint from './fixtures/f1-sao-paulo-sprint.json'
 import f1Standings from './fixtures/f1-standings.json'
+import nbaTable from './fixtures/nba-table.json'
 import nba from './fixtures/nba.json'
+import nflTable from './fixtures/nfl-table.json'
+import nhlTable from './fixtures/nhl-table.json'
 import nhl from './fixtures/nhl.json'
+import rugbyPremTable from './fixtures/rugby-prem-table.json'
 import rugbyPrem from './fixtures/rugby-prem.json'
+import rugbyTop14Table from './fixtures/rugby-top14-table.json'
 import scoreboardEuropaHalftime from './fixtures/scoreboard-europa-halftime.json'
 import summaryArsenalRealFinal from './fixtures/summary-arsenal-real-final.json'
 import summaryArsenalReal from './fixtures/summary-arsenal-real.json'
@@ -23,9 +28,14 @@ const files: { [name: string]: unknown } = {
   'f1-abu-dhabi.json': f1AbuDhabi,
   'f1-sao-paulo-sprint.json': f1SaoPauloSprint,
   'f1-standings.json': f1Standings,
+  'nba-table.json': nbaTable,
   'nba.json': nba,
+  'nfl-table.json': nflTable,
+  'nhl-table.json': nhlTable,
   'nhl.json': nhl,
+  'rugby-prem-table.json': rugbyPremTable,
   'rugby-prem.json': rugbyPrem,
+  'rugby-top14-table.json': rugbyTop14Table,
   'scoreboard-europa-halftime.json': scoreboardEuropaHalftime,
   'summary-arsenal-real-final.json': summaryArsenalRealFinal,
   'summary-arsenal-real.json': summaryArsenalReal,

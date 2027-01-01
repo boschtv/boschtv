@@ -914,4 +914,34 @@
     <string name="duration_h">%1$d Std.</string>
     <plurals name="screens_at_once"><item quantity="one">%d Bildschirm gleichzeitig</item><item quantity="other">%d Bildschirme gleichzeitig</item></plurals>
     <plurals name="n_days"><item quantity="one">%d Tag</item><item quantity="other">%d Tage</item></plurals>
+    <!-- The Stats page of live TV: a row per sport, and all of one league -->
+    <string name="sport_stats">Statistiken</string>
+    <string name="sport_stats_shortcut_line">Tabellen und Ergebnisse</string>
+    <string name="sport_stats_choose">Ligen wählen</string>
+    <string name="sport_stats_choose_line">Was du auf der Seite Statistiken siehst</string>
+    <string name="sport_stats_n_on">%1$d von %2$d an</string>
+    <string name="sport_stats_netherlands">Niederlande</string>
+    <string name="sport_stats_europe">Europa</string>
+    <string name="sport_stats_countries">Andere Länder</string>
+    <string name="sport_stats_follow">Du folgst %1$s</string>
+    <string name="sport_stats_following">Du folgst dieser Liga</string>
+    <string name="sport_stats_table">Tabelle</string>
+    <string name="sport_stats_results">Ergebnisse</string>
+    <string name="sport_stats_coming">Nächste Spiele</string>
+    <string name="sport_stats_next_round">Nächster Spieltag</string>
+    <string name="sport_stats_next">Als Nächstes: %1$s</string>
+    <string name="sport_stats_played">Spiele</string>
+    <string name="sport_stats_goals">Tore</string>
+    <string name="sport_stats_points">Punkte</string>
+    <string name="sport_stats_won">Siege</string>
+    <string name="sport_stats_lost">Niederl.</string>
+    <string name="sport_stats_tied">Unent.</string>
+    <string name="sport_stats_won_lost">Siege – Niederlagen</string>
+    <string name="sport_stats_round">%1$d. Spieltag</string>
+    <string name="sport_stats_drivers">Fahrer</string>
+    <string name="sport_stats_teams">Teams</string>
+    <string name="sport_stats_next_race">Nächstes Rennen</string>
+    <string name="sport_stats_last_race">Letztes Rennen</string>
+    <string name="sport_stats_final">Endstand</string>
+    <string name="sport_stats_nothing">Gerade nichts zu sehen</string>
 </resources>
