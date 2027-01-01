@@ -190,7 +190,7 @@ function Alone(p: { a: MatchAlerts.Alert; what: string }): JSX.Element {
   return (
     <div className={css.fill} style={{ background: look(kind) }}>
       {circuit !== null ? (
-        <CircuitLine circuit={circuit} width={130} height={80} line={2} colour="rgba(255, 255, 255, 0.3)" className={css.track} />
+        <CircuitLine circuit={circuit} width={photo !== null ? 72 : 130} height={80} line={2} colour="rgba(255, 255, 255, 0.3)" className={css.track} />
       ) : (
         <span className={css.sign}><SymIcon sym={signOf(kind)} filled size={130} /></span>
       )}

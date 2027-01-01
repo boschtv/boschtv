@@ -182,7 +182,7 @@ private fun BoxScope.Alone(a: MatchAlerts.Alert, what: String) {
     val circuit = remember(e.f1?.circuit, e.f1?.grandPrix) { e.f1?.let { Circuits.of(it.circuit, it.grandPrix) } }
     val photo = remember(a) { (a.change as? Change.Finished)?.winner?.let { RaceBoard.photo(it.name) } }
     Box(Modifier.fillMaxSize().background(look(kind)))
-    if (circuit != null) CircuitLine(circuit, Modifier.align(Alignment.CenterEnd).offset(x = (-14).dp).size(130.dp, 80.dp), Color(0x4DFFFFFF), 2.dp)
+    if (circuit != null) CircuitLine(circuit, Modifier.align(Alignment.CenterEnd).offset(x = (-14).dp).size(if (photo != null) 72.dp else 130.dp, 80.dp), Color(0x4DFFFFFF), 2.dp)
     else Icon(signOf(kind).vector(true), null, Modifier.align(Alignment.CenterEnd).offset(x = 14.dp).requiredSize(130.dp), tint = Color(0x26FFFFFF))
     if (photo != null) DriverPhoto(photo, Modifier.align(Alignment.BottomStart).padding(start = 8.dp).size(104.dp))
     Text(what, style = small(22, FontWeight.Bold), color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis,
