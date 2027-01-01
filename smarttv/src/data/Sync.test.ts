@@ -417,8 +417,8 @@ describe('SyncManager', () => {
     const doomsday = { tmdb: '1003596' }
     const encore = film(2, 'NL┃ Avengers: Endgame Encore (2026)', '1', { ...doomsday, stream_icon: 'http://p/encore.jpg', plot: 'Encore, says the list', backdrop_path: ['http://p/encore-list.jpg'] })
     const key = 'm:t1003596'
-    const fromEncore = (db: Db) => db.catalog().setDetail(key, 'Encore, says its page', 'http://p/encore-page.jpg', 1, 10_860, 'Encore cast', 'Encore director', 'encore-trailer', 5)
-    const texts = async (db: Db) => {
+    const fromEncore = (db: AppDatabase) => db.catalog().setDetail(key, 'Encore, says its page', 'http://p/encore-page.jpg', 1, 10_860, 'Encore cast', 'Encore director', 'encore-trailer', 5)
+    const texts = async (db: AppDatabase) => {
       const t = (await db.catalog().title(key))!
       return [t.name, t.poster, t.pPlot, t.pBackdrop, t.dPlot, t.dBackdrop, t.actors, t.director, t.trailer, t.durationSecs, t.enriched, t.detailAt, t.tmdbAt]
     }
