@@ -18,6 +18,7 @@ import scoreboardEuropaHalftime from './fixtures/scoreboard-europa-halftime.json
 import summaryArsenalRealFinal from './fixtures/summary-arsenal-real-final.json'
 import summaryArsenalReal from './fixtures/summary-arsenal-real.json'
 import summaryLineups from './fixtures/summary-lineups.json'
+import summaryShots from './fixtures/summary-shots.json'
 import tennis from './fixtures/tennis.json'
 import ufc from './fixtures/ufc.json'
 
@@ -40,6 +41,7 @@ const files: { [name: string]: unknown } = {
   'summary-arsenal-real-final.json': summaryArsenalRealFinal,
   'summary-arsenal-real.json': summaryArsenalReal,
   'summary-lineups.json': summaryLineups,
+  'summary-shots.json': summaryShots,
   'tennis.json': tennis,
   'ufc.json': ufc,
 }

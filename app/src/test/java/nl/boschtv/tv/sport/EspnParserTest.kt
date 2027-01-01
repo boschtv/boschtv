@@ -4,12 +4,17 @@ import com.squareup.moshi.JsonReader
 import nl.boschtv.tv.core.JsonObj
 import nl.boschtv.tv.core.asObj
 import nl.boschtv.tv.data.sport.EspnParser
-import nl.boschtv.tv.data.sport.Formation
 import nl.boschtv.tv.data.sport.EventState
+import nl.boschtv.tv.data.sport.Football
+import nl.boschtv.tv.data.sport.Form
+import nl.boschtv.tv.data.sport.Formation
 import nl.boschtv.tv.data.sport.Leagues
+import nl.boschtv.tv.data.sport.LineUp
 import nl.boschtv.tv.data.sport.MomentKind
 import nl.boschtv.tv.data.sport.SessionKind
+import nl.boschtv.tv.data.sport.ShotEnd
 import nl.boschtv.tv.data.sport.Sport
+import nl.boschtv.tv.data.sport.Tries
 import okio.buffer
 import okio.source
 import org.junit.Assert.assertEquals
@@ -141,6 +146,48 @@ class EspnParserTest {
         assertEquals("ffffff", s.homeLineUp!!.color)
         // Not known yet: no line-up, the rest of the summary as before.
         assertEquals(null, EspnParser.summary(fixture("summary-arsenal-real.json"))!!.homeLineUp)
+    }
+
+    @Test fun shotsPassesAndForm() {
+        val s = EspnParser.summary(fixture("summary-shots.json"))!!
+        assertEquals(listOf(10, 17), listOf(true, false).map { h -> s.shots.count { it.home == h } })
+        assertEquals(listOf(s.home.shots, s.away.shots), listOf(10, 17))
+        assertEquals(listOf(1, 4), listOf(true, false).map { h -> s.shots.count { it.home == h && it.end == ShotEnd.GOAL } })
+        // The one against the post went wide.
+        assertEquals(5, s.shots.count { it.home && it.end == ShotEnd.OFF })
+        assertEquals(Tries(373, 443), s.home.passes)
+        assertEquals(84, s.home.passes!!.percent)
+        assertEquals(listOf(Tries(0, 6), Tries(17, 37), Tries(11, 18)), listOf(s.away.crosses, s.away.longBalls, s.away.tackles))
+        assertEquals(listOf(2, 2, 6, 7, 13), listOf(s.away.offsides, s.away.saves, s.away.blocked, s.away.interceptions, s.away.clearances))
+        assertEquals(listOf(Form.DRAWN, Form.LOST, Form.LOST, Form.LOST, Form.WON), s.homeForm)
+        assertEquals(listOf(Form.WON, Form.LOST, Form.LOST, Form.LOST, Form.WON), s.awayForm)
+        assertTrue(s.homeLineUp!!.photos)
+        // A league without positions: no shots, the rest as before.
+        assertTrue(EspnParser.summary(fixture("summary-lineups.json"))!!.shots.isEmpty())
+    }
+
+    @Test fun fiveMinutesAndShooters() {
+        assertEquals(listOf(0, 0, 1, 8, 9, 17, 18), listOf("1'", "5'", "6'", "45'+2'", "46'", "90'+6'", "91'").map { Football.slot(it) })
+        assertEquals(null, Football.slot(""))
+        val s = EspnParser.summary(fixture("summary-shots.json"))!!
+        assertEquals(18, Football.perSlot(s, true).size)
+        assertEquals(listOf(10, 17), listOf(Football.perSlot(s, true).sum(), Football.perSlot(s, false).sum()))
+        val most = Football.shooters(s)
+        assertEquals(3, most.size)
+        assertTrue(most[0].shots >= most[1].shots && most[1].shots >= most[2].shots && most[2].shots > 1)
+    }
+
+    @Test fun shirts() {
+        fun of(id: String, color: String?, trim: String?, home: Boolean = true) =
+            Football.shirt(LineUp(null, emptyList(), emptyList(), color, trim, home, id))
+        assertEquals(Football.Shirt(Football.Pattern.HALVES, "#ff0000", "#ffffff", "#ffffff"), of("142", "ff0000", "ffffff"))
+        // Ajax: a white shirt with a red band, whichever colour comes first.
+        assertEquals(of("139", "ffffff", "ff0000").let { it.main to it.second }, of("139", "ff0000", "ffffff").let { it.main to it.second })
+        // Away from home, or without a second colour, nothing is drawn on it.
+        assertEquals(Football.Pattern.PLAIN, of("142", "000000", "ffffff", home = false).pattern)
+        assertEquals(Football.Shirt(Football.Pattern.PLAIN, "#ffffff", "#ffffff", "#1c2340"), of("148", "ffffff", null))
+        assertEquals("#ffffff", of("1", null, null).main)
+        assertTrue(Football.keeper(of("1", "ffff00", null)).main != Football.keeper(of("1", "ff0000", null)).main)
     }
 
     @Test fun formations() {

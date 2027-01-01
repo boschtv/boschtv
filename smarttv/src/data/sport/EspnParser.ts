@@ -4,8 +4,8 @@ import { distinct, mapNotNull, sortedBy } from '../../kit/collections'
 import { containsIgnoreCase, isBlank, substringBefore } from '../../kit/strings'
 import { Formation } from './Formation'
 import {
-  Driver, EventState, F1Session, F1Standings, Goal, League, Leagues, LineUp, MatchStats, Moment, MomentKind, Player, RedCard,
-  SessionKind, SideStats, Sport, SportEvent, SportKind, Standing, TableGroup, TableRow, Team,
+  Driver, EventState, F1Session, F1Standings, Form, Goal, League, Leagues, LineUp, MatchStats, Moment, MomentKind, Player, RedCard,
+  SessionKind, Shot, ShotEnd, SideStats, Sport, SportEvent, SportKind, Standing, TableGroup, TableRow, Team, Tries,
 } from './Model'
 import { Names } from './Names'
 import { Bout, Session, Side, Stage, Tournament } from './Tournament'
@@ -276,6 +276,7 @@ function lineUp(root: JsonObj, where: string, moments: Moment[]): LineUp | null 
       name, a.str('shortName') ?? name, p.str('jersey'), subs.find((it) => it.off === name)?.minute ?? null, on?.minute ?? null, on?.off ?? null,
       mine.filter((it) => it.kind === MomentKind.GOAL && !it.ownGoal).length,
       mine.some((it) => it.kind === MomentKind.YELLOW), mine.some((it) => it.kind === MomentKind.RED),
+      a.obj('headshot')?.str('href') ?? null,
     )
   }
   const all = objs(found.list('roster'))
@@ -286,7 +287,35 @@ function lineUp(root: JsonObj, where: string, moments: Moment[]): LineUp | null 
   if (eleven.length !== 11) return null
   const formation = found.str('formation')
   return new LineUp(formation, Formation.rows(formation, eleven), mapNotNull(all.filter((it) => !it.bool('starter')), player),
-    found.obj('uniform')?.str('color') ?? found.obj('team')?.str('color') ?? null)
+    found.obj('uniform')?.str('color') ?? found.obj('team')?.str('color') ?? null,
+    found.obj('uniform')?.str('alternateColor') ?? null, found.obj('uniform')?.str('type') === 'home', orEmpty(found.obj('team')?.str('id')))
+}
+
+/** The shots in the commentary. It names the side, without its number; a penalty after extra time is no shot. */
+function shots(root: JsonObj, home: string | null): Shot[] {
+  return mapNotNull(objs(root.list('commentary')), (c) => {
+    const p = c.obj('play')
+    if (p === null || (p.obj('period')?.int('number') ?? 0) > 4) return null
+    const type = orEmpty(p.obj('type')?.str('type'))
+    let end: ShotEnd
+    if (type.indexOf('goal') === 0 || type === 'penalty---scored') end = ShotEnd.GOAL
+    else if (type === 'shot-on-target' || type === 'penalty---saved') end = ShotEnd.TARGET
+    else if (type === 'shot-blocked') end = ShotEnd.BLOCKED
+    else if (type === 'shot-off-target' || type === 'shot-hit-woodwork' || type === 'penalty---missed') end = ShotEnd.OFF
+    else return null
+    const x = p.double('fieldPositionX')
+    const y = p.double('fieldPositionY')
+    if (x === null || y === null) return null
+    return new Shot(orEmpty(p.obj('clock')?.str('displayValue')), orEmpty(firstObj(p.list('participants'))?.obj('athlete')?.str('displayName')),
+      (p.obj('team')?.str('displayName') ?? null) === home, end, x, y)
+  })
+}
+
+function form(side: JsonObj): Form[] {
+  return mapNotNull(sortedBy(objs(side.list('events')), (it) => orEmpty(it.str('gameDate'))), (it) => {
+    const r = it.str('gameResult')
+    return r === 'W' ? Form.WON : r === 'D' ? Form.DRAWN : r === 'L' ? Form.LOST : null
+  }).slice(-5)
 }
 
 /**
@@ -436,10 +465,17 @@ export const EspnParser = {
         const d = v === undefined || v === null ? null : toDoubleOrNull(v)
         return d === null ? null : toInt(d)
       }
+      const tries = (good: string, all: string): Tries | null => {
+        const g = n(good)
+        const a = n(all)
+        return g === null || a === null ? null : new Tries(g, a)
+      }
       const pos = map.get('possessionPct')
       return new SideStats(
         pos === undefined || pos === null ? null : toDoubleOrNull(pos), n('totalShots'), n('shotsOnTarget'), n('wonCorners'),
-        n('foulsCommitted'), n('yellowCards'), n('redCards'),
+        n('foulsCommitted'), n('yellowCards'), n('redCards'), n('offsides'), n('saves'), n('blockedShots'),
+        tries('accuratePasses', 'totalPasses'), tries('accurateCrosses', 'totalCrosses'), tries('accurateLongBalls', 'totalLongBalls'),
+        tries('effectiveTackles', 'totalTackles'), n('interceptions'), n('totalClearance'),
       )
     }
     const events = objs(root.list('keyEvents'))
@@ -467,7 +503,16 @@ export const EspnParser = {
         kind === MomentKind.GOAL && type.indexOf('penalty') >= 0, kind === MomentKind.GOAL && type.indexOf('own') >= 0,
       )
     })
-    return new MatchStats(side('home'), side('away'), goals, reds, moments, lineUp(root, 'home', moments), lineUp(root, 'away', moments))
+    const forms = objs(root.list('lastFiveGames'))
+    const formOf = (id: string | null): Form[] => {
+      const found = id === null ? undefined : forms.find((it) => it.obj('team')?.str('id') === id)
+      return found === undefined ? [] : form(found)
+    }
+    return new MatchStats(
+      side('home'), side('away'), goals, reds, moments, lineUp(root, 'home', moments), lineUp(root, 'away', moments),
+      shots(root, header.find((it) => it.str('homeAway') === 'home')?.obj('team')?.str('displayName') ?? null),
+      formOf(homeId), formOf(header.find((it) => it.str('homeAway') === 'away')?.str('id') ?? null),
+    )
   },
 
   /** Every club of a competition, by name. */

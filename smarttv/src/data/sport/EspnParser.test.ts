@@ -4,8 +4,9 @@ import { JsonObj } from '../../core/Json'
 import { sortedBy } from '../../kit/collections'
 import { EspnParser } from './EspnParser'
 import { at, fixture } from './Fixtures'
+import { Football, Pattern, Shirt } from './Football'
 import { Formation } from './Formation'
-import { EventState, Leagues, MomentKind, SessionKind, Sport } from './Model'
+import { EventState, Form, Leagues, LineUp, MomentKind, SessionKind, ShotEnd, Sport, Tries } from './Model'
 
 const cl = EspnParser.soccer(fixture('champions-league.json'), Leagues.soccer.find((it) => it.code === 'uefa.champions')!)
 
@@ -102,6 +103,50 @@ describe('EspnParserTest', () => {
     expect(s.homeLineUp!.color).toBe('ffffff')
     // Not known yet: no line-up, the rest of the summary as before.
     expect(EspnParser.summary(fixture('summary-arsenal-real.json'))!.homeLineUp).toBe(null)
+  })
+
+  it('shotsPassesAndForm', () => {
+    const s = EspnParser.summary(fixture('summary-shots.json'))!
+    expect([true, false].map((h) => s.shots.filter((it) => it.home === h).length)).toEqual([10, 17])
+    expect([s.home.shots, s.away.shots]).toEqual([10, 17])
+    expect([true, false].map((h) => s.shots.filter((it) => it.home === h && it.end === ShotEnd.GOAL).length)).toEqual([1, 4])
+    // The one against the post went wide.
+    expect(s.shots.filter((it) => it.home && it.end === ShotEnd.OFF).length).toBe(5)
+    expect(s.home.passes).toEqual(new Tries(373, 443))
+    expect(s.home.passes!.percent).toBe(84)
+    expect([s.away.crosses, s.away.longBalls, s.away.tackles]).toEqual([new Tries(0, 6), new Tries(17, 37), new Tries(11, 18)])
+    expect([s.away.offsides, s.away.saves, s.away.blocked, s.away.interceptions, s.away.clearances]).toEqual([2, 2, 6, 7, 13])
+    expect(s.homeForm).toEqual([Form.DRAWN, Form.LOST, Form.LOST, Form.LOST, Form.WON])
+    expect(s.awayForm).toEqual([Form.WON, Form.LOST, Form.LOST, Form.LOST, Form.WON])
+    expect(s.homeLineUp!.photos).toBe(true)
+    // A league without positions: no shots, the rest as before.
+    expect(EspnParser.summary(fixture('summary-lineups.json'))!.shots).toEqual([])
+  })
+
+  it('fiveMinutesAndShooters', () => {
+    expect(["1'", "5'", "6'", "45'+2'", "46'", "90'+6'", "91'"].map((it) => Football.slot(it))).toEqual([0, 0, 1, 8, 9, 17, 18])
+    expect(Football.slot('')).toBe(null)
+    const s = EspnParser.summary(fixture('summary-shots.json'))!
+    const sum = (l: number[]): number => l.reduce((a, b) => a + b, 0)
+    expect(Football.perSlot(s, true).length).toBe(18)
+    expect([sum(Football.perSlot(s, true)), sum(Football.perSlot(s, false))]).toEqual([10, 17])
+    const most = Football.shooters(s)
+    expect(most.length).toBe(3)
+    expect(most[0]!.shots >= most[1]!.shots && most[1]!.shots >= most[2]!.shots && most[2]!.shots > 1).toBe(true)
+  })
+
+  it('shirts', () => {
+    const of = (id: string, color: string | null, trim: string | null, home = true): Shirt =>
+      Football.shirt(new LineUp(null, [], [], color, trim, home, id))
+    expect(of('142', 'ff0000', 'ffffff')).toEqual(new Shirt(Pattern.HALVES, '#ff0000', '#ffffff', '#ffffff'))
+    // Ajax: a white shirt with a red band, whichever colour comes first.
+    const ajax = [of('139', 'ffffff', 'ff0000'), of('139', 'ff0000', 'ffffff')].map((it) => [it.main, it.second])
+    expect(ajax[0]).toEqual(ajax[1])
+    // Away from home, or without a second colour, nothing is drawn on it.
+    expect(of('142', '000000', 'ffffff', false).pattern).toBe(Pattern.PLAIN)
+    expect(of('148', 'ffffff', null)).toEqual(new Shirt(Pattern.PLAIN, '#ffffff', '#ffffff', '#1c2340'))
+    expect(of('1', null, null).main).toBe('#ffffff')
+    expect(Football.keeper(of('1', 'ffff00', null)).main).not.toBe(Football.keeper(of('1', 'ff0000', null)).main)
   })
 
   it('formations', () => {

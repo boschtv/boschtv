@@ -239,8 +239,46 @@ export class SideStats {
     readonly fouls: number | null,
     readonly yellowCards: number | null,
     readonly redCards: number | null,
+    readonly offsides: number | null = null,
+    readonly saves: number | null = null,
+    readonly blocked: number | null = null,
+    readonly passes: Tries | null = null,
+    readonly crosses: Tries | null = null,
+    readonly longBalls: Tries | null = null,
+    readonly tackles: Tries | null = null,
+    readonly interceptions: number | null = null,
+    readonly clearances: number | null = null,
   ) {}
 }
+
+/** Something tried [all] times that worked [good] times: passes that arrived, tackles that were won. */
+export class Tries {
+  constructor(readonly good: number, readonly all: number) {}
+
+  /** What part worked, 0 to 100; null when nothing was tried. */
+  get percent(): number | null {
+    return this.all <= 0 ? null : Math.round((100 * this.good) / this.all)
+  }
+}
+
+export enum ShotEnd { GOAL = 'GOAL', TARGET = 'TARGET', OFF = 'OFF', BLOCKED = 'BLOCKED' }
+
+/**
+ * A shot and where it was taken: [x] 0 to 100 towards the goal that is attacked, [y] 0 to 100 from the right of the side
+ * that attacks to its left. [minute] as ESPN writes it ("45'+3'").
+ */
+export class Shot {
+  constructor(
+    readonly minute: string,
+    readonly player: string,
+    readonly home: boolean,
+    readonly end: ShotEnd,
+    readonly x: number,
+    readonly y: number,
+  ) {}
+}
+
+export enum Form { WON = 'WON', DRAWN = 'DRAWN', LOST = 'LOST' }
 
 /** [minute] as ESPN writes it ("45'+3'"). */
 export class Goal {
@@ -268,6 +306,11 @@ export class MatchStats {
     /** From about an hour before the start; null until then. */
     readonly homeLineUp: LineUp | null = null,
     readonly awayLineUp: LineUp | null = null,
+    /** Every shot in the order they came; empty where ESPN has no positions. */
+    readonly shots: Shot[] = [],
+    /** Each side's matches before this one, at most five, the last one last. */
+    readonly homeForm: Form[] = [],
+    readonly awayForm: Form[] = [],
   ) {}
 }
 
@@ -279,7 +322,18 @@ export class LineUp {
     readonly bench: Player[],
     /** The shirt, "ffffff". */
     readonly color: string | null,
+    /** The second colour of the shirt. */
+    readonly trim: string | null = null,
+    /** Plays in the home shirt, the one everybody knows. */
+    readonly homeKit: boolean = false,
+    readonly teamId: string = '',
   ) {}
+
+  /** Whether nearly everyone has a photo. A few photos between shirts would look broken: then it is shirts for all. */
+  get photos(): boolean {
+    const all = this.rows.reduce<Player[]>((a, r) => a.concat(r), [])
+    return all.length > 0 && all.filter((it) => it.photo !== null).length >= all.length - 2
+  }
 }
 
 /** [off] and [on]: the minute he was replaced or came on. [forName]: whom he came on for. */
@@ -294,6 +348,7 @@ export class Player {
     readonly goals: number = 0,
     readonly yellow: boolean = false,
     readonly red: boolean = false,
+    readonly photo: string | null = null,
   ) {}
 }
 
