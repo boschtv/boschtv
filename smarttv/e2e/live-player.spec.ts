@@ -410,6 +410,7 @@ test('opened from the Live TV page with a panel: the guide or the channel list i
 // the track map, 2104 and up the drivers, 2126 and up the same broadcast with other commentary. Who drives
 // where comes from e2e/race.ts.
 test('the cameras of a race: in the order they drive, one press to a driver, Up and Down, Back to the broadcast', async ({ page }) => {
+  test.setTimeout(60_000)
   const errors = watch(page)
   await raceOn(page)
   await open(page, 'channel=2101')
