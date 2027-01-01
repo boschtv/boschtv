@@ -66,6 +66,11 @@ function state(type: JsonObj | null): EventState | null {
   }
 }
 
+/** The American clubs have a logo for a dark ground too; the usual one of some is dark itself. */
+export function onDark(logo: string | null): string | null {
+  return logo === null ? null : logo.replace(/(\/teamlogos\/(?:nba|nfl|nhl))\/500\//, '$1/500-dark/')
+}
+
 function team(c: JsonObj, st: EventState, sport: Sport): Team | null {
   const t = c.obj('team')
   if (t === null) return null
@@ -78,7 +83,7 @@ function team(c: JsonObj, st: EventState, sport: Sport): Team | null {
     orEmpty(t.str('abbreviation')),
     // A city alone says which football club it is, not which American one: New York has teams in every league.
     Names.aliases(name, t.str('shortDisplayName'), sport === Sport.SOCCER ? t.str('location') : null, t.str('name')),
-    t.str('logo') ?? firstObj(t.list('logos'))?.str('href') ?? null,
+    onDark(t.str('logo') ?? firstObj(t.list('logos'))?.str('href') ?? null),
     st === EventState.PRE ? null : c.int('score'),
     t.str('color'), t.str('alternateColor'), sport === Sport.SOCCER ? null : t.str('location'),
   )
@@ -340,7 +345,7 @@ function tableRows(group: JsonObj): TableRow[] {
     if (rank === null || team === null) return null
     return new TableRow(
       rank, team, t.str('shortDisplayName') ?? team, orEmpty(t.str('abbreviation')),
-      firstObj(t.list('logos'))?.str('href') ?? null,
+      onDark(firstObj(t.list('logos'))?.str('href') ?? null),
       st.get('gamesPlayed') ?? won + drawn + lost + late, won, drawn, lost, n('pointsFor'), n('pointsAgainst'), n('points'),
       e.obj('note')?.str('description') ?? null, orEmpty(t.str('id')), late,
     )

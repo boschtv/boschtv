@@ -41,40 +41,42 @@ import nl.boschtv.tv.player.LiveRed
 /** How wide a drawing in a match panel is: the panel without its margins. */
 private const val WIDE = 412f
 
-/** The shots of every five minutes, the home side's up and the away side's down, with the goals and cards where they fell. */
+/** How much room a goal or a card takes on its bar, and how far the bars and what stands on them reach to one side. */
+private const val MARK = 12f
+private const val REACH = 50f
+
+/** The shots of every five minutes, the home side's up and the away side's down, with the goals and cards on the bar they fell in. */
 @Composable
 fun OnTopChart(s: MatchStats) {
     val measure = rememberTextMeasurer()
-    val name = small(11, FontWeight.SemiBold).copy(color = Ink.Text)
     val tiny = small(10).copy(color = Ink.Muted)
     val half = stringResource(R.string.break_half_time)
-    Canvas(Modifier.padding(horizontal = MatchSide).padding(top = 2.dp).fillMaxWidth().height(137.dp)) {
+    val ball = measure.measure("⚽", small(9))
+    Canvas(Modifier.padding(horizontal = MatchSide).padding(top = 2.dp).fillMaxWidth().height(121.dp)) {
         val u = size.width / WIDE // one unit of the drawing, a dp
-        val zero = 62 * u
+        val zero = 54 * u
         val slots = Football.slots(s)
         val step = size.width / slots
-        val sides = listOf(true to Football.perSlot(s, true), false to Football.perSlot(s, false))
-        val one = minOf(7f, 34f / maxOf(1, sides.maxOf { it.second.max() })) * u
+        val beside = if (WIDE / slots >= 2 * 11f) 2 else 1 // how many marks fit next to each other on a bar
+        val sides = listOf(true, false).map { home -> Triple(home, Football.perSlot(s, home), Football.marks(s, home)) }
+        fun rows(on: Int) = (on + beside - 1) / beside
+        // One shot, as high as the fullest bar with its marks allows.
+        val one = sides.flatMap { (_, counts, marks) ->
+            counts.mapIndexedNotNull { i, n -> if (n > 0) ((REACH - rows(marks.count { it.slot == i }) * MARK) / n).coerceAtLeast(1f) else null }
+        }.minOrNull().let { minOf(it ?: 11f, 11f) } * u
         val middle = size.width * 45f / (slots * 5)
-        drawLine(Color.White.copy(alpha = 0.16f), Offset(middle, 20 * u), Offset(middle, 104 * u), 1 * u)
+        drawLine(Color.White.copy(alpha = 0.16f), Offset(middle, 12 * u), Offset(middle, 96 * u), 1 * u)
         for ((home, counts) in sides) counts.forEachIndexed { i, n ->
             if (n > 0) drawRoundRect(if (home) HomeBar else AwayBar, Offset(i * step + 2 * u, if (home) zero - 1 * u - n * one else zero + 1 * u), Size(step - 4 * u, n * one), CornerRadius(2 * u))
         }
         drawLine(Color.White.copy(alpha = 0.28f), Offset(0f, zero), Offset(size.width, zero), 1 * u)
-        for ((home, counts) in sides) {
-            val at = (if (home) 9f else 115f) * u
-            for (mark in Football.marks(s, home, WIDE)) {
-                val x = mark.x * u
-                if (mark.moment.kind == MomentKind.GOAL) {
-                    val bar = counts[(x / step).toInt().coerceIn(0, slots - 1)] * one + 1 * u
-                    drawLine(Color.White, Offset(x, at), Offset(x, if (home) zero - bar else zero + bar), 1.5f * u)
-                    ball(Offset(x, at), 7 * u)
-                    mark.label?.let { words ->
-                        val text = measure.measure(words, name, maxLines = 1)
-                        drawText(text, topLeft = Offset(if (mark.before) x - 11 * u - text.size.width else x + 11 * u, at - text.size.height / 2))
-                    }
-                } else drawRoundRect(if (mark.moment.kind == MomentKind.RED) LiveRed else CardYellow, Offset(x - 3 * u, at - 4 * u), Size(6 * u, 8 * u), CornerRadius(1.2f * u))
-            }
+        for ((home, counts, marks) in sides) for (mark in marks) {
+            val row = mark.place / beside
+            val inRow = minOf(beside, marks.count { it.slot == mark.slot } - row * beside)
+            val x = (mark.slot + 0.5f) * step + (mark.place % beside - (inRow - 1) / 2f) * 11 * u
+            val y = zero + (if (home) -1 else 1) * (2 * u + counts[mark.slot] * one + (row + 0.5f) * MARK * u)
+            if (mark.moment.kind == MomentKind.GOAL) drawText(ball, topLeft = Offset(x - ball.size.width / 2, y - ball.size.height / 2))
+            else drawRoundRect(if (mark.moment.kind == MomentKind.RED) LiveRed else CardYellow, Offset(x - 2.5f * u, y - 3.5f * u), Size(5 * u, 7 * u), CornerRadius(1 * u))
         }
         val low = size.height - 7 * u
         fun label(text: String, x: (Int) -> Float) = measure.measure(text, tiny, maxLines = 1).let { drawText(it, topLeft = Offset(x(it.size.width), low - it.size.height / 2)) }
@@ -82,12 +84,6 @@ fun OnTopChart(s: MatchStats) {
         label(half) { middle - it / 2 }
         label("${slots * 5}'") { size.width - it }
     }
-}
-
-/** A small white ball with its dark middle. */
-private fun DrawScope.ball(at: Offset, r: Float) {
-    drawCircle(Color.White, r, at)
-    drawCircle(Ink.Bg, r * 0.42f, at)
 }
 
 /* On grass the two colours need to be lighter than on the panel. */

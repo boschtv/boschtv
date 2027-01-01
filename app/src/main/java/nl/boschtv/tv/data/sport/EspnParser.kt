@@ -276,7 +276,7 @@ object EspnParser {
                 team = t.str("displayName") ?: return@mapNotNull null,
                 shortName = t.str("shortDisplayName") ?: t.str("displayName")!!,
                 abbreviation = t.str("abbreviation").orEmpty(),
-                logo = t.list("logos").firstOrNull().asObj()?.str("href"),
+                logo = t.list("logos").firstOrNull().asObj()?.str("href")?.let(::onDark),
                 played = stats["gamesPlayed"] ?: (won + drawn + lost + late), won = won, drawn = drawn, lost = lost,
                 goalsFor = n("pointsFor"), goalsAgainst = n("pointsAgainst"), points = n("points"),
                 note = e.obj("note")?.str("description"),
@@ -301,6 +301,9 @@ object EspnParser {
     private fun stats(e: JsonObj): Map<String?, Int?> =
         e.list("stats").mapNotNull { it.asObj() }.associate { it.str("name") to (it.double("value")?.toInt() ?: it.int("displayValue")) }
 
+    /** The American clubs have a logo for a dark ground too; the usual one of some is dark itself. */
+    internal fun onDark(logo: String): String = logo.replace(Regex("(/teamlogos/(?:nba|nfl|nhl))/500/"), "$1/500-dark/")
+
     private fun team(c: JsonObj, state: EventState, sport: Sport): Team? {
         val t = c.obj("team") ?: return null
         val name = t.str("displayName") ?: t.str("name") ?: return null
@@ -311,7 +314,7 @@ object EspnParser {
             abbreviation = t.str("abbreviation").orEmpty(),
             // A city alone says which football club it is, not which American one: New York has teams in every league.
             aliases = Names.aliases(name, t.str("shortDisplayName"), t.str("location").takeIf { sport == Sport.SOCCER }, t.str("name")),
-            logo = t.str("logo") ?: t.list("logos").firstOrNull().asObj()?.str("href"),
+            logo = (t.str("logo") ?: t.list("logos").firstOrNull().asObj()?.str("href"))?.let(::onDark),
             score = if (state == EventState.PRE) null else c.int("score"),
             color = t.str("color"), alternateColor = t.str("alternateColor"),
             place = t.str("location").takeIf { sport != Sport.SOCCER },

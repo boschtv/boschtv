@@ -18,36 +18,19 @@ object Football {
         return List(slots(stats)) { found[it] ?: 0 }
     }
 
-    /** A goal or a card over the five-minute bars: [x] from the left, and the words beside it where there is room for them. */
-    data class Mark(val x: Float, val moment: Moment, val label: String? = null, /** The words stand to its left. */ val before: Boolean = false)
+    /** A goal or a card on the bar of its five minutes, [slot]: the [place]th there, from 0, counted from the bar. */
+    data class Mark(val moment: Moment, val slot: Int, val place: Int)
 
-    /** Where the goals and cards of one side stand on a chart [width] wide. None covers another; a goal goes before a card. */
-    fun marks(stats: MatchStats, home: Boolean, width: Float): List<Mark> {
-        val total = slots(stats) * 5
-        val mine = stats.moments.filter { it.home == home && minute(it.minute) != null }
-        val taken = mutableListOf<Float>()
-        fun place(m: Moment, apart: Float): Float {
-            var x = ((minute(m.minute)!!.coerceIn(1, total) - 0.5f) / total * width).coerceIn(7f, width - 7f)
-            while (taken.any { kotlin.math.abs(it - x) < apart } && x + apart <= width - 4f) x += apart
-            taken += x
-            return x
+    /** The goals and cards of one side, each on the bar of its five minutes; a goal stands closer to the bar than a card. */
+    fun marks(stats: MatchStats, home: Boolean): List<Mark> {
+        val taken = mutableMapOf<Int, Int>()
+        val (goals, cards) = stats.moments.filter { it.home == home && slot(it.minute) != null }.partition { it.kind == MomentKind.GOAL }
+        return (goals + cards).map {
+            val at = slot(it.minute)!!.coerceAtMost(slots(stats) - 1)
+            val place = taken[at] ?: 0
+            taken[at] = place + 1
+            Mark(it, at, place)
         }
-        val goals = mine.filter { it.kind == MomentKind.GOAL }.map { Mark(place(it, 15f), it) }
-        val cards = mine.filter { it.kind != MomentKind.GOAL }.map { Mark(place(it, 12f), it) }
-        var end = 0f // how far the words so far reach
-        val named = goals.sortedBy { it.x }.map { g ->
-            val label = listOf(g.moment.player, g.moment.minute).filter { it.isNotBlank() }.joinToString(" ")
-            val long = label.length * 6.2f
-            val before = maxOf(end, taken.filter { it < g.x }.maxOrNull()?.plus(8f) ?: 0f)
-            val after = taken.filter { it > g.x }.minOrNull()?.minus(8f) ?: width
-            when {
-                label.isEmpty() -> g
-                g.x + 11f + long <= after -> g.copy(label = label).also { end = g.x + 11f + long + 6f }
-                g.x - 11f - long >= before -> g.copy(label = label, before = true)
-                else -> g
-            }
-        }
-        return named + cards
     }
 
     data class Shooter(val name: String, val home: Boolean, val shots: Int, val goals: Int)
