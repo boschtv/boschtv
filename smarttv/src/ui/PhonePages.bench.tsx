@@ -11,6 +11,7 @@ import { madeUpFilmSeries } from './Home.bench'
 import { SportKind } from '../data/sport/Model'
 import { BrowseArgs } from './Home'
 import { LiveRowData, ShortcutTile, SportsFan } from './LiveHome'
+import { AlertPanel } from './AlertPanel'
 import { phoneFrame } from './phoneFrame'
 import { t } from './Texts'
 
@@ -55,6 +56,14 @@ export const benches: Benches = {
     const { FOOTBALL, DARTS, TENNIS } = SportKind
     const rows = [[FOOTBALL, DARTS, TENNIS], [DARTS, FOOTBALL], [TENNIS]].map((kinds) => new LiveRowData('sport', t('live_sport'), [new ShortcutTile(false, false, false, true, kinds, kinds.length * 5)]))
     return phoneFrame(c, <div style={{ paddingTop: 60 }}>{rows.map((row, i) => <LiveRow key={i} row={row} favorites={new Set()} repeats={[]} onTap={() => {}} onHold={() => {}} />)}</div>)
+  },
+  /** A club that is followed on the page of clubs, and a button that opens the alerts of a match. */
+  'phone-alerts': async (_params, c) => {
+    if (__PLATFORM__ !== 'phone') return null
+    const { ClubsPage } = await import('../phone/Clubs')
+    if (!c.follows.mine.value.some((it) => it.key === 'FOOTBALL:9002')) await c.follows.toggle('FOOTBALL:9002', 'FC Den Bosch', null)
+    const open = () => void AlertPanel.start(c, { key: 'a:bench|1', until: Date.now() + 7_200_000, event: null, name: 'Ajax - PSV · Ziggo Sport · 21:00', kind: SportKind.FOOTBALL })
+    return phoneFrame(c, <><button style={{ position: 'absolute', top: 8, right: 8, zIndex: 50 }} onClick={open}>Alerts of a match</button><ClubsPage /></>)
   },
   /** The episode calendar with made-up dates: some days back, today and to come. */
   'phone-calendar': async (_params, c) => {

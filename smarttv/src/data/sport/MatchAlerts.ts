@@ -12,7 +12,9 @@ import { Follows, type Follow } from './Follows'
 import { Scores } from './Scores'
 import { SecondHalf } from './SecondHalf'
 import type { LiveChannel } from '../LiveChannels'
-import { Driver, EventState, Moment, MomentKind, Sport, SportEvent } from './Model'
+import { AlertChoice, type AlertLook } from './AlertChoice'
+import { Driver, EventState, Moment, MomentKind, Sport, SportEvent, type SportKind } from './Model'
+import { SportTile } from './SportTile'
 import { hm } from '../../player/TimelineClock'
 
 const HOUR = 3_600_000
@@ -37,6 +39,9 @@ export class MatchAlerts {
   private readonly _names = new MutableStateFlow<Map<string, string>>(new Map())
   /** What each alert that is on is called ("Elche - Sevilla · Ziggo Sport 2 · 21:00"), for the list of them. */
   readonly names: StateFlow<Map<string, string>> = this._names
+  private readonly _choices = new MutableStateFlow<Map<string, AlertChoice>>(new Map())
+  /** What you chose for each alert ([key], or [followKey] of a club you follow), and for the last one ([LAST]). */
+  readonly choices: StateFlow<Map<string, AlertChoice>> = this._choices
   private readonly _matchOf = new MutableStateFlow<Map<string, string>>(new Map())
   /** Today's match each alert is for (scoreboard id): one match switched on twice (its tile, its airing) is one line. */
   readonly matchOf: StateFlow<Map<string, string>> = this._matchOf
@@ -65,6 +70,7 @@ export class MatchAlerts {
           if (on.has(k)) names.set(k, v)
         })
         this._names.value = names
+        this._choices.value = AlertChoice.parseAll(await this.prefs.alertChoices())
       })
       this.watch()
       this.scope.invokeOnCancel(this.follows.subscribe(() => {
@@ -118,8 +124,17 @@ export class MatchAlerts {
     })
   }
 
-  /** On for [key] when it was off, off when it was on, kept until [until]. Returns whether it is on now. */
-  async toggle(key: string, until: number, event: SportEvent | null = null, name: string | null = null): Promise<boolean> {
+  /**
+   * On for [key] when it was off, off when it was on, kept until [until]. Returns whether it is on now. It starts
+   * with what you chose the last time, as far as its sport ([kind]) has that.
+   */
+  async toggle(
+    key: string,
+    until: number,
+    event: SportEvent | null = null,
+    name: string | null = null,
+    kind: SportKind | null = event !== null ? SportTile.kindOfEvent(event) : null,
+  ): Promise<boolean> {
     const on = await this.lock.withLock(async () => {
       const now = Date.now()
       const map = new Map(this._on.value)
@@ -137,6 +152,7 @@ export class MatchAlerts {
         names.set(key, label)
         this._names.value = names
       }
+      if (on && !this._choices.value.has(key)) this.put(key, this.lastChoice().fitting(kind))
       if (event !== null) {
         if (on) this.last.set(event.id, event)
         else this.last.delete(event.id)
@@ -152,8 +168,47 @@ export class MatchAlerts {
     return on
   }
 
+  private lastChoice(): AlertChoice {
+    return this._choices.value.get(MatchAlerts.LAST) ?? new AlertChoice()
+  }
+
+  private put(key: string, choice: AlertChoice): void {
+    const all = new Map(this._choices.value)
+    all.set(key, choice)
+    this._choices.value = all
+  }
+
+  /** What to tell for [key] from now on; the next alert you switch on starts with the same. */
+  async choose(key: string, choice: AlertChoice): Promise<void> {
+    await this.lock.withLock(async () => {
+      this.put(key, choice)
+      this.put(MatchAlerts.LAST, choice)
+      await this.saveChoices()
+    })
+  }
+
+  /** Alerts of a club or driver going on: as you had them for it, else as the last time. */
+  async begin(f: Follow): Promise<void> {
+    await this.lock.withLock(async () => {
+      const key = MatchAlerts.followKey(f)
+      if (this._choices.value.has(key)) return
+      this.put(key, this.lastChoice().fitting(Follows.sportOf(f)))
+      await this.saveChoices()
+    })
+  }
+
+  /** A match that is over takes its choice with it, and a club keeps its own. Switched off, a choice stays until the app closes, so a mistake is undone with one OK. */
+  private async saveChoices(): Promise<void> {
+    const kept = new Map<string, AlertChoice>()
+    this._choices.value.forEach((v, k) => {
+      if (this._on.value.has(k) || k === MatchAlerts.LAST || k.indexOf('f:') === 0) kept.set(k, v)
+    })
+    await this.prefs.saveAlertChoices(AlertChoice.lines(kept))
+  }
+
   private async set(map: Map<string, number>): Promise<void> {
     this._on.value = map
+    await this.saveChoices()
     const names = new Map<string, string>()
     this._names.value.forEach((v, k) => {
       if (map.has(k)) names.set(k, v)
@@ -230,7 +285,13 @@ export class MatchAlerts {
         const before = this.last.get(m.event.id) ?? null
         this.last.set(m.event.id, m.event)
         const ch: LiveChannel = (m.versions.find((it) => it.start <= now && it.until > now) ?? m.best).channel
-        MatchAlerts.changes(before, m.event).filter((it) => Scores.tells(m.event, it)).forEach((it) => this._alerts.emit(new MatchAlerts.Alert(m.event, it, m.unsure ? null : ch, !m.unsure)))
+        // What you chose for the match itself goes before what you chose for its clubs.
+        const own = keys.filter((it) => map.has(it))
+        const wanted = (own.length > 0 ? own : told.filter((it) => Follows.concerns(m.event, [it])).map((it) => MatchAlerts.followKey(it))).map((it) => this._choices.value.get(it) ?? new AlertChoice())
+        MatchAlerts.changes(before, m.event).filter((it) => Scores.tells(m.event, it)).forEach((it) => {
+          const how = AlertChoice.together(wanted, it)
+          if (how !== null) this._alerts.emit(new MatchAlerts.Alert(m.event, it, m.unsure ? null : ch, !m.unsure, how.look, how.score))
+        })
         if (m.event.state === EventState.DONE) keys.forEach((it) => done.add(it))
       }
       // Over, or past the time it was kept for: off.
@@ -241,6 +302,13 @@ export class MatchAlerts {
       if (keep.size !== map.size) await this.set(keep)
     })
     await this.fillNames(today)
+  }
+
+  /** The choice made last, for the next alert to start with. */
+  static readonly LAST = 'last'
+
+  static followKey(f: Follow): string {
+    return `f:${f.profile}:${f.key}`
   }
 
   static key(e: SportEvent): string
@@ -381,8 +449,16 @@ export namespace MatchAlerts {
   /**
    * What to show: the match as it is now, what happened, and the channel it is on.
    * [sure]: the match is known to be on [channel]; not when the guide names only its league (then [channel] is a guess).
+   * [look] and [score]: how you want to see it (AlertChoice).
    */
   export class Alert {
-    constructor(readonly event: SportEvent, readonly change: Change, readonly channel: LiveChannel | null, readonly sure: boolean = true) {}
+    constructor(
+      readonly event: SportEvent,
+      readonly change: Change,
+      readonly channel: LiveChannel | null,
+      readonly sure: boolean = true,
+      readonly look: AlertLook = 'CARD',
+      readonly score: boolean = true,
+    ) {}
   }
 }

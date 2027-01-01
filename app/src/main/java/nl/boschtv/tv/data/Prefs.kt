@@ -49,6 +49,7 @@ class Prefs(private val context: Context) {
         val MATCH_ALERTS = stringPreferencesKey("match_alerts")
         /** What each of those is called, for the list of what is on: "<key>\t<name>", one per line. */
         val ALERT_NAMES = stringPreferencesKey("alert_names")
+        val ALERT_CHOICES = stringPreferencesKey("alert_choices")
         /** The notifications of the last days (alerts, reminders), newest first; see Notices. */
         val NOTICES = stringPreferencesKey("notices")
         val NOTICES_SEEN = longPreferencesKey("notices_seen")
@@ -285,6 +286,9 @@ class Prefs(private val context: Context) {
     suspend fun saveMatchAlerts(v: String) = context.store.edit { it[K.MATCH_ALERTS] = v }
     suspend fun alertNames(): String = context.store.data.first()[K.ALERT_NAMES].orEmpty()
     suspend fun saveAlertNames(v: String) = context.store.edit { it[K.ALERT_NAMES] = v }
+    /** What you want to be told for each alert and how ([nl.boschtv.tv.data.sport.AlertChoice]), one a line. */
+    suspend fun alertChoices(): String = context.store.data.first()[K.ALERT_CHOICES].orEmpty()
+    suspend fun saveAlertChoices(v: String) = context.store.edit { it[K.ALERT_CHOICES] = v }
     suspend fun notices(): String = context.store.data.first()[K.NOTICES].orEmpty()
     suspend fun noticesSeen(): Long = context.store.data.first()[K.NOTICES_SEEN] ?: 0L
     suspend fun saveNotices(v: String, seen: Long) = context.store.edit { it[K.NOTICES] = v; it[K.NOTICES_SEEN] = seen }

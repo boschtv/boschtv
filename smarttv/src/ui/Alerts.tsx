@@ -8,16 +8,17 @@ import { useEffect, type ReactNode } from 'react'
 import type { AppContainer } from '../App'
 import type { LiveChannel } from '../data/LiveChannels'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
-import { Goal, type SportEvent } from '../data/sport/Model'
+import { Goal, type SportEvent, type SportKind } from '../data/sport/Model'
 import { Scores } from '../data/sport/Scores'
 import { MutableStateFlow } from '../kit/flow'
-import type { FocusProps } from '../kit/focus/engine'
+import { useFocusRequester } from '../kit/focus/react'
 import { useFlow, useScope } from '../kit/hooks'
 import { Image } from '../kit/Image'
 import { Key, type KeyEvent } from '../kit/keys'
 import { hm } from '../player/TimelineClock'
 import { Playback } from '../player/Playback'
 import { Replays } from '../player/Replays'
+import { AlertPanel } from './AlertPanel'
 import { IconAction, MainButton } from './components/Basics'
 import { useContainer } from './Components'
 import { goalText, momentText } from './MatchStats'
@@ -36,9 +37,10 @@ export function scoreLine(e: SportEvent): string {
 
 const joinNotNull = (parts: Array<string | null | undefined>): string => parts.filter((x): x is string => x != null).join(' · ')
 
-/** An alert in two lines: what happened, and the score (or the match) with its channel. */
+/** An alert in two lines: what happened, and the score (or the match, asked for without the score) with its channel. */
 export function alertText(a: MatchAlerts.Alert): [string, string] {
   const e = a.event
+  const score = a.score ? scoreLine(e) : e.title
   const where = a.sure ? (a.channel?.name ?? null) : null
   const c = a.change
   if (c === MatchAlerts.Change.KickOff) {
@@ -52,26 +54,25 @@ export function alertText(a: MatchAlerts.Alert): [string, string] {
     const side = c.moment.home ? e.home : e.away
     const team = side ? ifBlank(side.shortName, () => side.name) : null
     const who = c.moment.player.trim() !== '' ? goalText(new Goal(c.moment.minute, c.moment.player, c.moment.home, c.moment.penalty, c.moment.ownGoal)) : null
-    return [joinNotNull(['⚽ ' + [t('alert_goal'), team].filter((x): x is string => x !== null).join(' '), who]), joinNotNull([scoreLine(e), where])]
+    return [joinNotNull(['⚽ ' + [t('alert_goal'), team].filter((x): x is string => x !== null).join(' '), who]), joinNotNull([score, where])]
   }
-  if (c instanceof MatchAlerts.Change.SentOff) return [momentText(c.moment), joinNotNull([scoreLine(e), where])]
-  if (c === MatchAlerts.Change.HalfTime) return [t('break_half_time'), scoreLine(e)]
-  if (c === MatchAlerts.Change.Resumed) return [t('alert_second_half'), joinNotNull([scoreLine(e), where])]
-  if (c === MatchAlerts.Change.FullTime) return [t('break_full_time'), scoreLine(e)]
+  if (c instanceof MatchAlerts.Change.SentOff) return [momentText(c.moment), joinNotNull([score, where])]
+  if (c === MatchAlerts.Change.HalfTime) return [t('break_half_time'), score]
+  if (c === MatchAlerts.Change.Resumed) return [t('alert_second_half'), joinNotNull([score, where])]
+  if (c === MatchAlerts.Change.FullTime) return [t('break_full_time'), score]
   const f = c as MatchAlerts.Change.Finished
   return [f.winner !== null ? t('alert_won', f.winner.name) : t('break_full_time'), e.title]
 }
 
 /**
- * The bell beside a match: alerts for it on or off (kick-off, goals, red cards, half and full time),
- * shown wherever you are in the app. [key_] and [until] from [MatchAlerts]; [event] when it is known already.
+ * The bell beside a match: OK switches its alerts on and opens what you want to be told and how (AlertPanel), where
+ * they go off again too. [key_] and [until] from [MatchAlerts]; [event] when it is known already, else its sport ([kind]).
  */
 export function AlertBell(p: {
   key_: string
   until: number
   event?: SportEvent | null
-  /** The Modifier's focus part (a requester, neighbours). */
-  focus?: FocusProps
+  kind?: SportKind | null
   plain?: boolean
   labelled?: boolean
   name?: string | null
@@ -79,16 +80,15 @@ export function AlertBell(p: {
   const c = useContainer()
   const scope = useScope()
   const on = useFlow(c.alerts.on).has(p.key_)
-  const toggle = () => {
-    scope.launch(async () => {
-      await c.alerts.toggle(p.key_, p.until, p.event ?? null, p.name ?? null)
-    })
+  const bell = useFocusRequester()
+  const open = () => {
+    scope.launch(() => AlertPanel.start(c, { key: p.key_, until: p.until, event: p.event ?? null, name: p.name ?? null, kind: p.kind, back: bell }))
   }
   // On a match's own page: a button with its name on it, next to Remind me, so it is found before kick-off.
   if (p.labelled) {
-    return <MainButton text={t(on ? 'alerts_stop' : 'alerts_for_match')} onClick={toggle} focus={p.focus} icon="Notifications" primary={false} />
+    return <MainButton text={t(on ? 'clubs_alerts_on' : 'alerts_for_match')} onClick={open} focus={{ requester: bell }} icon="Notifications" primary={false} />
   }
-  return <IconAction icon="Notifications" label={t(on ? 'alerts_stop' : 'alerts_for_match')} onClick={toggle} focus={p.focus} active={on} plain={p.plain} />
+  return <IconAction icon="Notifications" label={t(on ? 'clubs_alerts_on' : 'alerts_for_match')} onClick={open} focus={{ requester: bell }} active={on} plain={p.plain} />
 }
 
 /** The alert on screen outside the live player, for the screen's keys (see [alertKey]). */
@@ -97,22 +97,26 @@ export const AlertOnScreen = { shown: new MutableStateFlow<MatchAlerts.Alert | n
 /** How long an alert card stays. */
 const ALERT_SHOWN_MS = 20_000
 
+/** How long an alert asked for as a small line stays. */
+export const ALERT_LINE_MS = 8_000
+
 /**
  * Alerts as they come in, on a page that is not the live player (that shows them as its own notes):
  * a card in the corner for 20 seconds. It takes no focus, so whatever you were doing goes on; OK on it
  * plays a goal or card again (or goes to the match), Back puts it away. [top]: over a film or series,
- * at the top, where it covers no subtitles.
+ * at the top, where it covers no subtitles. Asked for as a small line, it is one at the top for a few seconds.
  */
 export function AlertToast(p: { top?: boolean }): JSX.Element | null {
   const c = useContainer()
   useEffect(() => {
     const timers: Array<ReturnType<typeof setTimeout>> = []
     const stop = c.alerts.alerts.collect((it) => {
+      if (it.look === 'LIST') return
       AlertOnScreen.shown.value = it
       timers.push(
         setTimeout(() => {
           if (AlertOnScreen.shown.value === it) AlertOnScreen.shown.value = null
-        }, ALERT_SHOWN_MS),
+        }, it.look === 'LINE' ? ALERT_LINE_MS : ALERT_SHOWN_MS),
       )
     })
     return () => {
@@ -123,6 +127,7 @@ export function AlertToast(p: { top?: boolean }): JSX.Element | null {
   const a = useFlow(AlertOnScreen.shown)
   if (a === null) return null
   const [title, line] = alertText(a)
+  if (a.look === 'LINE') return <AlertLine title={title} line={line} />
   const goal = MatchAlerts.momentOf(a.change) !== null && a.channel?.archive === true && a.sure
   return (
     <Corner top={p.top} testId="alert-toast">
@@ -133,6 +138,18 @@ export function AlertToast(p: { top?: boolean }): JSX.Element | null {
       </div>
       {a.channel !== null && a.sure && a.change !== MatchAlerts.Change.FullTime ? <OkHint label={t(goal ? 'match_moments' : 'watch_now')} /> : null}
     </Corner>
+  )
+}
+
+/** An alert as one small line: what happened and the score, nothing to press. [left]: the corner a panel leaves free. */
+export function AlertLine(p: { title: string; line: string; left?: boolean }): JSX.Element {
+  return (
+    <div className={css.corner + ' ' + css.top} style={p.left ? { justifyContent: 'flex-start' } : undefined}>
+      <div className={css.small} data-testid="alert-line">
+        <span className={'text-labelLarge ' + css.title + ' ' + css.oneLine}>{withEmoji(p.title)}</span>
+        <span className={'text-labelMedium ' + css.line + ' ' + css.oneLine}>{withEmoji(p.line)}</span>
+      </div>
+    </div>
   )
 }
 
@@ -197,7 +214,7 @@ export function alertKey(e: KeyEvent): boolean {
     return true
   }
   const a = AlertOnScreen.shown.value
-  if (a === null) return false
+  if (a === null || a.look !== 'CARD') return false
   const ch = a.change !== MatchAlerts.Change.FullTime && a.sure ? a.channel : null
   if (isOk(e) && ch !== null) {
     if (e.action === 'up') {

@@ -77,6 +77,7 @@ import { LiveSearchPanel } from './LiveSearch'
 import { ClubsPanel, nameOf, SPORTS } from './ClubsPanel'
 import { PanelBack } from './LineUps'
 import { goalText, MatchPanel } from './MatchStats'
+import { AlertPanel } from './AlertPanel'
 import { PanelOver, panelNote, SidePanel } from './Notifications'
 import { ProgrammePage } from './ProgrammePage'
 import { SymIcon, type Sym } from './Sym'
@@ -758,7 +759,8 @@ export const LiveTvScreen = memo(function LiveTvScreen(p: { focus: FocusRequeste
   const restore = useFocusRequester()
   const [restoreTo, setRestoreTo] = useState<[string, string] | null>(null)
   const restoreToRef = useLatest(restoreTo)
-  const overlay = actions != null || versionsOf != null || menuOf != null || statsOf != null || clubsOpen
+  const alertPanel = useFlow(AlertPanel.shown)
+  const overlay = actions != null || versionsOf != null || menuOf != null || statsOf != null || clubsOpen || alertPanel != null
   // Whatever lies over the rows, the live search too: closed, the remote goes back to the tile it was on.
   const covering = overlay || searching
   useLaunched(
@@ -2033,10 +2035,11 @@ export function MatchVersions(p: { m: LiveSport.Match; onDone: () => void; onPic
 
 /** What holding OK on a tile of the Live TV page offers (holding a tile on the phone). */
 export class Act {
-  constructor(readonly label: string, readonly icon: Sym, readonly on: boolean, readonly run: () => void) {}
+  /** [opens]: it goes on to a panel of its own; on, it says so. */
+  constructor(readonly label: string, readonly icon: Sym, readonly on: boolean, readonly run: () => void, readonly opens: boolean = false) {}
   /** It switches something (shows a tick while on), rather than going somewhere. */
   get switches(): boolean {
-    return this.icon !== 'PlayArrow' && this.icon !== 'Replay' && this.icon !== 'Info' && this.icon !== 'Leaderboard'
+    return !this.opens && this.icon !== 'PlayArrow' && this.icon !== 'Replay' && this.icon !== 'Info' && this.icon !== 'Leaderboard'
   }
 }
 
@@ -2126,7 +2129,11 @@ export function useTileMenu(item: LiveItem, favorites: ReadonlySet<string>, to: 
   if (alert != null && (match == null || !c.alerts.followed(match.event, follows))) {
     const [key, until, event] = alert
     const name = [event?.title ?? a?.title ?? null, chan.name, (event?.start ?? a?.start) != null ? hm((event?.start ?? a?.start)!) : null].filter((x): x is string => x != null).join(' · ')
-    acts.push(new Act(t('alerts_for_match'), 'Notifications', alertsOn.has(key), bg(() => c.alerts.toggle(key, until, event, name))))
+    acts.push(new Act(t('alerts_for_match'), 'Notifications', alertsOn.has(key), bg(async () => {
+      // On at once, and the panel with what to tell and how in place of this one.
+      await AlertPanel.start(c, { key, until, event, name, kind: SportTile.kindOf(a?.categories != null ? a.categories.split('|') : [], a?.title ?? null) })
+      to.done()
+    }), true))
   }
   if (match != null) {
     // Its clubs: their matches first from now on. Alerts for all of them are a switch of their own, in the panel.
@@ -2204,6 +2211,7 @@ function LiveTileMenu(p: {
             iconOn={l.on}
             toggle={switches ? l.on : null}
             opens={!switches}
+            value={l.opens && l.on ? t('on') : null}
             testId={'menu-line'}
           />
         )

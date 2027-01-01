@@ -12,6 +12,7 @@ import type { Airing } from '../data/db/Entities'
 import type { LiveSavedEntity } from '../data/db/LiveUser'
 import type { LiveChannel, Snapshot } from '../data/LiveChannels'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
+import { SportTile } from '../data/sport/SportTile'
 import { EventState, type SportEvent } from '../data/sport/Model'
 import type { FilmArt } from '../data/Trends'
 import { FightNight } from '../data/sport/FightNight'
@@ -257,7 +258,7 @@ export function ProgrammePage(p: {
           {match != null ? (
             <AlertBell key_={MatchAlerts.key(match)} until={MatchAlerts.until(match)} event={match} labelled name={bellName} />
           ) : twoSides && !aired ? (
-            <AlertBell key_={MatchAlerts.key(channel.family, a.start)} until={a.stop + 3 * 3_600_000} labelled name={bellName} />
+            <AlertBell key_={MatchAlerts.key(channel.family, a.start)} until={a.stop + 3 * 3_600_000} labelled name={bellName} kind={SportTile.kindOf(a.categories != null ? a.categories.split('|') : [], a.title)} />
           ) : null}
           <IconAction icon="Star" label={t(isFollowed ? 'unfollow' : 'follow')} onClick={launch(() => c.liveLibrary.toggleFollow(a))} active={isFollowed} />
         </FocusGroup>

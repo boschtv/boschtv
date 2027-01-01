@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Follows } from '../data/sport/Follows'
+import { AlertChoice } from '../data/sport/AlertChoice'
+import { MatchAlerts } from '../data/sport/MatchAlerts'
+import { Follows, type Follow } from '../data/sport/Follows'
 import { Leagues, type League } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { useFlow, useProduce } from '../kit/hooks'
@@ -7,7 +9,8 @@ import { nameOf, SPORTS } from '../ui/ClubsPanel'
 import { useContainer } from '../ui/Components'
 import { signOf } from '../ui/SportArt'
 import { t } from '../ui/Texts'
-import choices from './Choices.module.css'
+import css from './Choices.module.css'
+import { AlertLines } from './AlertSheet'
 import { Chip, Loading, PageBar, Scroller, Sheet, SheetLine, SheetSection } from './parts'
 
 /** Your sports, clubs and drivers: the TV's panel (ui/ClubsPanel.tsx) as a page. */
@@ -18,11 +21,16 @@ export function ClubsPage(): JSX.Element {
   const [one, setOne] = useState<string | null>(null)
   const [league, setLeague] = useState<League | null>(null)
   const followed = mine.find((it) => it.key === one)
+  const choices = useFlow(c.alerts.choices)
+  const toggleAlerts = async (f: Follow) => {
+    if (!f.alerts) await c.alerts.begin(f)
+    await c.follows.alerts(f.key, !f.alerts)
+  }
   return (
     <Scroller>
       <PageBar title={t('clubs')} />
       <SheetSection title={t('clubs_sports')} />
-      <div className={choices.chips}>
+      <div className={css.chips}>
         {SPORTS.map((k) => (
           <Chip key={k.name} label={t(nameOf(k))} on={sports.has(k)} onTap={() => void c.follows.toggle(Follows.sportKey(k), k.name, null)} />
         ))}
@@ -38,7 +46,14 @@ export function ClubsPage(): JSX.Element {
       ))}
       {followed !== undefined ? (
         <Sheet title={followed.name} onClose={() => setOne(null)}>
-          <SheetLine icon="Notifications" label={t('clubs_alerts')} detail={t('clubs_alerts_detail')} on={followed.alerts} onTap={() => void c.follows.alerts(followed.key, !followed.alerts)} />
+          <SheetLine icon="Notifications" label={t('clubs_alerts')} detail={followed.alerts ? null : t('clubs_alerts_detail')} on={followed.alerts} onTap={() => void toggleAlerts(followed)} />
+          {followed.alerts ? (
+            <AlertLines
+              choice={choices.get(MatchAlerts.followKey(followed)) ?? new AlertChoice()}
+              sport={Follows.sportOf(followed)}
+              onChoose={(it) => void c.alerts.choose(MatchAlerts.followKey(followed), it)}
+            />
+          ) : null}
           <SheetLine
             icon="Star"
             label={t('unfollow')}

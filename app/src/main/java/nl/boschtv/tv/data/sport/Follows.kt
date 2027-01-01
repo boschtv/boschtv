@@ -61,6 +61,9 @@ class Follows(private val prefs: Prefs, private val profiles: Profiles, private 
         private const val SPORT = "SPORT:"
         fun sportKey(kind: SportKind): String = SPORT + kind.name
 
+        /** The sport of a club or driver you follow. */
+        fun sportOf(f: Follow): SportKind? = if (f.key.startsWith("DRIVER:")) SportKind.MOTORSPORT else SportKind.entries.firstOrNull { f.key.startsWith("${it.name}:") }
+
         /** Whether [f] is a whole sport, not a club or driver. */
         fun isSport(f: Follow): Boolean = f.key.startsWith(SPORT)
 

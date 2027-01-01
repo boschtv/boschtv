@@ -97,6 +97,12 @@ export class Follows {
   }
 
   /** Whether [f] is a whole sport, not a club or driver. */
+  /** The sport of a club or driver you follow. */
+  static sportOf(f: Follow): SportKind | null {
+    if (f.key.indexOf('DRIVER:') === 0) return SportKind.MOTORSPORT
+    return SportKind.entries.find((it) => f.key.indexOf(it.name + ':') === 0) ?? null
+  }
+
   static isSport(f: Follow): boolean {
     return f.key.indexOf(SPORT) === 0
   }

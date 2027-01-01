@@ -65,6 +65,7 @@ const K = {
   MATCH_ALERTS: 'match_alerts',
   /** What each of those is called, for the list of what is on: "<key>\t<name>", one per line. */
   ALERT_NAMES: 'alert_names',
+  ALERT_CHOICES: 'alert_choices',
   /** The notifications of the last days (alerts, reminders), newest first; see Notices. */
   NOTICES: 'notices',
   NOTICES_SEEN: 'notices_seen',
@@ -588,6 +589,15 @@ export class Prefs {
 
   async saveAlertNames(v: string): Promise<void> {
     await this.edit((p) => p.setStr(K.ALERT_NAMES, v))
+  }
+
+  /** What you want to be told for each alert and how (AlertChoice), one a line. */
+  async alertChoices(): Promise<string> {
+    return this.data.value.str(K.ALERT_CHOICES) ?? ''
+  }
+
+  async saveAlertChoices(v: string): Promise<void> {
+    await this.edit((p) => p.setStr(K.ALERT_CHOICES, v))
   }
 
   async notices(): Promise<string> {

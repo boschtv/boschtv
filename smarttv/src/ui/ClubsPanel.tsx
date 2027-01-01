@@ -3,11 +3,15 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Follow } from '../data/sport/Follows'
 import { Follows } from '../data/sport/Follows'
 import { Leagues, SportKind, type League } from '../data/sport/Model'
+import { AlertChoice } from '../data/sport/AlertChoice'
+import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { useConst, useFlow, useLaunched, useProduce, useScope } from '../kit/hooks'
 import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { LazyColumn } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
+import { Scores } from '../data/sport/Scores'
+import { alertChoiceLines } from './AlertPanel'
 import { DriverDot } from './Cameras'
 import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
 import { useContainer } from './Components'
@@ -227,6 +231,12 @@ function One(p: { f: Follow; onGone: () => void }): JSX.Element {
     await s.delay(80)
     first.requestFocus()
   }, [])
+  const key = MatchAlerts.followKey(f)
+  const choice = useFlow(c.alerts.choices).get(key) ?? new AlertChoice()
+  const hidden = useFlow(Scores.hide)
+  const choices: Item[] = f.alerts
+    ? alertChoiceLines(choice, Follows.sportOf(f), hidden, (it) => void scope.launch(() => c.alerts.choose(key, it))).map((node) => ({ key: String(node.key), size: 38, node }))
+    : []
   const items: Item[] = [
     { key: 'title', size: 46, node: <div className={'text-headlineMedium ' + css.title}>{f.name}</div> },
     {
@@ -236,14 +246,20 @@ function One(p: { f: Follow; onGone: () => void }): JSX.Element {
         <ChoiceRow
           text={t('clubs_alerts')}
           selected={false}
-          onClick={() => scope.launch(() => c.follows.alerts(f.key, !f.alerts))}
+          onClick={() =>
+            scope.launch(async () => {
+              if (!f.alerts) await c.alerts.begin(f)
+              await c.follows.alerts(f.key, !f.alerts)
+            })
+          }
           focus={{ requester: first }}
           icon="Notifications"
           toggle={f.alerts}
-          detail={t('clubs_alerts_detail')}
+          detail={f.alerts ? null : t('clubs_alerts_detail')}
         />
       ),
     },
+    ...choices,
     {
       key: 'unfollow',
       size: 42,

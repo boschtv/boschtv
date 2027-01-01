@@ -2,6 +2,8 @@ import { useRef } from 'react'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
+import { SportTile } from '../data/sport/SportTile'
+import { AlertPanel } from '../ui/AlertPanel'
 import type { FilmArt } from '../data/Trends'
 import { useFlow, useScope } from '../kit/hooks'
 import { Playback } from '../player/Playback'
@@ -81,7 +83,7 @@ export function ProgrammePage(p: { ch: LiveChannel; a: Airing; art?: FilmArt | n
               icon="Notifications"
               label={t('alerts_for_match')}
               on={alertsOn.has(alert[0])}
-              onTap={launch(() => c.alerts.toggle(alert[0], alert[1], g.match, bellName))}
+              onTap={launch(() => AlertPanel.start(c, { key: alert[0], until: alert[1], event: g.match, name: bellName, kind: SportTile.kindOf(a.categories != null ? a.categories.split('|') : [], a.title) }))}
             />
           ) : null}
           <IconButton icon="Star" label={t(g.isFollowed ? 'unfollow' : 'follow')} on={g.isFollowed} onTap={launch(() => c.liveLibrary.toggleFollow(a))} />

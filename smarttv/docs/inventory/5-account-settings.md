@@ -246,7 +246,7 @@
 | tmdb_rules_5_at, last_trends, last_guide_v3, last_free_guide_v3 | numbers (times) | 0 / set at first run | device (guide times cleared on provider change) |
 | last_channel, last_group, last_family | number, text, text | none | device; last_family is kept across providers, last_channel and last_group are cleared |
 | service_logos | text | none | device |
-| match_alerts, alert_names, notices, notices_seen | text lines, text lines, text lines, number | empty | device |
+| match_alerts, alert_names, alert_choices, notices, notices_seen | text lines, text lines, text lines, text lines, number | empty | device |
 | OpenSubtitles: off, account_user, account_pass, account_token, none_left_until, offset:<film> | yes/no, text, text, text, number, number | on, signed out, 0, 0 | device (separate small store) |
 | Subtitle files and their .meta | files | none | device |
 | Catalog database (one per subscription id) | database | built at first login | device, per subscription; deleted on logout or forget |

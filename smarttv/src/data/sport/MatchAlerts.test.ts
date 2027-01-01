@@ -7,6 +7,7 @@ import type { Follow } from './Follows'
 import type { Prefs } from '../Prefs'
 import type { LiveChannel } from '../LiveChannels'
 import type { LiveSport } from './LiveSport'
+import { AlertChoice } from './AlertChoice'
 import { MatchAlerts } from './MatchAlerts'
 import { Driver, EventState, F1Session, Moment, MomentKind, SessionKind, Sport, SportEvent, Team } from './Model'
 
@@ -79,12 +80,14 @@ describe('saved names', () => {
 
 /** What the watch loop needs of the rest of the app: today's matches, and a place to keep what it saved. */
 function setup(today: () => LiveSport.Match[]) {
-  const store = { alerts: '', names: '' }
+  const store = { alerts: '', names: '', choices: '' }
   const prefs = {
     async matchAlerts() { return store.alerts },
     async saveMatchAlerts(v: string) { store.alerts = v },
     async alertNames() { return store.names },
     async saveAlertNames(v: string) { store.names = v },
+    async alertChoices() { return store.choices },
+    async saveAlertChoices(v: string) { store.choices = v },
   } as unknown as Prefs
   const sport = { async today() { return today() } } as unknown as LiveSport
   const scope = new Scope()
@@ -138,6 +141,29 @@ describe('MatchAlerts watching', () => {
     // Nothing more is read when no alert is on; switching one on again starts the watch again.
     await alerts.toggle('e:7', NOW + 9_000_000, now)
     expect(alerts.on.value.size).toBe(1)
+    scope.cancel()
+  })
+
+  it('tells only what was chosen, and how', async () => {
+    let now = match(EventState.PRE, '', null, null)
+    const { alerts, store, scope } = setup(() => [shown(now, NOW, NOW + 7_200_000)])
+    const told: string[] = []
+    alerts.alerts.collect((a) => told.push([a.change.name, a.look, a.score].join(' ')))
+    await alerts.toggle('e:7', MatchAlerts.until(now) + NOW, now)
+    expect(store.choices).toBe('e:7\tsgrhe:CARD:1')
+    await alerts.choose('e:7', new AlertChoice(['GOALS'], 'LINE', false))
+    await vi.advanceTimersByTimeAsync(0)
+    now = match(EventState.LIVE, "1'", 0, 0)
+    await vi.advanceTimersByTimeAsync(60_000)
+    now = match(EventState.LIVE, "20'", 1, 0, [new Moment(MomentKind.GOAL, "19'", 'Taylor', true, null)])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(told).toEqual(['Scored LINE false'])
+    // Off and on again keeps it; a next match starts with it.
+    await alerts.toggle('e:7', NOW + 9_000_000, now)
+    expect(store.choices).toBe('last\tg:LINE:0')
+    await alerts.toggle('e:7', NOW + 9_000_000, now)
+    await alerts.toggle('a:x|1', NOW + 9_000_000)
+    expect(store.choices.split('\n').sort()).toEqual(['a:x|1\tg:LINE:0', 'e:7\tg:LINE:0', 'last\tg:LINE:0'])
     scope.cancel()
   })
 

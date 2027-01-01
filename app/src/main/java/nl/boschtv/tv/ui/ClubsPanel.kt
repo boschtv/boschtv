@@ -141,13 +141,16 @@ private fun One(f: Follow, onGone: () -> Unit) {
     val c = rememberContainer()
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
+    val key = nl.boschtv.tv.data.sport.MatchAlerts.followKey(f)
+    val choice = c.alerts.choices.collectAsState().value[key] ?: nl.boschtv.tv.data.sport.AlertChoice()
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     LazyColumn(Modifier.floatingPanel(440.dp), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         item { Text(f.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, modifier = Modifier.padding(bottom = 10.dp)) }
         item {
-            ChoiceRow(stringResource(R.string.clubs_alerts), false, { scope.launch { c.follows.alerts(f.key, !f.alerts) } }, Modifier.focusRequester(first), icon = Sym.Notifications.vector(), toggle = f.alerts,
-                detail = stringResource(R.string.clubs_alerts_detail))
+            ChoiceRow(stringResource(R.string.clubs_alerts), false, { scope.launch { if (!f.alerts) c.alerts.begin(f); c.follows.alerts(f.key, !f.alerts) } }, Modifier.focusRequester(first), icon = Sym.Notifications.vector(), toggle = f.alerts,
+                detail = stringResource(R.string.clubs_alerts_detail).takeUnless { f.alerts })
         }
+        if (f.alerts) alertChoiceLines(choice, Follows.sportOf(f)) { scope.launch { c.alerts.choose(key, it) } }
         item { ChoiceRow(stringResource(R.string.unfollow), false, { onGone(); scope.launch { c.follows.toggle(f.key, f.name, f.logo) } }, icon = Sym.Star.vector()) }
     }
 }

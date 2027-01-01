@@ -102,7 +102,8 @@ data class ClipItem(val label: String, val file: java.io.File)
 data class ClipShow(val items: List<ClipItem>, val id: Long = System.nanoTime())
 
 /** A short line bottom right ("⚽ 23' Pavlidis · added to Moments"); OK while it shows does [action]. */
-data class LiveNote(val title: String, val text: String, val action: (() -> Unit)?, val id: Long = System.nanoTime())
+/** [small]: one small line, an alert asked for that way. */
+data class LiveNote(val title: String, val text: String, val action: (() -> Unit)?, val small: Boolean = false, val id: Long = System.nanoTime())
 
 /** Moments saved for the break: at half time of the match being watched, or when the programme ends ([until]). */
 data class BreakQueue(val moments: List<LiveSport.MatchMoment>, val halfTime: Boolean, val until: Long, val offered: Boolean = false,
@@ -474,6 +475,8 @@ class LiveActivity : ComponentActivity() {
             if (code == KeyEvent.KEYCODE_BACK) { if (event.action == KeyEvent.ACTION_DOWN) finish(); return true }
             return startsPlayer(code) || super.dispatchKeyEvent(event)
         }
+        // What to be told of a match and how: that panel has every key, its Back too.
+        if (nl.boschtv.tv.ui.AlertPanel.shown.value != null) return super.dispatchKeyEvent(event)
         val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
         // Watching with nothing open: a short OK brings up the playback bar (pause, back and forward: a Google
         // TV remote has no play key), a long one the settings. Decided on release (or once it is held), so
@@ -677,7 +680,7 @@ class LiveActivity : ComponentActivity() {
                 ui.moments = list
                 val old = seen
                 // A match with alerts on says so itself (below), with the score: not twice. Nor with its score hidden.
-                if (old != null) list.firstOrNull { it.key !in old && nl.boschtv.tv.data.sport.Scores.visible(it.match.event) && it.moment.kind != nl.boschtv.tv.data.sport.MomentKind.YELLOW && nl.boschtv.tv.data.sport.MatchAlerts.keysOf(it.match).none { k -> k in c.alerts.on.value } }?.let { mm ->
+                if (old != null) list.firstOrNull { it.key !in old && nl.boschtv.tv.data.sport.Scores.visible(it.match.event) && it.moment.kind != nl.boschtv.tv.data.sport.MomentKind.YELLOW && nl.boschtv.tv.data.sport.MatchAlerts.keysOf(it.match).none { k -> k in c.alerts.on.value } && !c.alerts.followed(it.match.event) }?.let { mm ->
                     note(LiveNote(momentLabel(mm), Texts.get(R.string.moment_added), { open(LivePanel.MOMENTS) }))
                 }
                 seen = list.mapTo(HashSet()) { it.key }
@@ -687,16 +690,19 @@ class LiveActivity : ComponentActivity() {
         // Alerts for a match you asked them for: a note, and OK goes to its channel when it is on another one.
         LaunchedEffect(Unit) {
             c.alerts.alerts.collect { a ->
+                if (a.look == nl.boschtv.tv.data.sport.AlertLook.LIST) return@collect
                 val (title, line) = nl.boschtv.tv.ui.alertText(a)
                 val mo = nl.boschtv.tv.data.sport.MatchAlerts.momentOf(a.change)
                 val ch = a.channel?.takeIf { it.family != s.current?.family && a.change !is nl.boschtv.tv.data.sport.MatchAlerts.Change.FullTime }
                 // A goal or a card: OK plays it again (fetched as soon as catch-up has it). Anything else: OK goes to the match.
                 val action: (() -> Unit)? = when {
+                    a.look == nl.boschtv.tv.data.sport.AlertLook.LINE -> null
                     mo != null && a.channel?.archive == true -> { { lifecycleScope.launch { if (!replayMoment(a.event.id, nl.boschtv.tv.data.sport.MatchAlerts.momentKey(mo), a.channel)) ch?.let { session.tune(it, immediate = true); showBanner() } } } }
                     ch != null -> { { session.tune(ch, immediate = true); showBanner() } }
                     else -> null
                 }
-                note(LiveNote(title, line, action), 20_000)
+                val small = a.look == nl.boschtv.tv.data.sport.AlertLook.LINE
+                note(LiveNote(title, line, action, small), if (small) nl.boschtv.tv.ui.ALERT_LINE_MS else 20_000)
             }
         }
         // A reminder ("Remind me") for another channel: a note, OK goes there. On that channel already: nothing to say.
@@ -749,7 +755,8 @@ class LiveActivity : ComponentActivity() {
             // missed because the stats are up), then on the side the panel leaves free.
             ui.note?.let { n ->
                 val right = ui.panel in setOf(LivePanel.SETTINGS, LivePanel.INFO, LivePanel.MATCH, LivePanel.MOMENTS, LivePanel.NOTICES, LivePanel.CAMERAS)
-                NoteCard(n, Modifier.align(if (right) Alignment.TopStart else Alignment.TopEnd))
+                val at = Modifier.align(if (right) Alignment.TopStart else Alignment.TopEnd)
+                if (n.small) nl.boschtv.tv.ui.AlertLine(n.title, n.text, at) else NoteCard(n, at)
             }
             AnimatedVisibility(ui.panel == LivePanel.MOMENTS, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
                 nl.boschtv.tv.ui.MomentsPanel(ui.moments, current = s.current?.family, queued = ui.queue?.moments.orEmpty().mapTo(HashSet()) { it.key },
@@ -800,6 +807,7 @@ class LiveActivity : ComponentActivity() {
                     onWatch = { och -> ui.actions = null; zapAsGuide(); close(); session.tune(och, immediate = true); showBanner() },
                     onReplay = { och, oa -> ui.actions = null; zapAsGuide(); close(); session.replay(och, oa.programme()); showBar() })
             }
+            nl.boschtv.tv.ui.AlertPanelHost()
             s.elsewhere?.let { WatchingElsewhere(it, s.current?.name.orEmpty(), session::watchHere, ::finish) }
         }
     }
@@ -900,6 +908,7 @@ class LiveActivity : ComponentActivity() {
     private fun SettingsPanel() {
         val first = remember(ui.page) { FocusRequester() }
         LaunchedEffect(ui.page) { delay(80); runCatching { first.requestFocus() } }
+        val alertLine = remember { FocusRequester() }
         val ch = s.current
         val alertsOn by c.alerts.on.collectAsState()
         // The same match or tournament on other channels: another country, another commentary.
@@ -916,7 +925,7 @@ class LiveActivity : ComponentActivity() {
             when (ui.page) {
                 SettingsPage.MAIN -> {
                     title(Texts.get(R.string.settings), Sym.Settings)
-                    class Line(val label: String, val icon: Sym, val value: String? = null, val toggle: Boolean? = null, val go: () -> Unit)
+                    class Line(val label: String, val icon: Sym, val value: String? = null, val toggle: Boolean? = null, val back: FocusRequester? = null, val go: () -> Unit)
                     val rows = buildList {
                         if (showing.isNotEmpty()) add(Line(Texts.get(R.string.channel_line), Sym.LiveTv, ch?.name) { ui.page = SettingsPage.CHANNEL })
                         if (s.versions.size > 1) add(Line(Texts.get(R.string.version), Sym.Hd, s.version?.label) { ui.page = SettingsPage.VERSION })
@@ -929,14 +938,14 @@ class LiveActivity : ComponentActivity() {
                         // The match on this channel: its alerts on or off, here too.
                         ui.match?.event?.takeIf { it.state != nl.boschtv.tv.data.sport.EventState.DONE }?.let { e ->
                             val key = nl.boschtv.tv.data.sport.MatchAlerts.key(e)
-                            add(Line(Texts.get(R.string.alerts_for_match), Sym.Notifications, toggle = key in alertsOn) {
-                                lifecycleScope.launch { c.alerts.toggle(key, nl.boschtv.tv.data.sport.MatchAlerts.until(e), e, listOfNotNull(e.title, ch?.name).joinToString(" · ")) } })
+                            add(Line(Texts.get(R.string.alerts_for_match), Sym.Notifications, Texts.get(if (key in alertsOn) R.string.on else R.string.off), back = alertLine) {
+                                lifecycleScope.launch { nl.boschtv.tv.ui.AlertPanel.start(c, nl.boschtv.tv.ui.AlertPanel.Shown(key, nl.boschtv.tv.data.sport.MatchAlerts.until(e), e, listOfNotNull(e.title, ch?.name).joinToString(" · "), back = alertLine)) } })
                         }
                         add(Line(Texts.get(R.string.programme_info), Sym.Info) { open(LivePanel.INFO) })
                         add(Line(Texts.get(R.string.notifications), Sym.Notifications) { open(LivePanel.NOTICES) })
                     }
                     itemsIndexed(rows) { i, l ->
-                        ChoiceRow(l.label, false, l.go, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = l.icon.vector(l.toggle == true),
+                        ChoiceRow(l.label, false, l.go, (if (i == 0) Modifier.focusRequester(first) else Modifier).then(l.back?.let { Modifier.focusRequester(it) } ?: Modifier), icon = l.icon.vector(l.toggle == true),
                             value = l.value, toggle = l.toggle, opens = l.toggle == null)
                     }
                 }

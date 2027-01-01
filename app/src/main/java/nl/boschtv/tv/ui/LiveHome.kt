@@ -460,7 +460,8 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
     }
     val restore = remember { FocusRequester() }
     var restoreTo by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val overlay = actions != null || versionsOf != null || menuOf != null || statsOf != null || clubsOpen
+    val alertPanel by AlertPanel.shown.collectAsState()
+    val overlay = actions != null || versionsOf != null || menuOf != null || statsOf != null || clubsOpen || alertPanel != null
     // Whatever lies over the rows, the live search too: closed, the remote goes back to the tile it was on.
     val covering = overlay || searching
     LaunchedEffect(covering) {
@@ -1315,7 +1316,7 @@ internal fun placeOf(list: List<LiveRowData>, row: String, key: String, index: I
 }
 
 /** What holding OK on a tile of the Live TV page offers. */
-private class Act(val label: String, val icon: Sym, val on: Boolean = false, val run: () -> Unit)
+private class Act(val label: String, val icon: Sym, val on: Boolean = false, val run: () -> Unit, val opens: Boolean = false)
 
 /**
  * Holding OK on a tile: everything that can be done with it, without opening its page first. Watch it,
@@ -1379,7 +1380,9 @@ private fun LiveTileMenu(
         if (a != null && item !is MatchTile && ch.archive && (aired || onAir)) add(Act(Texts.get(R.string.watch_from_start), Sym.Replay, run = go { onReplay(ch, a.start) }))
         alert?.takeIf { match == null || !c.alerts.followed(match.event, follows) }?.let { (key, until, event) ->
             val name = listOfNotNull(event?.title ?: a?.title, ch.name, (event?.start ?: a?.start)?.let(::hm)).joinToString(" · ")
-            add(Act(Texts.get(R.string.alerts_for_match), Sym.Notifications, key in alertsOn, bg { c.alerts.toggle(key, until, event, name) }))
+            // On at once, and the panel with what to tell and how in place of this one.
+            val kind = if (event == null) SportTile.kindOf(a?.categories?.split('|').orEmpty(), a?.title) else null
+            add(Act(Texts.get(R.string.alerts_for_match), Sym.Notifications, key in alertsOn, bg { AlertPanel.start(c, AlertPanel.Shown(key, until, event, name, kind)); onDone() }, opens = true))
         }
         // Its clubs: their matches first from now on. Alerts for all of them are a switch of their own, in the panel.
         if (match != null) for ((key, t) in nl.boschtv.tv.data.sport.Follows.clubs(match.event))
@@ -1405,9 +1408,9 @@ private fun LiveTileMenu(
     SidePanel(title, onDone, subtitle, first, icon = Sym.LiveTv) {
         itemsIndexed(lines) { i, l ->
             // A line that switches something shows a tick while it is on; one that goes somewhere, an arrow.
-            val switches = l.icon != Sym.PlayArrow && l.icon != Sym.Replay && l.icon != Sym.Info && l.icon != Sym.Leaderboard
+            val switches = !l.opens && l.icon != Sym.PlayArrow && l.icon != Sym.Replay && l.icon != Sym.Info && l.icon != Sym.Leaderboard
             ChoiceRow(l.label, false, l.run, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = l.icon.vector(l.on),
-                toggle = if (switches) l.on else null, opens = !switches)
+                toggle = if (switches) l.on else null, opens = !switches, value = if (l.opens && l.on) stringResource(R.string.on) else null)
         }
     }
 }

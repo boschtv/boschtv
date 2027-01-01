@@ -7,6 +7,7 @@
  *     #bench/moments         the Watch again panel
  *     #bench/notifications   the list of notifications, opened from a button
  *     #bench/alert-toast     keys 1 to 7 send an alert of each kind; OK and Back as a screen sends them
+ *     #bench/alert-panel     the bell of a match (?race=1: a race), its panel, and key 8: a goal as a small line
  *     #bench/reminder-card   a reminder that is due
  *     #bench/replay-card     a replay being fetched (key f: it failed)
  *     #bench/side-panel      the frame itself, with a few lines
@@ -28,7 +29,8 @@ import { Key } from '../kit/keys'
 import { Replays } from '../player/Replays'
 import type { Benches } from '../workbench'
 import { fontSize } from '../kit/text'
-import { alertKey, AlertToast, AlertOnScreen, ReminderCard, ReplayCard, reminderKey } from './Alerts'
+import { AlertPanelHost } from './AlertPanel'
+import { AlertBell, alertKey, AlertToast, AlertOnScreen, ReminderCard, ReplayCard, reminderKey } from './Alerts'
 import { ChoiceRow, LocalContainer, MainButton } from './Components'
 import { MatchPanel } from './MatchStats'
 import { PanelBack } from './LineUps'
@@ -177,13 +179,13 @@ const later = (fn: () => void): void => {
 }
 
 /** The page the alert cards lie over: keys as a screen passes them on, 1 to 7 send an alert of each kind. */
-class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top: boolean }> {
+class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top: boolean; bell?: SportEvent }> {
   override onCreate(): void {
-    this.setContent(() => <ToastScreen c={this.intent.c} top={this.intent.top} />)
+    this.setContent(() => <ToastScreen c={this.intent.c} top={this.intent.top} bell={this.intent.bell} />)
   }
 
   override dispatchKeyEvent(e: KeyEvent): boolean {
-    if (e.action === 'down' && e.key.length === 1 && e.key >= '1' && e.key <= '7') {
+    if (e.action === 'down' && e.key.length === 1 && e.key >= '1' && e.key <= '8') {
       this.send(Number(e.key))
       return true
     }
@@ -203,7 +205,7 @@ class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top:
     const ch = chs[0]
     const goal = ev.moments[0]
     const red = ev.moments[3]
-    const f1 = new SportEvent('f1', Sport.F1, 'f1', 'Formula 1', NOW, NOW, EventState.DONE, '', null, null, new F1Session('Abu Dhabi Grand Prix', SessionKind.RACE, NOW, 'Race', null, []))
+    const f1 = race()
     const Change = MatchAlerts.Change
     const alerts: MatchAlerts.Alert[] = [
       new MatchAlerts.Alert(ev.copy({ clock: "1'", home: team('359', 'Arsenal', 'ARS', 0), away: team('86', 'Real Madrid', 'RMA', 0) }), Change.KickOff, ch, true),
@@ -214,18 +216,28 @@ class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top:
       new MatchAlerts.Alert(f1, new Change.Finished(new Driver(1, 'Max Verstappen', 'VER', null)), ch, true),
       // The guide names only the league: the channel is a guess, so nothing to open.
       new MatchAlerts.Alert(ev, new Change.Scored(goal), ch, false),
+      new MatchAlerts.Alert(ev, new Change.Scored(goal), ch, true, 'LINE', false),
     ]
     ;(c.alerts as unknown as { _alerts: { emit(a: MatchAlerts.Alert): void } })._alerts.emit(alerts[n - 1])
   }
 }
 
-function ToastScreen(p: { c: AppContainer; top: boolean }): JSX.Element {
+const race = (): SportEvent =>
+  new SportEvent('f1', Sport.F1, 'f1', 'Formula 1', NOW, NOW, EventState.DONE, '', null, null, new F1Session('Abu Dhabi Grand Prix', SessionKind.RACE, NOW, 'Race', null, []))
+
+function ToastScreen(p: { c: AppContainer; top: boolean; bell?: SportEvent }): JSX.Element {
   return (
     <LocalContainer.Provider value={p.c}>
       <div className="text-bodyLarge" style={{ position: 'absolute', left: 120, top: 120, color: '#C3C8E0', ...fontSize(14) }}>
-        Keys 1-7 send an alert. OK opens it, Back puts it away.
+        Keys 1-8 send an alert. OK opens it, Back puts it away.
         <div data-testid="behind" />
       </div>
+      {p.bell ? (
+        <div style={{ position: 'absolute', left: 120, top: 200 }}>
+          <AlertBell key_={MatchAlerts.key(p.bell)} until={NOW + 7_200_000} event={p.bell} labelled name={p.bell.title + ' · Ziggo Sport · 21:00'} />
+        </div>
+      ) : null}
+      {p.bell ? <AlertPanelHost /> : null}
       <AlertToast top={p.top} />
       <ReminderCard top={p.top} />
       <ReplayCard top={p.top} />
@@ -273,6 +285,12 @@ export const benches: Benches = {
     const chs = await channels(c)
     AlertOnScreen.shown.value = null
     later(() => startActivity(ToastActivity, { c, chs, top: params.get('top') === '1' }))
+    return null
+  },
+
+  'alert-panel': async (params, c) => {
+    const chs = await channels(c)
+    later(() => startActivity(ToastActivity, { c, chs, top: false, bell: params.get('race') === '1' ? race() : matches()[0] }))
     return null
   },
 

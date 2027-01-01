@@ -119,7 +119,7 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | Holding OK on a tile opens a side panel titled with the channel name, programme title or match title, with a subtitle line (programme and times / "League · channel · kick-off" / "channel · times") and a live-TV icon | LiveTileMenu | same |
 | First line "Watch" for a channel, a programme that is on now, or a live match (a match on several channels opens the channel choice first) | LiveTileMenu | same |
 | "Watch from the start" for a finished match with a repeat, and for any programme on or past on a channel with catch-up | LiveTileMenu | same |
-| "Alerts for this match" (switch, ticked when on) for a match not over, or an upcoming sport programme named by two sides ("A - B", "A vs B") or a race / Grand Prix | LiveTileMenu: alert | same |
+| "Alerts for this match" ("On" when on; OK switches them on and opens the alerts panel) for a match not over, or an upcoming sport programme named by two sides ("A - B", "A vs B") or a race / Grand Prix | LiveTileMenu: alert | same |
 | "Remind me" (switch) for a programme that has not started | LiveTileMenu | same |
 | "Watch later" (switch) for programme and match tiles except news | LiveTileMenu | same |
 | "Follow this show" (switch) for programmes that are not matches | LiveTileMenu | same |
@@ -265,7 +265,10 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 ### Match alerts (MatchAlerts.kt, Alerts.kt)
 | Feature | Where | Port |
 | --- | --- | --- |
-| Alerts for a match are switched on from the tile menu, the programme page ("Alerts for this match" as a labelled button next to Remind me; "Stop alerts" when on), or the bell in the player | AlertBell | same |
+| Alerts for a match are switched on from the tile menu, the programme page ("Alerts for this match" as a labelled button next to Remind me; "Alerts on" when on), or the bell in the player. One OK switches them on and opens the alerts panel; OK on one that is on opens the panel without changing anything | AlertBell, AlertPanel.start | same |
+| The alerts panel: a switch for the match, "Tell me about" (kick-off, goals, red cards, half time, full time; a race has its start and winner; other sports their start and end), "Without the score", and "How it shows": a card in the corner, a small line at the top, or only in Notifications. Back closes it and the bell has the remote again | AlertPanel.kt | same |
+| The last choice is where the next match starts. Switched off and on again a match keeps its own until the app closes. A followed club has its own choice, in its lines of "Your sports" | MatchAlerts.choose/begin, AlertChoice.kt | storage |
+| A small line goes after 8 seconds and takes no buttons; "Only in Notifications" shows nothing over what you watch | AlertToast: AlertLine | same |
 | What an alert says: kick-off ("Kick-off · Home - Away" or "Started" for F1), every goal ("⚽ Goal Heracles · 23' Bakker", with the scorer when ESPN has it), red cards, "Half time", "Full time", and for a race its winner ("X wins") | alertText, MatchAlerts.changes | same |
 | The second line is the score ("AZ 1 – 0 STU") plus the channel when it is sure | alertText | same |
 | An alert shows as a card in the corner for 20 seconds, at the bottom right (top right over a film or series); logo, two lines, and an "OK Watch now" hint, or "OK Watch again" for a goal or card | AlertToast | same |
@@ -436,7 +439,7 @@ What the page asks of the video engine for the in-page preview:
 
 - The tile is called "Your sports": its first page chooses sports. The Live TV page shows only those sports (all of them with none chosen); the last tile of Sport today, "All sports", opens a row for every sport.
 - A club you follow is always shown, also when its sport is not chosen.
-- `data/sport/Follows.kt`, kept per profile. `ui/ClubsPanel.kt` opens from its tile next to "TV guide"; a match's menu and the star in the F1 standings follow as well. A followed club comes first in Sport today. Alerts are off until you switch them on for that club.
+- `data/sport/Follows.kt`, kept per profile. `ui/ClubsPanel.kt` opens from its tile next to "TV guide"; a match's menu and the star in the F1 standings follow as well. A followed club comes first in Sport today. Alerts are off until you switch them on for that club; then what to tell and how opens under it, as in the alerts panel.
 
 ## Hidden scores
 

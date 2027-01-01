@@ -30,6 +30,7 @@ import { ProgrammePage } from './Programme'
 import { SearchTab } from './Search'
 import { SportPage } from './Sport'
 import { SettingsPage, SettingsPart } from './Settings'
+import { AlertSheet } from './AlertSheet'
 import { EpisodeSheet } from './EpisodeSheet'
 import { TitleMenu } from './TitleMenu'
 import css from './Shell.module.css'
@@ -169,6 +170,7 @@ export function Shell(): JSX.Element {
         )}
         <TitleMenu />
         <EpisodeSheet />
+        {playing ? null : <AlertSheet />}
         <DevicesSheet quiet={pages.length === 0 && leaving === null && !playing && !offline} />
       </div>
     </NavContext.Provider>

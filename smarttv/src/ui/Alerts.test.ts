@@ -40,6 +40,14 @@ describe('alertText', () => {
     expect(alertText(alert(event(2, 0), Change.FullTime))).toEqual(['Full time', 'AJA 2 – 0 PSV'])
   })
 
+  it('without the score: the match in its place', () => {
+    const goal = new Moment(MomentKind.GOAL, "23'", 'Taylor', true, null)
+    const quiet = (c: MatchAlerts.Change) => alertText(new MatchAlerts.Alert(event(1, 0, [goal]), c, channel, true, 'CARD', false))
+    expect(quiet(new Change.Scored(goal))).toEqual(["⚽ Goal AJA · 23' Taylor", 'Ajax - PSV · Ziggo Sport 2'])
+    expect(quiet(Change.HalfTime)).toEqual(['Half time', 'Ajax - PSV'])
+    expect(quiet(Change.FullTime)).toEqual(['Full time', 'Ajax - PSV'])
+  })
+
   it('a race: who won, or just that it is over', () => {
     const f1 = new SportEvent('9', Sport.F1, 'f1', 'F1', 0, 0, EventState.DONE, '', null, null, new F1Session('Abu Dhabi GP', SessionKind.RACE, 0, 'Race', null, []))
     expect(alertText(alert(f1, new Change.Finished(new Driver(1, 'Max Verstappen', 'VER', null))))).toEqual(['Max Verstappen wins', 'Abu Dhabi GP · Race'])
