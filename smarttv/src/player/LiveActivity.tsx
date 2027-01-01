@@ -1316,6 +1316,8 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       {...playerMouse(bar || banner || panel !== LivePanel.NONE || actions !== null, { moved: () => a.pointerShows(), clicked: () => a.pointerClicked(), hide: () => a.pointerHides() })}
     >
       <Picture player={player} mode={MODES[size.name] ?? 'fit'} size={size} />
+      {/* The last picture of the channel before would look like the one that was refused. */}
+      {refused ? <div className={css.blank} /> : null}
       <Subtitles player={player} />
       {/* Also between the attempts at a channel that does not start: it is still being tried. */}
       {(buffering || !started) && problem === null && elsewhere === null && panel !== LivePanel.GUIDE ? (

@@ -419,6 +419,10 @@ test('with Persian among the languages one more key switches the letters: they r
   await page.keyboard.press('Enter')
   await expect(key).toHaveText('فا')
   await expect.poll(async () => (await focusedBox(page))?.text).toBe('A')
+  // Nothing typed: the caret is before the hint, where the first letter comes; after a letter it is behind it.
+  const caret = async () => (await page.locator('[data-testid="search-caret"]').boundingBox())!.x
+  const words = async (text: string) => (await page.locator('[data-testid="search-field"]').getByText(text, { exact: true }).boundingBox())!
+  expect(await caret()).toBeLessThan((await words('Title, channel or show')).x)
   await page.screenshot({ path: SHOTS + 'e2e-search-latin.png' })
   // The five keys are as wide as the six letters above them.
   const box = await page.evaluate(() => {

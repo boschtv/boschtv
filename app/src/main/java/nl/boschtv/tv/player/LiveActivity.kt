@@ -742,6 +742,8 @@ class LiveActivity : ComponentActivity() {
         }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             Picture(player)
+            // The last picture of the channel before would look like the one that was refused.
+            if (s.refused) Box(Modifier.fillMaxSize().background(Color.Black))
             Subtitles(player)
             // Also between the attempts at a channel that does not start: it is still being tried.
             if ((s.buffering || !s.started) && s.problem == null && s.elsewhere == null && ui.panel != LivePanel.GUIDE) Spinner(Modifier.align(Alignment.Center))
