@@ -35,7 +35,6 @@ import { AlertPanelHost } from './AlertPanel'
 import { AlertBell, alertKey, AlertToast, AlertOnScreen, ReminderCard, ReplayCard, reminderKey } from './Alerts'
 import { ChoiceRow, LocalContainer, MainButton } from './Components'
 import { MatchPanel } from './MatchStats'
-import { PanelBack } from './LineUps'
 import { MomentsPanel } from './Moments'
 import { NotificationsPanel, panelHeading, panelNote, SidePanel } from './Notifications'
 
@@ -91,7 +90,7 @@ async function channels(c: AppContainer): Promise<LiveChannel[]> {
 function withSport(c: AppContainer, ms: LiveSport.Match[]): AppContainer {
   const fake = Object.create(c) as AppContainer
   Object.defineProperty(fake, 'sport', {
-    value: { fresh: async (m: LiveSport.Match) => ms.find((it) => it.event.id === m.event.id) ?? m, stats: async () => stats(), faces: async () => new Map() },
+    value: { fresh: async (m: LiveSport.Match) => ms.find((it) => it.event.id === m.event.id) ?? m, stats: async () => stats(), faces: async () => new Map(), tables: async () => [] },
   })
   return fake
 }
@@ -109,7 +108,7 @@ function MatchBench(p: { m: LiveSport.Match; replay: boolean; c: AppContainer; a
   return (
     <LocalContainer.Provider value={withSport(p.c, p.all)}>
       <Right>
-        <MatchPanel match={p.m} back={new PanelBack()} replay={p.replay ? (mo) => log('replay ' + mo.minute + ' ' + mo.player) : null} />
+        <MatchPanel match={p.m} replay={p.replay ? (mo) => log('replay ' + mo.minute + ' ' + mo.player) : null} />
       </Right>
     </LocalContainer.Provider>
   )

@@ -6,7 +6,7 @@ import { EspnParser } from './EspnParser'
 import { at, fixture } from './Fixtures'
 import { Football, Pattern, Shirt } from './Football'
 import { Formation } from './Formation'
-import { EventState, Form, Leagues, LineUp, MomentKind, SessionKind, ShotEnd, Sport, Tries } from './Model'
+import { EventState, Form, Leagues, LineUp, type MatchStats, Moment, MomentKind, SessionKind, ShotEnd, Sport, Tries } from './Model'
 
 const cl = EspnParser.soccer(fixture('champions-league.json'), Leagues.soccer.find((it) => it.code === 'uefa.champions')!)
 
@@ -133,6 +133,21 @@ describe('EspnParserTest', () => {
     const most = Football.shooters(s)
     expect(most.length).toBe(3)
     expect(most[0]!.shots >= most[1]!.shots && most[1]!.shots >= most[2]!.shots && most[2]!.shots > 1).toBe(true)
+  })
+
+  it('marks over the bars: none covers another, and the words only stand where nothing else does', () => {
+    const goal = (minute: string, player: string, home = true) => new Moment(MomentKind.GOAL, minute, player, home, null)
+    const moments = [goal("20'", 'Kane'), goal("21'", 'Saka'), new Moment(MomentKind.YELLOW, "21'", 'Rice', true, null), goal("90'+4'", 'Messi', false)]
+    const s: MatchStats = Object.assign(Object.create(EspnParser.summary(fixture('summary-shots.json'))!) as MatchStats, { moments })
+    const home = Football.marks(s, true, 400)
+    expect(home.map((it) => it.moment.player)).toEqual(['Kane', 'Saka', 'Rice'])
+    ;[86.67, 106.11, 127.11].forEach((x, i) => expect(home[i]!.x).toBeCloseTo(x, 2))
+    // Kane's name has room at the left only, Saka's nowhere.
+    expect(home.map((it) => it.label)).toEqual(["Kane 20'", null, null])
+    expect(home[0]!.before).toBe(true)
+    const away = Football.marks(s, false, 400)
+    expect(away.length).toBe(1)
+    expect([away[0]!.x, away[0]!.label, away[0]!.before]).toEqual([393, "Messi 90'+4'", true])
   })
 
   it('shirts', () => {

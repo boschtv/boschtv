@@ -254,7 +254,7 @@ function HeaderSide(p: { s: Side; face: Face | undefined; right: boolean; lost: 
 }
 
 /** "27th", and "27e" in Dutch; the other languages say it with the number itself. */
-function ordinal(n: number): string {
+export function ordinal(n: number): string {
   if (Texts.language === 'nl') return n + 'e'
   if (Texts.language !== 'en') return String(n)
   const teen = n % 100 >= 11 && n % 100 <= 13

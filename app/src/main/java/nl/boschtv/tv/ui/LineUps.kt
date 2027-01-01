@@ -2,6 +2,7 @@ package nl.boschtv.tv.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -24,6 +25,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -65,12 +69,13 @@ import kotlin.math.sin
 fun LazyListScope.lineUps(e: SportEvent, stats: MatchStats, shown: Boolean) {
     item(key = "line-ups") {
         var home by remember { mutableStateOf(stats.homeLineUp != null) }
+        val chosen = remember { FocusRequester() }
         val side = (if (home) stats.homeLineUp else stats.awayLineUp) ?: return@item
         androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = MatchSide, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().focusProperties { enter = { chosen } }.focusGroup().padding(start = 18.dp, end = MatchSide, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Going over a club shows it: no OK needed.
                 for ((isHome, team) in listOf(true to e.home, false to e.away)) if ((if (isHome) stats.homeLineUp else stats.awayLineUp) != null)
-                    Pill(team?.shortName ?: team?.name.orEmpty(), { home = isHome }, Modifier.onFocusChanged { if (it.isFocused) home = isHome }, selected = isHome == home, height = 28.dp)
+                    Pill(team?.shortName ?: team?.name.orEmpty(), { home = isHome }, (if (isHome == home) Modifier.focusRequester(chosen) else Modifier).onFocusChanged { if (it.isFocused) home = isHome }, selected = isHome == home, height = 28.dp)
                 Box(Modifier.weight(1f))
                 side.formation?.let { Text(it, style = small(13, FontWeight.SemiBold), color = Ink.Soft, maxLines = 1) }
             }
@@ -192,11 +197,11 @@ private fun BoxScope.OnField(p: Player, shirt: Football.Shirt, photos: Boolean, 
             Text(surname(p), style = small(11, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         }
     }
-    // Beside the head: a card at the left, goals at the right and the minute he went off under them.
+    // Beside the head: a card at the left, goals at the right and the minute he went off under them (on a shirt: under the sleeve).
     val top = foot - high + 5
     if (shown && (p.yellow || p.red)) Box(Modifier.offset((x - 32).dp, top.dp).size(8.dp, 11.dp).clip(RoundedCornerShape(2.dp)).background(if (p.red) LiveRed else CardYellow))
     if (shown && p.goals > 0) Text(if (p.goals > 1) "⚽${p.goals}" else "⚽", style = small(11, FontWeight.Bold), color = Ink.Text, maxLines = 1, modifier = Modifier.offset((x + 19).dp, (top - 3).dp))
-    Football.minute(p.off.orEmpty())?.let { Text("↓$it'", style = small(10, FontWeight.Medium), color = Ink.Text, maxLines = 1, modifier = Modifier.offset((x + 21).dp, (top + 12).dp)) }
+    Football.minute(p.off.orEmpty())?.let { Text("↓$it'", style = small(10, FontWeight.Medium), color = Ink.Text, maxLines = 1, modifier = if (photo != null) Modifier.offset((x + 21).dp, (top + 12).dp) else Modifier.offset((x + 17).dp, (foot - 4 - high * 0.39f).dp)) }
 }
 
 /* A shirt, drawn in a field of 104 by 96. */

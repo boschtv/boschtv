@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -189,8 +188,11 @@ fun MatchPanel(match: LiveSport.Match, solid: Boolean = false, replay: ((Moment)
     var onTabs by remember { mutableStateOf(false) }
     LaunchedEffect(match.event.id) { delay(80); runCatching { chip.requestFocus() } }
     val list = remember(tab) { LazyListState() }
+    // What comes in later lands above what is there already, and a list stays with the line it was on: back to the top.
+    val charted = shown && s != null && s.shots.isNotEmpty()
+    LaunchedEffect(s != null, charted) { list.scrollToItem(0) }
 
-    Column(Modifier.floatingPanel(460.dp, solid).fillMaxHeight().readsOn(list) { onTabs }) {
+    Column(Modifier.floatingPanel(460.dp, solid).fillMaxHeight().readsOn(list, rest = { tab == MatchTab.LINE_UPS }) { onTabs || tab == MatchTab.LINE_UPS }) {
         MatchHeader(m, shown, big = tab == MatchTab.OVERVIEW)
         PanelTabs(tabs, tab, chip, { onTabs = it }) { wanted = it }
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = 10.dp)) {
@@ -307,8 +309,7 @@ private fun MatchHeader(m: LiveSport.Match, shown: Boolean, big: Boolean) {
     }) {
         if (big) {
             for ((team, atLeft) in listOf(e.home to true, e.away to false)) {
-                AsyncImage(team?.logo, null, contentScale = ContentScale.Fit, alpha = 0.13f,
-                    modifier = Modifier.align(if (atLeft) Alignment.CenterStart else Alignment.CenterEnd).offset(x = if (atLeft) (-62).dp else 62.dp).requiredSize(170.dp))
+                team?.let { FaintCrest(it, Modifier.align(if (atLeft) Alignment.CenterStart else Alignment.CenterEnd).offset(x = if (atLeft) (-62).dp else 62.dp)) }
                 Column(Modifier.align(if (atLeft) Alignment.CenterStart else Alignment.CenterEnd).width(148.dp).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Crest56(team)
                     Text(team?.shortName ?: team?.name.orEmpty(), style = small(13, FontWeight.SemiBold), color = Ink.Text, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)

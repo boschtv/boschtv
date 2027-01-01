@@ -10,6 +10,7 @@ import nl.boschtv.tv.data.sport.Form
 import nl.boschtv.tv.data.sport.Formation
 import nl.boschtv.tv.data.sport.Leagues
 import nl.boschtv.tv.data.sport.LineUp
+import nl.boschtv.tv.data.sport.Moment
 import nl.boschtv.tv.data.sport.MomentKind
 import nl.boschtv.tv.data.sport.SessionKind
 import nl.boschtv.tv.data.sport.ShotEnd
@@ -175,6 +176,23 @@ class EspnParserTest {
         val most = Football.shooters(s)
         assertEquals(3, most.size)
         assertTrue(most[0].shots >= most[1].shots && most[1].shots >= most[2].shots && most[2].shots > 1)
+    }
+
+    /** No mark covers another, and the words only stand where nothing else does. */
+    @Test fun marksOverTheBars() {
+        fun goal(minute: String, player: String, home: Boolean = true) = Moment(MomentKind.GOAL, minute, player, home, null)
+        val s = EspnParser.summary(fixture("summary-shots.json"))!!.copy(moments = listOf(goal("20'", "Kane"), goal("21'", "Saka"), Moment(MomentKind.YELLOW, "21'", "Rice", true, null), goal("90'+4'", "Messi", false)))
+        val home = Football.marks(s, true, 400f)
+        assertEquals(listOf("Kane", "Saka", "Rice"), home.map { it.moment.player })
+        assertEquals(86.67f, home[0].x, 0.01f)
+        assertEquals(106.11f, home[1].x, 0.01f)
+        assertEquals(127.11f, home[2].x, 0.01f)
+        // Kane's name has room at the left only, Saka's nowhere.
+        assertEquals(listOf("Kane 20'", null, null), home.map { it.label })
+        assertEquals(true, home[0].before)
+        val away = Football.marks(s, false, 400f).single()
+        assertEquals(393f, away.x, 0.01f)
+        assertEquals("Messi 90'+4'" to true, away.label to away.before)
     }
 
     @Test fun shirts() {

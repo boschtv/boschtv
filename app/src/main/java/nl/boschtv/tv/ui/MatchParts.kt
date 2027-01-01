@@ -105,16 +105,18 @@ fun <T> PanelTabs(tabs: List<Pair<T, String>>, selected: T, focus: FocusRequeste
 /**
  * Up and Down in a match panel: to the next thing that can be selected, and where there is none the list itself moves,
  * so all of it can be read. [reading] is true on a line with nothing above it but text: Up then reads back first.
+ * [rest] is true where only text is left below: once it moves, Down keeps reading.
  */
 @Composable
-fun Modifier.readsOn(list: LazyListState, reading: () -> Boolean): Modifier {
+fun Modifier.readsOn(list: LazyListState, rest: () -> Boolean = { false }, reading: () -> Boolean): Modifier {
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     return onPreviewKeyEvent { k ->
         val dir = when (k.key) { Key.DirectionDown -> 1; Key.DirectionUp -> -1; else -> return@onPreviewKeyEvent false }
         if (k.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
         val back = dir < 0 && list.canScrollBackward && reading()
-        if (back || !focus.moveFocus(if (dir > 0) FocusDirection.Down else FocusDirection.Up)) scope.launch { list.animateScrollBy(dir * 320f) }
+        val on = dir > 0 && list.canScrollBackward && rest()
+        if (back || on || !focus.moveFocus(if (dir > 0) FocusDirection.Down else FocusDirection.Up)) scope.launch { list.animateScrollBy(dir * 320f) }
         true
     }
 }

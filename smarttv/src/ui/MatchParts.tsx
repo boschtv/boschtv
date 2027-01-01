@@ -44,13 +44,15 @@ export function PanelTabs<T extends string>(p: { tabs: ReadonlyArray<readonly [T
 /**
  * Up and Down in a match panel: to the next thing that can be selected, and where there is none the list itself
  * moves, so all of it can be read. [reading] is true on a line with nothing above it but text: Up then reads back first.
+ * [rest] is true where only text is left below: once it moves, Down keeps reading.
  */
-export function readsOn(list: LazyListState, reading: () => boolean): (k: KeyEvent) => boolean {
+export function readsOn(list: LazyListState, reading: () => boolean, rest: () => boolean = () => false): (k: KeyEvent) => boolean {
   return (k) => {
     const dir = k.key === Key.DPAD_DOWN ? 1 : k.key === Key.DPAD_UP ? -1 : 0
     if (dir === 0 || k.action !== 'down') return false
     const back = dir < 0 && list.scroll > 0 && reading()
-    if (back || !focusEngine.moveFocus(dir > 0 ? 'down' : 'up')) list.animateScrollToItem(0, (list.scroll + dir * 320) / DP)
+    const on = dir > 0 && list.scroll > 0 && rest()
+    if (back || on || !focusEngine.moveFocus(dir > 0 ? 'down' : 'up')) list.animateScrollToItem(0, (list.scroll + dir * 320) / DP)
     return true
   }
 }

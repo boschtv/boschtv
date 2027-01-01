@@ -18,6 +18,7 @@ import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.Stage
 import nl.boschtv.tv.data.sport.Tournament
+import nl.boschtv.tv.data.sport.Tries
 import nl.boschtv.tv.ui.LiveRowData
 import nl.boschtv.tv.ui.MatchTile
 import nl.boschtv.tv.ui.ProgrammeTile
@@ -30,6 +31,7 @@ import nl.boschtv.tv.ui.mySport
 import nl.boschtv.tv.ui.placeOf
 import nl.boschtv.tv.ui.rowRank
 import nl.boschtv.tv.ui.sportRow
+import nl.boschtv.tv.ui.statGroups
 import nl.boschtv.tv.ui.statLines
 import nl.boschtv.tv.ui.todayRow
 import nl.boschtv.tv.ui.withTomorrow
@@ -51,6 +53,18 @@ class LiveRowsAndStatsTest {
         assertEquals("3", lines[2].home)
         assertEquals("0", lines[2].away)
         assertEquals(1f, lines[2].homeShare, 0.001f)
+    }
+
+    @Test fun `all the numbers by group, without what there is no number for`() {
+        val h = SideStats(63.5, 10, 3, 4, 9, 1, 0, passes = Tries(371, 443), crosses = Tries(2, 8))
+        val a = SideStats(36.5, 17, 7, 1, 12, 1, 0, passes = Tries(430, 494), crosses = Tries(0, 6))
+        val groups = statGroups(h, a) { "s$it" }
+        assertEquals(listOf(null, R.string.group_attack, R.string.group_passing, R.string.group_discipline).map { it?.let { id -> "s$id" } }, groups.map { it.title })
+        assertEquals(listOf("443" to "494", "84%" to "87%", "2/8" to "0/6"), groups[2].lines.map { it.home to it.away })
+        assertEquals("s${R.string.numbers_arrived}", groups[2].note)
+        // No red card for either: no line about them.
+        assertEquals(2, groups[3].lines.size)
+        assertTrue(statGroups(side(), side()) { "" }.isEmpty())
     }
 
     @Test fun `no numbers at all gives no lines and an even bar never divides by zero`() {

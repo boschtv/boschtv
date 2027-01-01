@@ -56,7 +56,6 @@ import { AlertCard, AlertLine } from '../ui/AlertCard'
 import { cameraIcon, cameraTitle, CamerasPanel, DriverPhoto, spotLine } from '../ui/Cameras'
 import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
 import { GuideImage } from '../ui/GuideImage'
-import { PanelBack } from '../ui/LineUps'
 import { languageName, scoreLine, useScoreShown } from '../ui/LiveHome'
 import { MatchPanel, momentText } from '../ui/MatchStats'
 import { RacePanel } from '../ui/RacePanel'
@@ -209,8 +208,6 @@ export class LiveScreenUi {
   readonly clipLoading = new MutableStateFlow<string | null>(null)
   readonly panel = new MutableStateFlow<LivePanel>(LivePanel.NONE)
   readonly page = new MutableStateFlow<SettingsPage>(SettingsPage.MAIN)
-  /** A page inside the match panel (the line-ups): Back goes to the panel first. */
-  readonly panelBack = new PanelBack()
   readonly banner = new MutableStateFlow(false)
   /** The playback bar (the film player's): while paused, and a few seconds after a key. */
   readonly bar = new MutableStateFlow(false)
@@ -594,7 +591,6 @@ export class LiveActivity extends Activity<LiveIntent> {
   }
 
   close(): void {
-    this.ui.panelBack.step = null
     this.ui.panel.value = LivePanel.NONE
     this.ui.page.value = SettingsPage.MAIN
   }
@@ -952,7 +948,7 @@ export class LiveActivity extends Activity<LiveIntent> {
     if (panel !== LivePanel.NONE) {
       if (code === Key.BACK) {
         if (panel === LivePanel.SETTINGS && ui.page.value !== SettingsPage.MAIN) ui.page.value = SettingsPage.MAIN
-        else if (!ui.panelBack.back()) this.close()
+        else this.close()
         return true
       }
       return super.dispatchKeyEvent(event)
@@ -1408,7 +1404,6 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         {match !== null ? (
           <MatchPanel
             match={match}
-            back={ui.panelBack}
             // A goal or a card again, as a short clip; live again when it ends.
             replay={
               current?.archive === true

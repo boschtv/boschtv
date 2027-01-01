@@ -1,8 +1,8 @@
 // Port of the statLines and goalText tests of LiveRowsAndStatsTest.kt (rowRank belongs to the Live TV page),
 // plus momentText.
 import { describe, expect, it } from 'vitest'
-import { Goal, Moment, MomentKind, SideStats } from '../data/sport/Model'
-import { goalText, momentText, statLines } from './MatchStats'
+import { Goal, Moment, MomentKind, SideStats, Tries } from '../data/sport/Model'
+import { goalText, momentText, statGroups, statLines } from './MatchStats'
 
 const side = (possession: number | null = null, shots: number | null = null, onTarget: number | null = null) =>
   new SideStats(possession, shots, onTarget, null, null, null, null)
@@ -18,6 +18,18 @@ describe('LiveRowsAndStatsTest (stats)', () => {
     expect(lines[2].away).toBe('0')
     expect(lines[2].homeShare).toBeCloseTo(1, 3)
     expect(lines[1].label).toBe('sstat_shots')
+  })
+
+  it('all the numbers by group, without what there is no number for', () => {
+    const numbers = (possession: number, shots: number, onTarget: number, corners: number, fouls: number, passes: Tries, crosses: Tries) =>
+      new SideStats(possession, shots, onTarget, corners, fouls, 1, 0, null, null, null, passes, crosses)
+    const groups = statGroups(numbers(63.5, 10, 3, 4, 9, new Tries(371, 443), new Tries(2, 8)), numbers(36.5, 17, 7, 1, 12, new Tries(430, 494), new Tries(0, 6)), (k) => 's' + k)
+    expect(groups.map((it) => it.title)).toEqual([null, 'sgroup_attack', 'sgroup_passing', 'sgroup_discipline'])
+    expect(groups[2].lines.map((it) => [it.home, it.away])).toEqual([['443', '494'], ['84%', '87%'], ['2/8', '0/6']])
+    expect(groups[2].note).toBe('snumbers_arrived')
+    // No red card for either: no line about them.
+    expect(groups[3].lines.length).toBe(2)
+    expect(statGroups(side(), side(), () => '')).toEqual([])
   })
 
   it('no numbers at all gives no lines and an even bar never divides by zero', () => {
