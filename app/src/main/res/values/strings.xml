@@ -126,7 +126,7 @@
     <string name="app_language_hint">Only the menus. Films and subtitles keep your own languages.</string>
     <string name="app">App</string>
     <string name="version">Version</string>
-    <string name="open_source">Open source (MIT) · github.com/boschtv/boschtv · licenses of the software used are listed there.</string>
+    <string name="open_source">Open source (GPL-3.0) · github.com/boschtv/boschtv · licenses of the software used are listed there.</string>
     <string name="tmdb_credit">Uses the TMDB API but is not endorsed or certified by TMDB. Streaming-service data: JustWatch. Skip times: TheIntroDB and IntroDB. Episode dates: TMDB and TVmaze (CC BY-SA).</string>
     <string name="update_to">Update to %1$s</string>
     <string name="check_updates">Check for updates</string>

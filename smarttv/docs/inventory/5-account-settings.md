@@ -184,7 +184,7 @@
 ### Settings: App and updates
 | Feature | Where | Port |
 | --- | --- | --- |
-| First the language of the app itself (a panel; "as the device" or one of its own), then the version with the check for updates, the watch history, and "Credits": a panel with the open-source line (MIT, GitHub link), the TMDB / JustWatch / intro-skip credit and the avatar credit | Settings.kt: AppSection | same |
+| First the language of the app itself (a panel; "as the device" or one of its own), then the version with the check for updates, the watch history, and "Credits": a panel with the open-source line (GPL-3.0, GitHub link), the TMDB / JustWatch / intro-skip credit and the avatar credit | Settings.kt: AppSection | same |
 | "Check for updates" line with the version at its end (only when the build has an update address) with a status: "Checking…", "You have the latest version", "Downloading… NN%", or the failure text "Checking failed" / "Download failed" | Settings.kt; Updater.kt | android-only: web TV apps update through the store; closest equivalent is a "new version available" note from the store or a version file check |
 | When an update was found the line reads "Update to <version>"; pressing it downloads and installs | Settings.kt; Updater.kt: install | android-only |
 

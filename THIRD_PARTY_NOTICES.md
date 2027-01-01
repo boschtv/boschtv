@@ -1,6 +1,6 @@
 # Third-party notices
 
-BoschTV's own code is under the [MIT license](LICENSE). It is built on the following work by others,
+BoschTV's own code is under the [GNU General Public License, version 3](LICENSE). It is built on the following work by others,
 used under their licenses.
 
 ## Libraries
@@ -15,7 +15,7 @@ All under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) 
 | Jetpack Compose (UI, Foundation, Material icons) | BOM 2024.12.01 | The Android Open Source Project |
 | Compose for TV (tv-material) | 1.0.0 | The Android Open Source Project |
 | Media3 / ExoPlayer (player, HLS, UI) | 1.5.1 | The Android Open Source Project |
-| Media3 FFmpeg audio decoder, prebuilt by Jellyfin ([jellyfin-androidx-media](https://github.com/jellyfin/jellyfin-androidx-media)) | 1.9.0+1 | The Android Open Source Project, Jellyfin |
+| Media3 FFmpeg audio decoder, prebuilt by Jellyfin ([jellyfin-androidx-media](https://github.com/jellyfin/jellyfin-androidx-media), [GPL 3.0](LICENSE)) | 1.9.0+1 | The Android Open Source Project, Jellyfin |
 | FFmpeg (inside the decoder above, [LGPL 2.1 or later](https://www.ffmpeg.org/legal.html)) | | The FFmpeg developers |
 | Room | 2.6.1 | The Android Open Source Project |
 | DataStore | 1.1.1 | The Android Open Source Project |
