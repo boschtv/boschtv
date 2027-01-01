@@ -329,7 +329,10 @@ export class F1Standings {
   constructor(readonly drivers: Standing[], readonly constructors: Standing[]) {}
 }
 
-/** A competition worth showing to a Dutch viewer. [path] is where ESPN keeps it ("rugby/180659"), for the sports that are not football. */
+/**
+ * A competition worth showing to a Dutch viewer. [path] is where ESPN keeps it ("rugby/180659"), for the sports that are
+ * not football. [art] is where its logo is, with % for the version; null for one without a logo that can be read.
+ */
 export class League {
   constructor(
     readonly code: string,
@@ -337,39 +340,45 @@ export class League {
     readonly path: string = '',
     readonly kind: SportKind = SportKind.FOOTBALL,
     readonly minutes: number = 120,
+    readonly art: string | null = null,
   ) {}
+
+  /** Its logo, small; [dark]: the version for a dark background. */
+  logo(dark: boolean): string | null {
+    return this.art === null ? null : 'https://a.espncdn.com/combiner/i?img=/' + this.art.replace('%', dark ? '500-dark' : '500') + '&w=96&h=96&transparent=true'
+  }
 }
 
 /** Dutch first, then the European cups, the big five, and the national-team tournaments (empty when not on). */
 const soccer: League[] = [
-  new League('ned.1', 'Eredivisie'),
-  new League('ned.2', 'Keuken Kampioen Divisie'),
-  new League('ned.cup', 'KNVB Beker'),
-  new League('uefa.champions', 'Champions League'),
-  new League('uefa.europa', 'Europa League'),
-  new League('uefa.europa.conf', 'Conference League'),
-  new League('eng.1', 'Premier League'),
-  new League('esp.1', 'LaLiga'),
-  new League('ger.1', 'Bundesliga'),
-  new League('ita.1', 'Serie A'),
-  new League('fra.1', 'Ligue 1'),
-  new League('fifa.world', 'World Cup'),
-  new League('uefa.euro', 'European Championship'),
-  new League('uefa.nations', 'Nations League'),
-  new League('fifa.worldq.uefa', 'World Cup qualifying'),
-  new League('uefa.euroq', 'Euro qualifying'),
-  new League('uefa.super_cup', 'UEFA Super Cup'),
-  new League('fifa.friendly', 'Friendly'),
+  new League('ned.1', 'Eredivisie', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/11.png'),
+  new League('ned.2', 'Keuken Kampioen Divisie', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/105.png'),
+  new League('ned.cup', 'KNVB Beker', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/2196.png'),
+  new League('uefa.champions', 'Champions League', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/2.png'),
+  new League('uefa.europa', 'Europa League', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/2310.png'),
+  new League('uefa.europa.conf', 'Conference League', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/20296.png'),
+  new League('eng.1', 'Premier League', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/23.png'),
+  new League('esp.1', 'LaLiga', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/15.png'),
+  new League('ger.1', 'Bundesliga', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/10.png'),
+  new League('ita.1', 'Serie A', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/12.png'),
+  new League('fra.1', 'Ligue 1', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/9.png'),
+  new League('fifa.world', 'World Cup', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/4.png'),
+  new League('uefa.euro', 'European Championship', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/74.png'),
+  new League('uefa.nations', 'Nations League', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/2395.png'),
+  new League('fifa.worldq.uefa', 'World Cup qualifying', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/67.png'),
+  new League('uefa.euroq', 'Euro qualifying', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/56.png'),
+  new League('uefa.super_cup', 'UEFA Super Cup', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/1272.png'),
+  new League('fifa.friendly', 'Friendly', '', SportKind.FOOTBALL, 120, 'i/leaguelogos/soccer/%/53.png'),
 ]
 
-const f1 = new League('f1', 'Formula 1', '', SportKind.MOTORSPORT)
+const f1 = new League('f1', 'Formula 1', '', SportKind.MOTORSPORT, 120, 'i/teamlogos/leagues/%/f1.png')
 
 /** The other team sports ESPN has with crests, colours and scores. [League.minutes] is about how long one takes on air. */
 const other: League[] = [
-  new League('nba', 'NBA', 'basketball/nba', SportKind.BASKETBALL, 150),
-  new League('nfl', 'NFL', 'football/nfl', SportKind.AMERICAN_FOOTBALL, 200),
-  new League('nhl', 'NHL', 'hockey/nhl', SportKind.ICE_HOCKEY, 160),
-  new League('rugby.sixnations', 'Six Nations', 'rugby/180659', SportKind.RUGBY),
+  new League('nba', 'NBA', 'basketball/nba', SportKind.BASKETBALL, 150, 'i/teamlogos/leagues/%/nba.png'),
+  new League('nfl', 'NFL', 'football/nfl', SportKind.AMERICAN_FOOTBALL, 200, 'i/teamlogos/leagues/%/nfl.png'),
+  new League('nhl', 'NHL', 'hockey/nhl', SportKind.ICE_HOCKEY, 160, 'i/teamlogos/leagues/%/nhl.png'),
+  new League('rugby.sixnations', 'Six Nations', 'rugby/180659', SportKind.RUGBY, 120, 'guid/3c68c9b2-7e7c-3a78-9f96-cb954d22809d/logos/default-dark.png'),
   new League('rugby.worldcup', 'Rugby World Cup', 'rugby/164205', SportKind.RUGBY),
   new League('rugby.championship', 'The Rugby Championship', 'rugby/244293', SportKind.RUGBY),
   new League('rugby.test', 'Rugby Test Match', 'rugby/289234', SportKind.RUGBY),
@@ -384,12 +393,14 @@ export const Leagues = {
   f1,
   other,
 
-  /** Where a club to follow is picked from. Cups have no list of their own: their clubs are in these. */
+  /** The competition with this [code] (SportEvent.league), when it is one of these. */
+  of: (code: string): League | null => soccer.concat(f1, other).find((it) => it.code === code) ?? null,
+
+  /** What can be followed whole, and where a club to follow is picked from. */
   toFollow: [f1,
-    ...soccer.filter((it) => ['ned.1', 'ned.2', 'eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'uefa.nations'].indexOf(it.code) >= 0),
+    ...soccer.filter((it) => ['ned.1', 'ned.2', 'eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1', 'ned.cup', 'uefa.champions', 'uefa.europa', 'uefa.europa.conf', 'uefa.nations'].indexOf(it.code) >= 0),
     ...other.filter((it) => ['nba', 'nfl', 'nhl', 'rugby.sixnations', 'rugby.prem', 'rugby.top14'].indexOf(it.code) >= 0),
   ] as League[],
-
 
   topFive: new Set(['eng.1', 'esp.1', 'ger.1', 'ita.1', 'fra.1']),
   tournaments: new Set(['fifa.world', 'uefa.euro', 'uefa.nations', 'fifa.worldq.uefa', 'uefa.euroq']),

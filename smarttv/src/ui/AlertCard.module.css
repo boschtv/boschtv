@@ -1,0 +1,312 @@
+/* AlertCard.kt: padding(28.dp).width(400.dp).clip(12.dp).background(Ink.Bg 0.95) */
+.card {
+  box-sizing: border-box;
+  width: 400dp;
+  margin: 28dp;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 12dp;
+  background: rgba(10, 13, 34, 0.95);
+  color: var(--ink-text);
+}
+
+.head {
+  position: relative;
+  height: 104dp;
+  overflow: hidden;
+}
+
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* A crest once more, 190 dp at 10 % (on a box: a picture sets its own opacity). */
+.faint {
+  position: absolute;
+  top: -43dp;
+  width: 190dp;
+  height: 190dp;
+  opacity: 0.1;
+}
+
+.faintLeft {
+  left: -58dp;
+}
+
+.faintRight {
+  right: -58dp;
+}
+
+.faintPicture {
+  width: 190dp;
+  height: 190dp;
+}
+
+.club {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 100dp;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.clubLeft {
+  left: 10dp;
+}
+
+.clubRight {
+  right: 10dp;
+}
+
+.crest {
+  position: relative;
+  width: 56dp;
+  height: 56dp;
+  margin-bottom: 5dp;
+}
+
+/* 84 dp of soft light around 56 dp of crest. */
+.light {
+  position: absolute;
+  left: -14dp;
+  top: -14dp;
+  width: 84dp;
+  height: 84dp;
+  background: radial-gradient(circle closest-side, rgba(255, 255, 255, 0.239), rgba(255, 255, 255, 0));
+}
+
+.crestPicture {
+  position: relative;
+  width: 56dp;
+  height: 56dp;
+}
+
+.clubName {
+  width: 100%;
+  font-size: 11sp;
+  font-weight: 500;
+  line-height: 15sp;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.middle {
+  position: absolute;
+  left: 116dp;
+  top: 0;
+  bottom: 0;
+  width: 168dp;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.what {
+  max-width: 100%;
+  font-size: 13sp;
+  font-weight: 600;
+  line-height: 17sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.score {
+  font-size: 42sp;
+  font-weight: 700;
+  line-height: 46sp;
+  white-space: nowrap;
+}
+
+.dash {
+  margin: 0 10dp;
+}
+
+.back {
+  color: rgba(242, 245, 252, 0.5);
+}
+
+.versus {
+  font-size: 30sp;
+  font-weight: 700;
+  line-height: 34sp;
+}
+
+/* A race. */
+.track {
+  position: absolute;
+  right: 14dp;
+  top: 12dp;
+}
+
+.sign {
+  position: absolute;
+  right: -14dp;
+  top: -13dp;
+  width: 130dp;
+  height: 130dp;
+  color: rgba(255, 255, 255, 0.15);
+}
+
+.winner {
+  position: absolute;
+  left: 8dp;
+  bottom: 0;
+  width: 104dp;
+  height: 104dp;
+}
+
+.winnerPicture {
+  width: 104dp;
+  height: 104dp;
+}
+
+.alone {
+  position: absolute;
+  left: 18dp;
+  top: 0;
+  bottom: 0;
+  width: 230dp;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 22sp;
+  font-weight: 700;
+  line-height: 26sp;
+}
+
+.beside {
+  left: 124dp;
+  width: 190dp;
+}
+
+.foot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 11dp 16dp;
+}
+
+.texts {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-right: 12dp;
+}
+
+.who {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.where {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 3dp;
+}
+
+.soft {
+  min-width: 0;
+  margin-left: 6dp;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.by {
+  margin-top: 3dp;
+  color: var(--ink-muted);
+  font-size: 8sp;
+  line-height: 12sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* AlertLine: padding(16.dp).widthIn(max = 560.dp).height(36.dp).clip(10.dp).background(Ink.Bg 0.94) */
+.line {
+  box-sizing: border-box;
+  height: 36dp;
+  max-width: 560dp;
+  margin: 16dp;
+  padding-right: 14dp;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 10dp;
+  background: rgba(10, 13, 34, 0.94);
+  color: var(--ink-text);
+}
+
+.clubs {
+  flex-shrink: 0;
+  height: 36dp;
+  padding: 0 12dp;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.smallCrest {
+  flex-shrink: 0;
+  font-size: 12sp;
+  font-weight: 600;
+  line-height: 16sp;
+}
+
+.smallPicture {
+  display: block;
+  width: 24dp;
+  height: 24dp;
+}
+
+.smallScore {
+  margin: 0 10dp;
+  font-size: 16sp;
+  font-weight: 700;
+  line-height: 20sp;
+  white-space: nowrap;
+}
+
+.chip {
+  flex-shrink: 0;
+  width: 44dp;
+  height: 36dp;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.round {
+  width: 28dp;
+  height: 28dp;
+  border-radius: 14dp;
+}
+
+.lineWhat {
+  flex-shrink: 0;
+  margin: 0 10dp 0 14dp;
+  white-space: nowrap;
+}
+
+.lineWho {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -178,4 +178,17 @@ class MatchFinderTest {
         no(race, item("Formule 1", "GP van Abu Dhabi: Race", "19:30", "22:00", day = "2026-12-09"))
         no(race, item("UEFA Champions League", "Arsenal - Real Madrid", "12:30", "15:00", day = "2026-12-06"))
     }
+
+    @Test fun alertsOnlyForWhatCanBeLive() {
+        val start = at("2026-12-09T19:00:00Z")
+        assertEquals("Ajax - PSV |  | 120", true, MatchFinder.mayBeLive("Ajax - PSV", null, "Sport|Voetbal", start, start + 120 * 60_000L))
+        assertEquals("Ajax vs. PSV |  | 120", true, MatchFinder.mayBeLive("Ajax vs. PSV", null, "Sport|Voetbal", start, start + 120 * 60_000L))
+        assertEquals("Formule 1: GP van Abu Dhabi, Race |  | 120", true, MatchFinder.mayBeLive("Formule 1: GP van Abu Dhabi, Race", null, "Sport|Voetbal", start, start + 120 * 60_000L))
+        assertEquals("Ajax - PSV |  | 30", false, MatchFinder.mayBeLive("Ajax - PSV", null, "Sport|Voetbal", start, start + 30 * 60_000L))
+        assertEquals("Ajax - PSV | Samenvatting | 120", false, MatchFinder.mayBeLive("Ajax - PSV", "Samenvatting", "Sport|Voetbal", start, start + 120 * 60_000L))
+        assertEquals("Ajax - PSV (rerun) |  | 120", false, MatchFinder.mayBeLive("Ajax - PSV (rerun)", null, "Sport|Voetbal", start, start + 120 * 60_000L))
+        assertEquals("Ajax - PSV 2019 |  | 120", false, MatchFinder.mayBeLive("Ajax - PSV 2019", null, "Sport|Voetbal", start, start + 120 * 60_000L))
+        assertEquals("Ajax - PSV 2026 |  | 120", true, MatchFinder.mayBeLive("Ajax - PSV 2026", null, "Sport|Voetbal", start, start + 120 * 60_000L))
+        assertEquals("Studio Sport |  | 120", false, MatchFinder.mayBeLive("Studio Sport", null, "Sport|Voetbal", start, start + 120 * 60_000L))
+    }
 }

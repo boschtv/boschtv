@@ -778,3 +778,18 @@
 .oneLine.spaces {
   white-space: pre;
 }
+
+/* A match alert: its card or small line brings its own distance from the corner. */
+.alertAt {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+}
+
+.alertLeft {
+  left: 0;
+}
+
+.alertRight {
+  right: 0;
+}

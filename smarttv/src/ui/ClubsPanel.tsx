@@ -3,15 +3,19 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Follow } from '../data/sport/Follows'
 import { Follows } from '../data/sport/Follows'
 import { Leagues, SportKind, type League } from '../data/sport/Model'
+import { AlertChoice } from '../data/sport/AlertChoice'
+import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { useConst, useFlow, useLaunched, useProduce, useScope } from '../kit/hooks'
 import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { LazyColumn } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
+import { Scores } from '../data/sport/Scores'
+import { alertChoiceLines } from './AlertPanel'
 import { DriverDot } from './Cameras'
 import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
 import { useContainer } from './Components'
-import { Crest } from './Moments'
+import { Crest, LeagueLogo } from './Moments'
 import { PanelOver } from './Notifications'
 import { signOf } from './SportArt'
 import { t } from './Texts'
@@ -29,7 +33,8 @@ interface Choice {
 
 /**
  * Your sports, clubs and drivers. The sports you want to see first are one line on top; then who you follow, each
- * with its own switch for alerts (off until you put it on); below it the competitions, to pick a club from.
+ * with its own switch for alerts (off until you put it on); below it the competitions, to follow whole or to pick
+ * a club from.
  */
 export function ClubsPanel(p: { onDone: () => void }): JSX.Element {
   const c = useContainer()
@@ -56,7 +61,7 @@ export function ClubsPanel(p: { onDone: () => void }): JSX.Element {
       ) : page.page === 'sports' ? (
         <Sports follows={mine} />
       ) : page.page === 'of' ? (
-        <Pick key={page.league.code} league={page.league} mine={mine} />
+        <Pick key={page.league.code} league={page.league} mine={mine} onWhole={() => setPage({ page: 'one', key: Follows.leagueKey(page.league) })} />
       ) : followed !== undefined ? (
         <One f={followed} onGone={() => setPage({ page: 'mine' })} />
       ) : null}
@@ -134,7 +139,7 @@ function Mine(p: { follows: Follow[]; from: string | null; onPage: (key: string,
           selected={false}
           onClick={() => p.onPage(f.key, { page: 'one', key: f.key })}
           focus={f.key === start ? { requester: first } : undefined}
-          leading={<Face id={f.key} name={f.name} logo={f.logo} />}
+          leading={Follows.isLeague(f) ? <LeagueLogo league={Follows.leagueOf(f)} /> : <Face id={f.key} name={f.name} logo={f.logo} />}
           opens
           value={f.alerts ? t('clubs_alerts_on') : undefined}
         />
@@ -152,7 +157,7 @@ function Mine(p: { follows: Follow[]; from: string | null; onPage: (key: string,
           selected={false}
           onClick={() => p.onPage(l.code, { page: 'of', league: l })}
           focus={l.code === start ? { requester: first } : undefined}
-          icon={signOf(l.kind)}
+          leading={<LeagueLogo league={l} />}
           opens
         />
       ),
@@ -227,6 +232,12 @@ function One(p: { f: Follow; onGone: () => void }): JSX.Element {
     await s.delay(80)
     first.requestFocus()
   }, [])
+  const key = MatchAlerts.followKey(f)
+  const choice = useFlow(c.alerts.choices).get(key) ?? new AlertChoice()
+  const hidden = useFlow(Scores.hide)
+  const choices: Item[] = f.alerts
+    ? alertChoiceLines(choice, Follows.sportOf(f), hidden, (it) => void scope.launch(() => c.alerts.choose(key, it))).map((node) => ({ key: String(node.key), size: 38, node }))
+    : []
   const items: Item[] = [
     { key: 'title', size: 46, node: <div className={'text-headlineMedium ' + css.title}>{f.name}</div> },
     {
@@ -234,16 +245,22 @@ function One(p: { f: Follow; onGone: () => void }): JSX.Element {
       size: 56,
       node: (
         <ChoiceRow
-          text={t('clubs_alerts')}
+          text={t(Follows.isLeague(f) ? 'clubs_whole_alerts' : 'clubs_alerts')}
           selected={false}
-          onClick={() => scope.launch(() => c.follows.alerts(f.key, !f.alerts))}
+          onClick={() =>
+            scope.launch(async () => {
+              if (!f.alerts) await c.alerts.begin(f)
+              await c.follows.alerts(f.key, !f.alerts)
+            })
+          }
           focus={{ requester: first }}
           icon="Notifications"
           toggle={f.alerts}
-          detail={t('clubs_alerts_detail')}
+          detail={f.alerts ? null : t('clubs_alerts_detail')}
         />
       ),
     },
+    ...choices,
     {
       key: 'unfollow',
       size: 42,
@@ -263,8 +280,10 @@ function One(p: { f: Follow; onGone: () => void }): JSX.Element {
   return <Panel items={items} testId="clubs-panel" />
 }
 
-function Pick(p: { league: League; mine: Follow[] }): JSX.Element {
+/** A competition: all of it on top ([onWhole] once it is followed), then its clubs. */
+function Pick(p: { league: League; mine: Follow[]; onWhole: () => void }): JSX.Element {
   const c = useContainer()
+  const scope = useScope()
   const first = useFocusRequester()
   const { league, mine } = p
   const choices = useProduce<Choice[] | null>(
@@ -281,13 +300,33 @@ function Pick(p: { league: League; mine: Follow[] }): JSX.Element {
   useLaunched(async (s) => {
     await s.delay(80)
     first.requestFocus()
-  }, [choices])
+  }, [])
+  const whole = Follows.leagueKey(league)
+  const followed = mine.some((it) => it.key === whole)
   const items: Item[] = [{ key: 'title', size: 46, node: <div className={'text-headlineMedium ' + css.title}>{league.name}</div> }]
-  // Something for the remote to stand on while the list comes, or when it does not.
+  items.push({
+    key: 'whole',
+    size: 42,
+    node: (
+      <ChoiceRow
+        text={t('clubs_whole')}
+        selected={false}
+        onClick={() =>
+          scope.launch(async () => {
+            if (!followed) await c.follows.toggle(whole, league.name, null)
+            p.onWhole()
+          })
+        }
+        focus={{ requester: first }}
+        leading={<LeagueLogo league={league} />}
+        opens
+      />
+    ),
+  })
   if (choices === null || choices.length === 0) {
-    items.push({ key: 'wait', size: 42, node: <ChoiceRow text={t(choices === null ? 'loading' : 'clubs_none')} selected={false} onClick={() => {}} focus={{ requester: first }} /> })
+    items.push({ key: 'wait', size: 28, node: <div className={'text-bodyMedium ' + css.detail}>{t(choices === null ? 'loading' : 'clubs_none')}</div> })
   }
-  choices?.forEach((it, i) => {
+  choices?.forEach((it) => {
     items.push({
       key: it.key,
       size: 42,
@@ -296,7 +335,6 @@ function Pick(p: { league: League; mine: Follow[] }): JSX.Element {
           text={it.name}
           selected={mine.some((f) => f.key === it.key)}
           onClick={() => void c.follows.toggle(it.key, it.name, it.logo)}
-          focus={i === 0 ? { requester: first } : undefined}
           leading={<Face id={it.key} name={it.name} logo={it.logo} />}
         />
       ),

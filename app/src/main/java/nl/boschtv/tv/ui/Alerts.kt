@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,10 +33,12 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.R
+import nl.boschtv.tv.data.sport.AlertLook
 import nl.boschtv.tv.data.sport.MatchAlerts
 import nl.boschtv.tv.data.sport.MatchAlerts.Change
 import nl.boschtv.tv.data.sport.Scores
 import nl.boschtv.tv.data.sport.SportEvent
+import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.Goal
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
@@ -46,9 +50,10 @@ fun scoreLine(e: SportEvent): String {
     return "${h.shortName.ifBlank { h.name }} ${h.score ?: 0} – ${a.score ?: 0} ${a.shortName.ifBlank { a.name }}"
 }
 
-/** An alert in two lines: what happened, and the score (or the match) with its channel. */
+/** An alert in two lines: what happened, and the score (or the match, asked for without the score) with its channel. */
 fun alertText(a: MatchAlerts.Alert): Pair<String, String> {
     val e = a.event
+    fun scoreLine(e: SportEvent) = if (a.score) nl.boschtv.tv.ui.scoreLine(e) else e.title
     val where = a.channel?.name?.takeIf { a.sure }
     return when (val c = a.change) {
         Change.KickOff -> Texts.get(if (e.f1 != null) R.string.alert_started else R.string.alert_kickoff) + " · " + e.title to listOfNotNull(e.leagueName.ifBlank { null }, where).joinToString(" · ")
@@ -67,22 +72,22 @@ fun alertText(a: MatchAlerts.Alert): Pair<String, String> {
 }
 
 /**
- * The bell beside a match: alerts for it on or off (kick-off, goals, red cards, half and full time),
- * shown wherever you are in the app. [key] and [until] from [MatchAlerts]; [event] when it is known already.
+ * The bell beside a match: OK switches its alerts on and opens what you want to be told and how ([AlertPanel]), where
+ * they go off again too. [key] and [until] from [MatchAlerts]; [event] when it is known already, else its sport ([kind]).
  */
 @Composable
-fun AlertBell(key: String, until: Long, event: SportEvent? = null, modifier: Modifier = Modifier, plain: Boolean = false, labelled: Boolean = false, name: String? = null) {
+fun AlertBell(key: String, until: Long, event: SportEvent? = null, modifier: Modifier = Modifier, plain: Boolean = false, labelled: Boolean = false, name: String? = null, kind: SportKind? = null) {
     val c = rememberContainer()
     val scope = rememberCoroutineScope()
     val on = key in c.alerts.on.collectAsState().value
+    val bell = remember { FocusRequester() }
+    val open: () -> Unit = { scope.launch { AlertPanel.start(c, AlertPanel.Shown(key, until, event, name, kind, bell)) } }
     // On a match's own page: a button with its name on it, next to Remind me, so it is found before kick-off.
     if (labelled) {
-        MainButton(stringResource(if (on) R.string.alerts_stop else R.string.alerts_for_match), { scope.launch { c.alerts.toggle(key, until, event, name) } },
-            modifier, icon = Sym.Notifications, primary = false)
+        MainButton(stringResource(if (on) R.string.clubs_alerts_on else R.string.alerts_for_match), open, modifier.focusRequester(bell), icon = Sym.Notifications, primary = false)
         return
     }
-    IconAction(Sym.Notifications, stringResource(if (on) R.string.alerts_stop else R.string.alerts_for_match), { scope.launch { c.alerts.toggle(key, until, event, name) } },
-        modifier, active = on, plain = plain)
+    IconAction(Sym.Notifications, stringResource(if (on) R.string.clubs_alerts_on else R.string.alerts_for_match), open, modifier.focusRequester(bell), active = on, plain = plain)
 }
 
 /** The alert on screen outside the live player, for the screen's keys (see [alertKey]). */
@@ -92,30 +97,24 @@ object AlertOnScreen { val shown = kotlinx.coroutines.flow.MutableStateFlow<Matc
  * Alerts as they come in, on a page that is not the live player (that shows them as its own notes):
  * a card in the corner for 20 seconds. It takes no focus, so whatever you were doing goes on; OK on it
  * plays a goal or card again (or goes to the match), Back puts it away. [top]: over a film or series,
- * at the top, where it covers no subtitles.
+ * at the top, where it covers no subtitles. Asked for as a small line, it is one at the top for a few seconds.
  */
 @Composable
 fun AlertToast(top: Boolean = false) {
     val c = rememberContainer()
-    LaunchedEffect(Unit) { c.alerts.alerts.collect { AlertOnScreen.shown.value = it; launch { delay(20_000); if (AlertOnScreen.shown.value === it) AlertOnScreen.shown.value = null } } }
+    LaunchedEffect(Unit) { c.alerts.alerts.collect { if (it.look == AlertLook.LIST) return@collect; AlertOnScreen.shown.value = it; launch { delay(if (it.look == AlertLook.LINE) ALERT_LINE_MS else 20_000); if (AlertOnScreen.shown.value === it) AlertOnScreen.shown.value = null } } }
     val a = AlertOnScreen.shown.collectAsState().value ?: return
-    val (title, line) = alertText(a)
-    val goal = MatchAlerts.momentOf(a.change) != null && a.channel?.archive == true && a.sure
-    Box(Modifier.fillMaxSize(), contentAlignment = if (top) Alignment.TopEnd else Alignment.BottomEnd) {
-        Row(Modifier.padding(28.dp).widthIn(max = 440.dp).clip(RoundedCornerShape(10.dp)).background(Ink.Bg.copy(alpha = 0.92f))
-            .padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            a.channel?.logo?.takeIf { it.isNotBlank() }?.let { AsyncImage(it, null, contentScale = ContentScale.Fit, modifier = Modifier.size(36.dp, 22.dp)) }
-            Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(line, style = MaterialTheme.typography.bodySmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (a.channel != null && a.sure && a.change !is Change.FullTime) OkHint(stringResource(if (goal) R.string.match_moments else R.string.watch_now))
-        }
+    val line = a.look == AlertLook.LINE
+    Box(Modifier.fillMaxSize(), contentAlignment = if (top || line) Alignment.TopEnd else Alignment.BottomEnd) {
+        if (line) AlertLine(a) else AlertCard(a, opens = a.channel != null && a.sure && a.change !is Change.FullTime)
     }
 }
 
+/** How long an alert asked for as a small line stays. */
+const val ALERT_LINE_MS = 8_000L
+
 @Composable
-private fun OkHint(label: String) {
+internal fun OkHint(label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("OK", style = MaterialTheme.typography.labelSmall, color = Ink.Bg,
             modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Ink.Text).padding(horizontal = 7.dp, vertical = 2.dp))
@@ -164,7 +163,7 @@ fun alertKey(ctx: android.content.Context, e: android.view.KeyEvent): Boolean {
         if (e.action == android.view.KeyEvent.ACTION_DOWN) nl.boschtv.tv.player.Replays.cancel()
         return true
     }
-    val a = AlertOnScreen.shown.value ?: return false
+    val a = AlertOnScreen.shown.value?.takeIf { it.look == AlertLook.CARD } ?: return false
     val ok = e.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == android.view.KeyEvent.KEYCODE_ENTER || e.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
     val ch = a.channel?.takeIf { a.change !is Change.FullTime && a.sure }
     return when {

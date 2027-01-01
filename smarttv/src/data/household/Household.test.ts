@@ -96,6 +96,9 @@ async function until<T>(get: () => T | null | undefined | false, what = 'it'): P
   throw new Error(`${what} did not happen`)
 }
 
+/** Who came first is known by when they were made: two in one millisecond would be either of them. */
+const later = () => new Promise((r) => setTimeout(r, 3))
+
 let logins = 0
 const provider = (): Login => ({ ...PROVIDER, username: 'u' + logins++ })
 
@@ -142,7 +145,9 @@ describe.skipIf(!there)('the household', () => {
     const login = provider()
     const a = await tv('Living room', [], [login])
     await a.profiles.save({ ...a.profiles.all.value[0]!, name: 'Floris' })
+    await later()
     await a.profiles.save(ProfileEntity({ name: 'Kid', avatar: 'x', color: 2 }))
+    await later()
     await a.profiles.save(ProfileEntity({ name: 'Guest', avatar: 'x', color: 3 }))
     await a.h.create(login)
     const b = await tv('Bedroom', [], [login])
@@ -164,6 +169,7 @@ describe.skipIf(!there)('the household', () => {
     const login = provider()
     const a = await tv('Living room', [], [login])
     await a.profiles.save({ ...a.profiles.all.value[0]!, name: 'Floris' })
+    await later()
     await a.profiles.save(ProfileEntity({ name: 'Kid', avatar: 'x', color: 2, kids: true }))
     await a.watch('m:t1', 20)
     expect(await a.h.isUsed(login)).toBe(false)
@@ -188,6 +194,7 @@ describe.skipIf(!there)('the household', () => {
     const login = provider()
     const a = await tv('A', [], [login])
     await a.profiles.save({ ...a.profiles.all.value[0]!, name: 'Floris' })
+    await later()
     await a.profiles.save(ProfileEntity({ name: 'Kid', avatar: 'x', color: 2, kids: true }))
     await a.watch('m:t1', 20)
     await a.watch('m:t2', 50)
@@ -246,11 +253,13 @@ describe.skipIf(!there)('the household', () => {
     const login = provider()
     const a = await tv('A', [], [login])
     await a.profiles.save({ ...a.profiles.all.value[0]!, name: 'Floris' })
+    await later()
     await a.profiles.save(ProfileEntity({ name: 'Kid', avatar: 'x', color: 2 }))
     await a.h.create(login)
     await a.h.sync()
     const old = await tv('B', [], [login])
     await old.profiles.save({ ...old.profiles.all.value[0]!, name: 'Kid' })
+    await later()
     await old.profiles.save(ProfileEntity({ name: 'Guest', avatar: 'x', color: 3 }))
     await letIn(old, login)
     // The same name is the first answer.
@@ -281,6 +290,7 @@ describe.skipIf(!there)('the household', () => {
 
   it('does not ask a TV that comes back, and keeps what it deleted meanwhile on the others', async () => {
     const { a, b, login } = await pair()
+    await later()
     await a.profiles.save(ProfileEntity({ name: 'Kid', avatar: 'x', color: 2 }))
     await a.h.sync()
     await b.h.sync()

@@ -77,6 +77,12 @@ const notTheMatchWords = [
   'redzone', 'red zone',
 ]
 
+/** What guides write with a match shown again. */
+const againWords = ['rerun', 'repeat', 'rediffusion', 'redifusion', 'repeticion', 'wdh', 'as live', 'delayed', 'relive', 'throwback']
+
+const sides = /\s(-|–|vs\.?|v)\s/
+const races = /\b(race|grand prix|gp)\b/i
+
 const notTheMatchCategories = ['talk', 'documenta', 'doku', 'nieuws', 'news', 'radio', 'portrat']
 
 const f1Names = [
@@ -439,6 +445,23 @@ export const MatchFinder = {
       if (all.length > 0) out.set(e.id, all)
     })
     return out
+  },
+
+  /** Whether a title names the two sides of a match ("Ajax - PSV"). */
+  twoSides(title: string): boolean {
+    return sides.test(title)
+  },
+
+  /**
+   * Whether a sport programme can be the match or race itself, live: it names two sides or a race, lasts long
+   * enough, and is no summary, talk show, match shown again or match of years ago. What alerts can be had for.
+   */
+  mayBeLive(title: string, subtitle: string | null, categories: string | null, start: number, stop: number): boolean {
+    const match = sides.test(title)
+    if ((!match && !races.test(title)) || Math.floor((stop - start) / MIN) < (match ? 40 : 30)) return false
+    const p = new Programme(new GuideItem('', '', null, start, stop, title, subtitle, null, categories === null ? null : categories.replace(/\|/g, ' ')))
+    const named = (title.match(/\b(19|20)\d\d\b/g) ?? []).reduce((y, it) => Math.max(y, parseInt(it, 10)), 0)
+    return p.aboutTheMatch && !againWords.some((it) => p.has(it)) && (named === 0 || named >= new Date(start).getFullYear() - 1)
   },
 
   /**

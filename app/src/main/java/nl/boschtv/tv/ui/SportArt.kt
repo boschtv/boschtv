@@ -96,20 +96,22 @@ private fun PosterName(s: Side) {
     }
 }
 
+/** Two halves behind what is in front, leaning over a little: 102 degrees, measured as CSS does. [line]: a light one between them. */
+internal fun Modifier.halves(left: Color, right: Color, line: Boolean = true): Modifier = drawBehind {
+    val x = 0.9781f
+    val y = 0.2079f
+    val half = (size.width * x + size.height * y) / 2
+    drawRect(Brush.linearGradient(
+        0f to left, 0.496f to left, 0.497f to (if (line) HALVES else left), 0.502f to (if (line) HALVES else right), 0.503f to right, 1f to right,
+        start = Offset(size.width / 2 - x * half, size.height / 2 - y * half), end = Offset(size.width / 2 + x * half, size.height / 2 + y * half),
+    ))
+}
+
 /** Each club's half in its own colour, with its crest: large, and once more faint behind it. */
 @Composable
 private fun ClubsArt(home: Team, away: Team) {
     val (left, right) = remember(home, away) { SportTile.colours(home, away).let { (h, a) -> colourOf(h) to colourOf(a) } }
-    Box(Modifier.fillMaxSize().clipToBounds().drawBehind {
-        // The line between the halves leans over a little: 102 degrees, measured as CSS does.
-        val x = 0.9781f
-        val y = 0.2079f
-        val half = (size.width * x + size.height * y) / 2
-        drawRect(Brush.linearGradient(
-            0f to left, 0.496f to left, 0.497f to HALVES, 0.502f to HALVES, 0.503f to right, 1f to right,
-            start = Offset(size.width / 2 - x * half, size.height / 2 - y * half), end = Offset(size.width / 2 + x * half, size.height / 2 + y * half),
-        ))
-    }) {
+    Box(Modifier.fillMaxSize().clipToBounds().halves(left, right)) {
         FaintCrest(home, Modifier.align(Alignment.CenterStart).offset(x = (-62).dp))
         FaintCrest(away, Modifier.align(Alignment.CenterEnd).offset(x = 62.dp))
         TileCrest(home, Modifier.align(Alignment.TopStart).offset(x = 6.dp, y = 7.dp))
@@ -166,7 +168,7 @@ private fun BoxScope.WideCrest(t: Team, at: Dp) {
 private val HALVES = Color(0x59FFFFFF)
 
 @Composable
-private fun FaintCrest(t: Team, modifier: Modifier) {
+internal fun FaintCrest(t: Team, modifier: Modifier) {
     if (t.logo != null) AsyncImage(t.logo, null, contentScale = ContentScale.Fit, modifier = modifier.requiredSize(190.dp).alpha(0.1f))
 }
 
@@ -268,7 +270,7 @@ private fun Shade(from: Float, to: Float) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(from to Color(0x00050514), 1f to Color(0xFF050514).copy(alpha = to))))
 }
 
-private fun look(kind: SportKind): Brush = SportTile.look(kind).let { (a, b) -> Brush.linearGradient(listOf(colourOf(a), colourOf(b))) }
+internal fun look(kind: SportKind): Brush = SportTile.look(kind).let { (a, b) -> Brush.linearGradient(listOf(colourOf(a), colourOf(b))) }
 
 /** "#rrggbb" as a colour. */
-private fun colourOf(hex: String): Color = Color(0xFF000000 or hex.removePrefix("#").toLong(16))
+internal fun colourOf(hex: String): Color = Color(0xFF000000 or hex.removePrefix("#").toLong(16))

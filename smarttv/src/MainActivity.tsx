@@ -34,6 +34,7 @@ import { alertKey, AlertToast, openNotice, ReminderCard, reminderKey, ReplayCard
 import { BrowseScreen } from './ui/Browse'
 import { EpisodeCalendarScreen } from './ui/EpisodeCalendar'
 import { CardMenuHost } from './ui/CardMenu'
+import { AlertPanel, AlertPanelHost } from './ui/AlertPanel'
 import { EpisodePanelHost } from './ui/EpisodePanel'
 import { DevicesPrompt } from './ui/household/DevicesPrompt'
 import { useDevicesWindow } from './ui/household/useDevicesWindow'
@@ -413,8 +414,9 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
       onPreviewKey: (e: KeyEvent) => {
         const k = keys.current
         // A reminder in the corner: OK watches it, Back puts it away.
-        if (!k.picker && !k.notices && !k.asking && reminderKey(c, e, (ch) => Playback.live(ch.main.id))) return true
-        if (!k.picker && !k.notices && !k.asking && alertKey(e)) return true
+        const free = !k.picker && !k.notices && !k.asking && AlertPanel.shown.value === null
+        if (free && reminderKey(c, e, (ch) => Playback.live(ch.main.id))) return true
+        if (free && alertKey(e)) return true
         // While an arrow is held, each step slides quicker (see PivotSpec); a press or a release ends that.
         return pacer.onPreviewKey(e)
       },
@@ -521,6 +523,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
       ))}
       <CardMenuHost nav={nav} library={c.library} />
       <EpisodePanelHost />
+      <AlertPanelHost />
       <ReminderCard />
       <AlertToast />
       <ReplayCard />

@@ -287,8 +287,9 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
         val k = e.nativeKeyEvent
         // A reminder in the corner: OK watches it, Back puts it away.
-        if (!picker && !notices && !asking && nl.boschtv.tv.ui.reminderKey(c, k) { ch -> Playback.live(ctx, ch.main.id) }) return@onPreviewKeyEvent true
-        if (!picker && !notices && !asking && nl.boschtv.tv.ui.alertKey(ctx, k)) return@onPreviewKeyEvent true
+        val free = !picker && !notices && !asking && nl.boschtv.tv.ui.AlertPanel.shown.value == null
+        if (free && nl.boschtv.tv.ui.reminderKey(c, k) { ch -> Playback.live(ctx, ch.main.id) }) return@onPreviewKeyEvent true
+        if (free && nl.boschtv.tv.ui.alertKey(ctx, k)) return@onPreviewKeyEvent true
         // While an arrow is held, each step slides quicker (see PivotSpec); a press or a release ends that.
         nl.boschtv.tv.ui.Holding.active = k.action == android.view.KeyEvent.ACTION_DOWN && k.repeatCount > 0
         if (k.action != android.view.KeyEvent.ACTION_DOWN || k.repeatCount == 0) return@onPreviewKeyEvent false
@@ -368,6 +369,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         }
         nl.boschtv.tv.ui.CardMenuHost(nav)
         nl.boschtv.tv.ui.EpisodePanelHost()
+        nl.boschtv.tv.ui.AlertPanelHost()
         nl.boschtv.tv.ui.ReminderCard()
         nl.boschtv.tv.ui.AlertToast()
         nl.boschtv.tv.ui.ReplayCard()

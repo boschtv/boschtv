@@ -476,7 +476,7 @@ function TileSheet(p: {
   return (
     <Sheet title={menu.title} subtitle={menu.subtitle} onClose={p.onClose}>
       {menu.acts.map((act, i) => (
-        <SheetLine key={act.label + '/' + i} icon={act.icon} label={act.label} on={act.switches ? act.on : null} onTap={act.run} testId="menu-line" />
+        <SheetLine key={act.label + '/' + i} icon={act.icon} label={act.label} detail={act.opens && act.on ? t('on') : null} on={act.switches ? act.on : null} onTap={act.run} testId="menu-line" />
       ))}
     </Sheet>
   )

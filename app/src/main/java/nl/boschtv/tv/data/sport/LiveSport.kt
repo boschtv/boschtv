@@ -11,6 +11,7 @@ import nl.boschtv.tv.data.Latest
 import nl.boschtv.tv.data.LiveChannel
 import nl.boschtv.tv.data.LiveChannels
 import nl.boschtv.tv.data.Prefs
+import nl.boschtv.tv.data.db.Airing
 import nl.boschtv.tv.data.db.AppDatabase
 
 /**
@@ -90,6 +91,14 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     /** The repeat on [family] between [start] and [stop], if what is on there is a match shown again. */
     suspend fun repeatOn(family: String, start: Long, stop: Long): Repeat? =
         repeats().firstOrNull { it.channel.family == family && it.start < stop && it.stop > start }
+
+    /**
+     * Whether a match ("Ajax - PSV") was or is on under the same name hours before [a]: then [a] shows it again. Not
+     * for a title that names its sport: a tournament has one name for all its days ("Darts - World Championship").
+     */
+    suspend fun shownBefore(a: Airing): Boolean =
+        MatchFinder.twoSides(a.title) && SportTile.kindOf(emptyList(), a.title) == null &&
+            db.channels().airingsOf(a.title, a.start - 48 * 3_600_000L, 24).any { it.start <= a.start - 3 * 3_600_000L && it.stop - it.start >= 40 * 60_000L }
 
     private suspend fun findRepeats(now: Long): List<Repeat> {
         val today = java.time.LocalDate.now()

@@ -204,3 +204,23 @@ describe('LiveSport', () => {
     expect(today.every((it) => it.unsure)).toBe(true)
   })
 })
+
+describe('shownBefore', () => {
+  const before = (title: string, list: Airing[]) => {
+    const db = { channels: () => ({ airingsOf: async () => list }) } as unknown as AppDatabase
+    const none = {} as unknown
+    return new LiveSport(none as Espn, none as F1Api, none as Darts, db, none as LiveChannels, none as Prefs)
+      .shownBefore(airing('a', 'A', title, null, '2026-12-09T20:00:00Z', '2026-12-09T22:00:00Z'))
+  }
+  const on = (title: string, from: string, to: string) => airing('b', 'B', title, null, from, to)
+
+  it('a match that was on hours before is shown again', async () => {
+    expect(await before('Ajax - PSV', [on('Ajax - PSV', '2026-12-09T14:00:00Z', '2026-12-09T16:00:00Z')])).toBe(true)
+  })
+
+  it('not for the same match on another channel, a short summary, or a tournament of many days', async () => {
+    expect(await before('Ajax - PSV', [on('Ajax - PSV', '2026-12-09T19:30:00Z', '2026-12-09T22:00:00Z')])).toBe(false)
+    expect(await before('Ajax - PSV', [on('Ajax - PSV', '2026-12-09T14:00:00Z', '2026-12-09T14:15:00Z')])).toBe(false)
+    expect(await before('Darts - World Championship', [on('Darts - World Championship', '2026-12-09T12:00:00Z', '2026-12-09T16:00:00Z')])).toBe(false)
+  })
+})

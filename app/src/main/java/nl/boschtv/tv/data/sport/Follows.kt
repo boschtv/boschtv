@@ -12,11 +12,11 @@ import kotlinx.coroutines.sync.withLock
 import nl.boschtv.tv.data.Prefs
 import nl.boschtv.tv.data.Profiles
 
-/** A club or driver someone follows ([profile]). [alerts]: also told about the matches; off until switched on. */
+/** A club, a driver or a whole competition someone follows ([profile]). [alerts]: also told about the matches; off until switched on. */
 data class Follow(val profile: Long, val key: String, val name: String, val logo: String? = null, val alerts: Boolean = false)
 
 /**
- * The sports, clubs and drivers a profile follows: their matches come first on the Live TV page, and with alerts on every
+ * The sports, competitions, clubs and drivers a profile follows: their matches come first on the Live TV page, and with alerts on every
  * match of theirs tells you about its goals without switching it on match by match.
  */
 class Follows(private val prefs: Prefs, private val profiles: Profiles, private val scope: CoroutineScope) {
@@ -54,22 +54,44 @@ class Follows(private val prefs: Prefs, private val profiles: Profiles, private 
         /** The two clubs of a match, by [key]; empty for anything else. */
         fun clubs(e: SportEvent): List<Pair<String, Team>> = if (!e.teams) emptyList() else listOfNotNull(e.home, e.away).filter { it.id.isNotBlank() }.map { key(kindOf(e), it) to it }
 
-        /** Whether one of [follows] plays or drives in [e]. A driver drives in every session. */
-        fun concerns(e: SportEvent, follows: List<Follow>): Boolean =
+        /** Whether one of [follows] plays or drives in [e], or is its competition. A driver drives in every session. */
+        fun concerns(e: SportEvent, follows: List<Follow>): Boolean = plays(e, follows) || follows.any { it.key == LEAGUE + e.league }
+
+        /** The same for the clubs and drivers alone. */
+        private fun plays(e: SportEvent, follows: List<Follow>): Boolean =
             if (e.f1 != null) follows.any { it.key.startsWith("DRIVER:") } else clubs(e).any { (k, _) -> follows.any { it.key == k } }
+
+        /** Which of [follows] [e] is for: its clubs and drivers, and only without those its competition. */
+        fun closest(e: SportEvent, follows: List<Follow>): List<Follow> = follows.filter { concerns(e, listOf(it)) }.let { l -> l.filterNot(::isLeague).ifEmpty { l } }
 
         private const val SPORT = "SPORT:"
         fun sportKey(kind: SportKind): String = SPORT + kind.name
 
-        /** Whether [f] is a whole sport, not a club or driver. */
+        private const val LEAGUE = "LEAGUE:"
+        fun leagueKey(l: League): String = LEAGUE + l.code
+
+        /** Whether [f] is a whole competition: every match of it. */
+        fun isLeague(f: Follow): Boolean = f.key.startsWith(LEAGUE)
+
+        /** The competition [f] is, null for anything else. */
+        fun leagueOf(f: Follow): League? = Leagues.toFollow.firstOrNull { leagueKey(it) == f.key }
+
+        /** The sport of a club, driver or competition you follow. */
+        fun sportOf(f: Follow): SportKind? = when {
+            f.key.startsWith("DRIVER:") -> SportKind.MOTORSPORT
+            isLeague(f) -> leagueOf(f)?.kind
+            else -> SportKind.entries.firstOrNull { f.key.startsWith("${it.name}:") }
+        }
+
+        /** Whether [f] is a whole sport, not a competition, club or driver. */
         fun isSport(f: Follow): Boolean = f.key.startsWith(SPORT)
 
         /** The sports chosen; empty when none are, and then all count the same. */
         fun sports(follows: List<Follow>): Set<SportKind> = SportKind.entries.filterTo(HashSet()) { k -> follows.any { it.key == sportKey(k) } }
 
         /**
-         * Followed clubs and drivers first, until they are over; the rest keeps its order. With sports chosen those
-         * come next, then the other sports, and what is over last.
+         * Followed clubs and drivers first, then followed competitions, until they are over; the rest keeps its order.
+         * With sports chosen those come next, then the other sports, and what is over last.
          */
         fun <T> first(list: List<T>, follows: List<Follow>, event: (T) -> SportEvent): List<T> {
             if (follows.isEmpty()) return list
@@ -77,11 +99,12 @@ class Follows(private val prefs: Prefs, private val profiles: Profiles, private 
             return list.sortedBy {
                 val e = event(it)
                 when {
-                    e.state != EventState.DONE && concerns(e, follows) -> 0
-                    chosen.isEmpty() -> 1
-                    e.state == EventState.DONE -> 3
-                    SportTile.kindOf(e) in chosen -> 1
-                    else -> 2
+                    e.state != EventState.DONE && plays(e, follows) -> 0
+                    e.state != EventState.DONE && concerns(e, follows) -> 1
+                    chosen.isEmpty() -> 2
+                    e.state == EventState.DONE -> 4
+                    SportTile.kindOf(e) in chosen -> 2
+                    else -> 3
                 }
             }
         }

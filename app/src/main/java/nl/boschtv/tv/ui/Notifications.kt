@@ -64,7 +64,8 @@ fun SidePanel(
     val header = 1
     LaunchedEffect(ready) {
         // Until its lines are there the panel itself holds the focus, so nothing underneath moves.
-        if (!ready) { runCatching { frame.requestFocus() }; return@LaunchedEffect }
+        runCatching { frame.requestFocus() }
+        if (!ready) return@LaunchedEffect
         if (startAt > 0) state.scrollToItem((startAt + header - 2).coerceAtLeast(0))
         delay(80)
         runCatching { first.requestFocus() }.onFailure { runCatching { frame.requestFocus() } }

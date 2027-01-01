@@ -94,7 +94,6 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 138dp;
   overflow: hidden;
 }
 
@@ -126,8 +125,11 @@
 }
 
 .initials {
-  display: block;
-  padding-top: 31dp;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  margin-top: -37dp;
   color: rgba(255, 255, 255, 0.16);
   font-size: 52sp;
   font-weight: 700;

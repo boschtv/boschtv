@@ -120,6 +120,13 @@ export const SportTile = {
     return looks[kind.name] as [string, string]
   },
 
+  /** [colour] as good as gone in the night blue of the app: the side that did not score. */
+  faded(colour: string): string {
+    const c = parseInt(colour.replace('#', ''), 16)
+    const mix = (shift: number, night: number) => ('0' + Math.round(((c >> shift) & 0xff) * 0.35 + night * 0.65).toString(16)).slice(-2)
+    return '#' + mix(16, 0x0a) + mix(8, 0x0a) + mix(0, 0x24)
+  },
+
   /**
    * The two halves of a match tile, home and away: each club's own colour, dark enough for a white score on
    * top. White, grey and black clubs have no colour to show, and two red clubs would be one red tile: then

@@ -18,6 +18,7 @@ import type { F1Api } from './F1Api'
 import { FightNight } from './FightNight'
 import { Follows, type Follow } from './Follows'
 import { GuideItem, MatchFinder, type EventVersion } from './MatchFinder'
+import { SportTile } from './SportTile'
 import { EventState, League, MatchStats, Moment, Sport, SportEvent, SportKind, Team } from './Model'
 import { RaceBoard } from './RaceBoard'
 import { SportRanking } from './SportRanking'
@@ -85,6 +86,16 @@ export class LiveSport {
   /** The repeat on [family] between [start] and [stop], if what is on there is a match shown again. */
   async repeatOn(family: string, start: number, stop: number): Promise<LiveSport.Repeat | null> {
     return (await this.repeats()).find((it) => it.channel.family === family && it.start < stop && it.stop > start) ?? null
+  }
+
+  /**
+   * Whether a match ("Ajax - PSV") was or is on under the same name hours before [a]: then [a] shows it again. Not
+   * for a title that names its sport: a tournament has one name for all its days ("Darts - World Championship").
+   */
+  async shownBefore(a: Airing): Promise<boolean> {
+    if (!MatchFinder.twoSides(a.title) || SportTile.kindOf([], a.title) !== null) return false
+    const all = await this.db.channels().airingsOf(a.title, a.start - 48 * 3_600_000, 24)
+    return all.some((it) => it.start <= a.start - 3 * 3_600_000 && it.stop - it.start >= 40 * 60_000)
   }
 
   private async findRepeats(now: number): Promise<LiveSport.Repeat[]> {

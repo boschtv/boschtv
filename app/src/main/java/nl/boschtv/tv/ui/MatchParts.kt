@@ -78,9 +78,9 @@ fun oneDecimal(v: Double): String = BigDecimal.valueOf(v).setScale(1, RoundingMo
  * The tabs of a match panel. Going over one shows it: no OK needed. [focus] is asked for on the one that is [selected].
  */
 @Composable
-fun <T> PanelTabs(tabs: List<Pair<T, String>>, selected: T, focus: FocusRequester, onSelect: (T) -> Unit) {
+fun <T> PanelTabs(tabs: List<Pair<T, String>>, selected: T, focus: FocusRequester, onFocus: (Boolean) -> Unit = {}, onSelect: (T) -> Unit) {
     // Coming from below goes to the tab that is open, not to the one that happens to be above.
-    Row(Modifier.fillMaxWidth().focusProperties { enter = { focus } }.focusGroup().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().onFocusChanged { onFocus(it.hasFocus) }.focusProperties { enter = { focus } }.focusGroup().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((tab, name) in tabs) {
             val on = tab == selected
             var focused by remember { mutableStateOf(false) }

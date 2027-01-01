@@ -35,6 +35,7 @@ import { firstOrNull } from '../kit/collections'
 import { Lines } from '../kit/Lines'
 import { MutableStateFlow } from '../kit/flow'
 import { LONG_PRESS_MS, focusEngine } from '../kit/focus/engine'
+import type { FocusRequester } from '../kit/focus/engine'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
 import { useFlow, useLaunched, useProduce } from '../kit/hooks'
 import { useTextBox } from '../kit/text'
@@ -49,7 +50,9 @@ import { VerticalScroll } from '../kit/scroll'
 import { substringBefore } from '../kit/strings'
 import { platform } from '../platform'
 import { playerMouse } from './mouse'
-import { AlertBell, alertText } from '../ui/Alerts'
+import { AlertPanel, AlertPanelHost } from '../ui/AlertPanel'
+import { ALERT_LINE_MS, AlertBell, alertText } from '../ui/Alerts'
+import { AlertCard, AlertLine } from '../ui/AlertCard'
 import { cameraIcon, cameraTitle, CamerasPanel, DriverPhoto, spotLine } from '../ui/Cameras'
 import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
 import { GuideImage } from '../ui/GuideImage'
@@ -158,8 +161,9 @@ export class ClipShow {
 }
 
 /** A short line top right ("⚽ 23' Pavlidis · added to Moments"); OK while it shows does [action]. */
+/** [alert]: a match alert, which has a card or a small line of its own. */
 export class LiveNote {
-  constructor(readonly title: string, readonly text: string, readonly action: (() => void) | null, readonly id: number = nextId++) {}
+  constructor(readonly title: string, readonly text: string, readonly action: (() => void) | null, readonly alert: MatchAlerts.Alert | null = null, readonly id: number = nextId++) {}
 }
 
 /** Moments saved for the break: at half time of the match being watched, or when the programme ends ([until]). */
@@ -700,6 +704,8 @@ export class LiveActivity extends Activity<LiveIntent> {
       if (down) this.finish()
       return true
     }
+    // What to be told of a match and how: that panel has every key, its Back too.
+    if (AlertPanel.shown.value !== null) return super.dispatchKeyEvent(event)
     // Watching with nothing open: a short OK brings up the playback bar (pause, back and forward: a Google
     // TV remote has no play key), a long one the settings. Decided on release (or once it is held), so
     // the press never lands on the first button of what it opened. Left opens the channel list.
@@ -1194,7 +1200,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       // A match with alerts on says so itself (below), with the score: not twice. Nor with its score hidden.
       if (old !== null) {
         const on = c.alerts.on.value
-        const mm = firstOrNull(list, (it) => !old.has(it.key) && Scores.visible(it.match.event) && it.moment.kind !== MomentKind.YELLOW && !MatchAlerts.keysOf(it.match).some((k) => on.has(k)))
+        const mm = firstOrNull(list, (it) => !old.has(it.key) && Scores.visible(it.match.event) && it.moment.kind !== MomentKind.YELLOW && !MatchAlerts.keysOf(it.match).some((k) => on.has(k)) && !c.alerts.followed(it.match.event))
         if (mm !== null) a.note(new LiveNote(a.momentLabel(mm), t('moment_added'), () => a.open(LivePanel.MOMENTS)))
       }
       seen = new Set(list.map((it) => it.key))
@@ -1205,12 +1211,15 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   useEffect(
     () =>
       c.alerts.alerts.collect((al) => {
+        if (al.look === 'LIST') return
+        const small = al.look === 'LINE'
         const [title, line] = alertText(al)
         const mo = MatchAlerts.momentOf(al.change)
         const ch = al.channel !== null && al.channel.family !== s.current.value?.family && al.change !== MatchAlerts.Change.FullTime ? al.channel : null
         // A goal or a card: OK plays it again (fetched as soon as catch-up has it). Anything else: OK goes to the match.
         let action: (() => void) | null = null
-        if (mo !== null && al.channel?.archive === true) {
+        if (small) action = null
+        else if (mo !== null && al.channel?.archive === true) {
           const where = al.channel
           action = () => {
             a.lifecycleScope.launch(async (sc) => {
@@ -1226,7 +1235,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
             a.showBanner()
           }
         }
-        a.note(new LiveNote(title, line, action), 20_000)
+        a.note(new LiveNote(title, line, action, al), small ? ALERT_LINE_MS : 20_000)
       }),
     [],
   )
@@ -1291,6 +1300,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
           <Spinner />
         </div>
       ) : null}
+      <AlertPanelHost />
       {elsewhere !== null ? <WatchingElsewhere shown={elsewhere} title={current?.name ?? ''} onHere={() => a.watchHere()} onStop={() => a.finish()} /> : null}
       {problem !== null ? (
         <div className={css.center}>
@@ -1323,7 +1333,11 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       {clipLoading !== null ? <ClipLoading label={clipLoading} /> : null}
       {/* Notes at the top: the subtitles are at the bottom. Also while a panel is open (a goal is not
           missed because the stats are up), then on the side the panel leaves free. */}
-      {note !== null ? <NoteCard n={note} left={right} /> : null}
+      {note === null ? null : note.alert === null ? <NoteCard n={note} left={right} /> : (
+        <div className={css.alertAt + ' ' + (right ? css.alertLeft : css.alertRight)}>
+          {note.alert.look === 'LINE' ? <AlertLine a={note.alert} /> : <AlertCard a={note.alert} opens={note.action !== null} testId="live-note" />}
+        </div>
+      )}
       <AnimatedVisibility visible={panel === LivePanel.CAMERAS && cameras !== null} className={css.centerEnd}>
         {cameras !== null ? (
           <CamerasPanel
@@ -1615,6 +1629,8 @@ class Line {
     readonly value: string | null,
     readonly toggle: boolean | null,
     readonly go: () => void,
+    /** Gets the remote back from the panel it opens. */
+    readonly back: FocusRequester | null = null,
   ) {}
 }
 
@@ -1631,6 +1647,7 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
   }, [page])
   const ch = useFlow(s.current)
   const alertsOn = useFlow(c.alerts.on)
+  const alertLine = useFocusRequester()
   const programmes = useFlow(s.programmes)
   const versions = useFlow(s.versions)
   const version = useFlow(s.version)
@@ -1680,16 +1697,16 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
       if (e && e.state !== EventState.DONE) {
         const key = MatchAlerts.key(e)
         lines.push(
-          new Line(t('alerts_for_match'), 'Notifications', null, alertsOn.has(key), () => {
-            a.lifecycleScope.launch(() => c.alerts.toggle(key, MatchAlerts.until(e), e, [e.title, ch?.name].filter((it): it is string => !!it).join(' · ')).then(() => undefined))
-          }),
+          new Line(t('alerts_for_match'), 'Notifications', t(alertsOn.has(key) ? 'on' : 'off'), null, () => {
+            a.lifecycleScope.launch(() => AlertPanel.start(c, { key, until: MatchAlerts.until(e), event: e, name: [e.title, ch?.name].filter((it): it is string => !!it).join(' · '), back: alertLine }))
+          }, alertLine),
         )
       }
       lines.push(new Line(t('programme_info'), 'Info', null, null, () => a.open(LivePanel.INFO)))
       lines.push(new Line(t('notifications'), 'Notifications', null, null, () => a.open(LivePanel.NOTICES)))
       lines.forEach((l, i) =>
         rows.push(
-          <ChoiceRow key={'l' + i} text={l.label} selected={false} onClick={l.go} focus={req(i === 0)} icon={l.icon} iconOn={l.toggle === true} value={l.value} toggle={l.toggle} opens={l.toggle === null} />,
+          <ChoiceRow key={'l' + i} text={l.label} selected={false} onClick={l.go} focus={l.back !== null ? { requester: l.back } : req(i === 0)} icon={l.icon} iconOn={l.toggle === true} value={l.value} toggle={l.toggle} opens={l.toggle === null} />,
         ),
       )
       break

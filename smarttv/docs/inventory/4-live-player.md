@@ -232,7 +232,7 @@
 | Feature | Where | Port |
 | --- | --- | --- |
 | Hold OK or Menu opens the settings: a floating glass panel at the right, 360 dp wide, sliding in from the right | LiveActivity SettingsPanel; floatingPanel | same |
-| Main page lines (each shows its current value): Channel (only when the match, race or tournament is on more channels), Version (only with more than one copy), Sound, Subtitles, Picture size, Sleep timer, Favorite channel (switch), Alerts for this match (switch; only for an unfinished match on the channel), Show and stream info, Notifications | SettingsPanel MAIN | same |
+| Main page lines (each shows its current value): Channel (only when the match, race or tournament is on more channels), Version (only with more than one copy), Sound, Subtitles, Picture size, Sleep timer, Favorite channel (switch), Alerts for this match (opens the alerts panel; only for an unfinished match on the channel), Show and stream info, Notifications | SettingsPanel MAIN | same |
 | Header shows the channel and what is on | PanelHeader(about) | same |
 | First line takes focus 80 ms after a page opens | SettingsPanel | same |
 | Back inside a sub-page returns to the main page; Back on the main page closes the panel | LiveActivity: panel BACK | same |
@@ -256,7 +256,7 @@
 | Once a minute the soccer match on the channel is looked up; its stats panel and bell appear only after kick-off | Screen LaunchedEffect (delay 60 s) | same |
 | A repeat of a match is flagged in the banner and bar | ui.repeatAt | same |
 | Moments list refreshes every minute; a new goal or red card gives a note "<moment> . Added to Moments . watch it whenever you like" (OK opens Moments); yellow cards and matches with alerts on give no extra note | Screen LaunchedEffect | same |
-| Alert for a followed match: note for 20 s; OK plays the goal or card again (when catch-up exists) or goes to the match's channel | Screen LaunchedEffect (alerts) | same |
+| Alert for a followed match: the same card as elsewhere (AlertCard.kt) for 20 s (chosen as a small line: 8 s and no OK; only in Notifications: no note); OK plays the goal or card again (when catch-up exists) or goes to the match's channel | Screen LaunchedEffect (alerts) | same |
 | Reminder due ("Starts at HH:mm"): note; OK goes to that channel; on that channel already it says nothing | Screen LaunchedEffect (reminders) | same |
 | Notes show top right (top left when a right-hand panel is open), 8 s by default, a newer one replaces the older; a note with an action shows a small OK chip; OK does it, Back dismisses | NoteCard; LiveActivity.note | same |
 | Moments saved "for the break" are offered (not started) at half time, full time or when the show ends: note "Half time / Full time / <show> has ended" with "Your saved moments are ready (N) . watch them now", 30 s | Screen LaunchedEffect (queue) | same |

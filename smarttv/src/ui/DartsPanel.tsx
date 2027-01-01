@@ -33,19 +33,18 @@ const names = (b: Bout): string[] => b.sides.map((it) => it.name)
 /**
  * A darts tournament: one match large at the top, and under it how both got there, the sets, the draw and the best
  * averages. Another match, from the draw or a list, takes its place there. From the tile ([channels]) the first tab
- * has the channels it is on. Everything that gives a result away stays hidden until you ask for it.
+ * has the channels it is on. Results always show here, also with the scores hidden: who opens it wants to see them.
  */
 export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; session: Session | null; channels: boolean; onPick?: (version: LiveSport.Version) => void }): JSX.Element {
   const c = useContainer()
   const { match, tour, session } = p
   const versions = p.channels ? match.versions : []
-  const [shown, setShown] = useState(false)
   // The match picked by who play it: read again every minute, it is another object each time.
   const [picked, setPicked] = useState<string[] | null>(null)
   const all = tour.bracket.slice()
   tour.sessions.forEach((it) => all.push(...it.bouts))
   const bout = (picked !== null ? all.find((b) => sameTwo(names(b), picked)) : undefined) ?? tour.opening(session)
-  const result = shown && bout !== null && bout.state !== EventState.PRE && bout.one !== null && bout.one.score !== null && bout.two !== null && bout.two.score !== null
+  const result = bout !== null && bout.state !== EventState.PRE && bout.one !== null && bout.one.score !== null && bout.two !== null && bout.two.score !== null
 
   const tabs: Array<[DartsTab, string]> = []
   if (versions.length > 0) tabs.push(['CHANNELS', t('channels')])
@@ -63,7 +62,7 @@ export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
     await s.delay(80)
     ;(versions.length > 0 ? first : chip).requestFocus()
   }, [])
-  const wantedFaces = distinct((bout === null ? [] : names(bout)).concat(...(shown ? tour.bracket.map(names) : [])))
+  const wantedFaces = distinct((bout === null ? [] : names(bout)).concat(...tour.bracket.map(names)))
   const [faces, setFaces] = useState<ReadonlyMap<string, Face>>(new Map<string, Face>())
   useLaunched(
     async (s) => {
@@ -77,8 +76,8 @@ export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
     [wantedFaces.join('|'), tour],
   )
 
-  const list = useMemo(() => new LazyListState(), [tab, picked, shown])
-  // Back to the tabs after something that changes what is under them.
+  const list = useMemo(() => new LazyListState(), [tab, picked])
+  // Back to the tabs after choosing another match.
   const [again, setAgain] = useState(0)
   useLaunched(
     async (s) => {
@@ -89,7 +88,7 @@ export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
     },
     [again],
   )
-  const onSwitch = useRef(false)
+  const onTabs = useRef(false)
   const open = (b: Bout) => {
     setPicked(names(b))
     setWanted('OVERVIEW')
@@ -98,26 +97,6 @@ export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
 
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
   const add: Add = (key, size, node) => items.push({ key, size, node })
-  const results = () =>
-    add(
-      'results',
-      50,
-      <div className={css.choice + ' ' + css.choiceFirst}>
-        <ChoiceRow
-          text={t('results_show')}
-          selected={false}
-          onClick={() => {
-            setShown(!shown)
-            if (tab !== 'CHANNELS') setAgain((n) => n + 1)
-          }}
-          focus={{ onFocusChanged: (it) => void (onSwitch.current = it.hasFocus) }}
-          icon="Trophy"
-          toggle={shown}
-          detail={shown ? undefined : t('results_hidden')}
-        />
-      </div>,
-    )
-
   if (tab === 'CHANNELS') {
     versions.forEach((v, i) =>
       add(
@@ -136,35 +115,28 @@ export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
         </div>,
       ),
     )
-    if (tour.known) results()
-    addSession(add, tour, session, shown, open)
-  } else if (!shown) {
-    results()
-    if (tab !== 'AVERAGES') addSession(add, tour, session, false, open)
-  } else {
-    if (tab === 'OVERVIEW') addOverview(add, tour, bout, result, session, open)
-    else if (tab === 'SETS') addSets(add, bout!)
-    else if (tab === 'DRAW') addDraw(add, tour, session, faces, open)
-    else {
-      const averages = tour.averages.slice(0, 16)
-      add('avgTitle', 30, <MatchSection text={t('tournament_averages')} note={t('darts_three')} />)
-      averages.forEach((a, i) =>
-        add('avg' + i, 24, <div className={css.line}><AverageLine place={i + 1} name={a.name} average={a.average} best={averages[0]!.average} /></div>),
-      )
-    }
-    results()
+    addSession(add, tour, session, open)
+  } else if (tab === 'OVERVIEW') addOverview(add, tour, bout, result, session, open)
+  else if (tab === 'SETS') addSets(add, bout!)
+  else if (tab === 'DRAW') addDraw(add, tour, session, faces, open)
+  else {
+    const averages = tour.averages.slice(0, 16)
+    add('avgTitle', 30, <MatchSection text={t('tournament_averages')} note={t('darts_three')} />)
+    averages.forEach((a, i) =>
+      add('avg' + i, 24, <div className={css.line}><AverageLine place={i + 1} name={a.name} average={a.average} best={averages[0]!.average} /></div>),
+    )
   }
 
-  const onScreen = tab === 'DRAW' ? (shown ? ([] as string[]).concat(...tour.bracket.map(names)) : []) : tab === 'AVERAGES' || bout === null ? [] : names(bout)
+  const onScreen = tab === 'DRAW' ? ([] as string[]).concat(...tour.bracket.map(names)) : tab === 'AVERAGES' || bout === null ? [] : names(bout)
   const slim = tab === 'DRAW' || tab === 'AVERAGES' || bout === null
   return (
     <FocusGroup
       className={floatingPanel + ' ' + css.panel}
-      focus={{ ...floatingPanelFocus, onPreviewKey: readsOn(list, () => onSwitch.current && tab !== 'CHANNELS' && tab !== 'DRAW') }}
+      focus={{ ...floatingPanelFocus, onPreviewKey: readsOn(list, () => onTabs.current) }}
       data-testid="tournament-panel"
     >
-      {slim ? <SlimHeader match={match} tour={tour} /> : <MatchHeader tour={tour} b={bout} result={result} shown={shown} faces={faces} />}
-      {tabs.length > 1 ? <PanelTabs tabs={tabs} selected={tab} focus={chip} onSelect={setWanted} /> : null}
+      {slim ? <SlimHeader match={match} tour={tour} /> : <MatchHeader tour={tour} b={bout} result={result} faces={faces} />}
+      {tabs.length > 1 ? <PanelTabs tabs={tabs} selected={tab} focus={chip} onSelect={setWanted} onFocus={(it) => void (onTabs.current = it)} /> : null}
       <LazyColumn
         state={list}
         count={items.length}
@@ -187,11 +159,11 @@ function footer(tour: Tournament, faces: Face[]): string {
 }
 
 /** What is played in this session and who meet after it. */
-function addSession(add: Add, tour: Tournament, s: Session | null, shown: boolean, onOpen: (b: Bout) => void): void {
+function addSession(add: Add, tour: Tournament, s: Session | null, onOpen: (b: Bout) => void): void {
   const bouts = sortedBy(s?.bouts ?? [], (b) => (b.state === EventState.LIVE ? 0 : b.state === EventState.PRE ? 1 : 2))
   if (bouts.length > 0) {
     add('session', 30, <MatchSection text={t('tournament_session')} />)
-    addBouts(card(add), 'b', bouts, shown, false, s, tour, onOpen)
+    addBouts(card(add), 'b', bouts, true, false, s, tour, onOpen)
   }
   const ahead: Bout[] = []
   tour.sessions.filter((it) => it.start > (s?.start ?? 0)).forEach((it) => ahead.push(...it.bouts.filter((b) => b.sides.length === 2)))
@@ -229,7 +201,7 @@ function dayOf(ms: number): string {
   return d.getDate() + ' ' + month.format(d)
 }
 
-function MatchHeader(p: { tour: Tournament; b: Bout; result: boolean; shown: boolean; faces: ReadonlyMap<string, Face> }): JSX.Element | null {
+function MatchHeader(p: { tour: Tournament; b: Bout; result: boolean; faces: ReadonlyMap<string, Face> }): JSX.Element | null {
   const { tour, b, result, faces } = p
   const { one, two } = b
   if (one === null || two === null) return null
@@ -239,7 +211,7 @@ function MatchHeader(p: { tour: Tournament; b: Bout; result: boolean; shown: boo
   if (result && b.state === EventState.LIVE) {
     if (tour.updated !== null) below.push(t('updated_at', dayTime(tour.updated)))
   } else if (b.state === EventState.PRE && b.start > 0) below.push(b.id.indexOf('draw.') === 0 ? dayOf(b.start) : startText(tour, b, true))
-  else if (b.state === EventState.DONE && !p.shown) below.push(t('race_done'))
+  else if (b.state === EventState.DONE && !result) below.push(t('race_done'))
   return (
     <div className={css.header}>
       <HeaderSide s={one} face={faces.get(one.name)} right={false} lost={result && two.winner} tour={tour} />
@@ -254,17 +226,25 @@ function MatchHeader(p: { tour: Tournament; b: Bout; result: boolean; shown: boo
   )
 }
 
-/** A player at their side of the header: the photo fades out to the middle, the name over its dark foot. */
-function HeaderSide(p: { s: Side; face: Face | undefined; right: boolean; lost: boolean; tour: Tournament }): JSX.Element {
-  const { s, face, right, tour } = p
-  const seeded = tour.bracket.some((b) => b.sides.some((it) => it.seed !== null))
+/** A player's photo, fading out to the middle; without one their initials. [width] in dp; [foot]: dark at the bottom, for a name over it. */
+export function PlayerPhoto(p: { s: Side; face: Face | undefined; right: boolean; lost: boolean; width?: number; foot?: boolean }): JSX.Element {
+  const { s, face, right } = p
   const big = <span className={css.initials}>{initials(s.name)}</span>
   return (
+    <div className={css.photo + ' ' + (right ? css.photoRight : css.photoLeft)} style={{ opacity: p.lost ? 0.6 : 1, width: (p.width ?? 138) * DP + 'px' }}>
+      {face !== undefined ? <Image src={face.url} alt={s.name} scale="crop" position="50% 12%" className={css.fill} fallback={big} /> : big}
+      {p.foot !== false ? <span className={css.shade} /> : null}
+    </div>
+  )
+}
+
+/** A player at their side of the header: the photo, and the name over its dark foot. */
+function HeaderSide(p: { s: Side; face: Face | undefined; right: boolean; lost: boolean; tour: Tournament }): JSX.Element {
+  const { s, right, tour } = p
+  const seeded = tour.bracket.some((b) => b.sides.some((it) => it.seed !== null))
+  return (
     <>
-      <div className={css.photo + ' ' + (right ? css.photoRight : css.photoLeft)} style={{ opacity: p.lost ? 0.6 : 1 }}>
-        {face !== undefined ? <Image src={face.url} alt={s.name} scale="crop" position="50% 12%" className={css.fill} fallback={big} /> : big}
-        <span className={css.shade} />
-      </div>
+      <PlayerPhoto s={s} face={p.face} right={right} lost={p.lost} />
       <div className={css.who + ' ' + (right ? css.whoRight : css.whoLeft)}>
         <div className={css.name}>{s.last}</div>
         {s.seed !== null ? <div className={css.seed}>{t('seed_n', ordinal(s.seed))}</div> : seeded ? <div className={css.seed}>{t('unseeded')}</div> : null}
@@ -295,7 +275,7 @@ const stageOne = (b: Bout): string => (b.stage === Stage.QUARTER_FINAL ? t('stag
 function addOverview(add: Add, tour: Tournament, b: Bout | null, result: boolean, session: Session | null, onOpen: (b: Bout) => void): void {
   const one = b?.one ?? null
   const two = b?.two ?? null
-  if (b === null || one === null || two === null) return addSession(add, tour, session, true, onOpen)
+  if (b === null || one === null || two === null) return addSession(add, tour, session, onOpen)
   const a = tour.run(one.name, b)
   const z = tour.run(two.name, b)
   if (result) {
@@ -435,7 +415,7 @@ function addSets(add: Add, b: Bout): void {
 function addDraw(add: Add, tour: Tournament, session: Session | null, faces: ReadonlyMap<string, Face>, onOpen: (b: Bout) => void): void {
   const drawn = tour.bracket.map(names)
   if (drawn.length > 0) add('bracket', 348, <Bracket all={tour.bracket} faces={faces} onOpen={onOpen} />)
-  else addSession(add, tour, session, true, onOpen)
+  else addSession(add, tour, session, onOpen)
   tour.rounds.slice().reverse().forEach(([[stage, round], played]) => {
     const done = played.filter(
       (b) =>

@@ -4,6 +4,7 @@ import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.F1Session
 import nl.boschtv.tv.data.sport.Follow
 import nl.boschtv.tv.data.sport.Follows
+import nl.boschtv.tv.data.sport.Leagues
 import nl.boschtv.tv.data.sport.SessionKind
 import nl.boschtv.tv.data.sport.Sport
 import nl.boschtv.tv.data.sport.SportEvent
@@ -53,5 +54,32 @@ class FollowsTest {
         val race = SportEvent("r", Sport.F1, "f1", "", 0, 1, EventState.PRE, "", f1 = F1Session("GP", SessionKind.RACE, 0, "Race", null, emptyList()))
         assertTrue(Follows.concerns(race, listOf(Follow(1, Follows.driverKey("Max Verstappen"), "Max Verstappen"))))
         assertFalse(Follows.concerns(race, listOf(Follow(1, "FOOTBALL:6", "Club 6"))))
+    }
+
+    @Test fun aWholeCompetition() {
+        val eredivisie = Leagues.toFollow.first { it.code == "ned.1" }
+        val whole = Follow(1, Follows.leagueKey(eredivisie), "Eredivisie")
+        val club = Follow(1, "FOOTBALL:6", "Club 6")
+        assertTrue(Follows.isLeague(whole))
+        assertFalse(Follows.isLeague(club))
+        assertEquals(eredivisie, Follows.leagueOf(whole))
+        assertEquals(SportKind.FOOTBALL, Follows.sportOf(whole))
+        assertTrue(Follows.concerns(match("a", "1", "2"), listOf(whole)))
+        assertFalse(Follows.concerns(match("a", "1", "2", league = "nba"), listOf(whole)))
+        // A club you follow goes first, then its competition, then the rest; what is over does not.
+        val all = listOf(match("nba", "1", "2", league = "nba"), match("over", "3", "4", EventState.DONE), match("b", "3", "4"), match("c", "5", "6"))
+        assertEquals(listOf("c", "b", "nba", "over"), Follows.first(all, listOf(whole, club)) { it }.map { it.id })
+        // What was chosen for the club goes before what was chosen for the competition.
+        assertEquals(listOf(club), Follows.closest(all[3], listOf(whole, club)))
+        assertEquals(listOf(whole), Follows.closest(all[2], listOf(whole, club)))
+        assertEquals(emptyList<Follow>(), Follows.closest(all[0], listOf(whole, club)))
+    }
+
+    @Test fun logosOfCompetitions() {
+        val eredivisie = Leagues.of("ned.1")!!
+        assertTrue(eredivisie.logo(true)!!.contains("/soccer/500-dark/11.png"))
+        assertTrue(eredivisie.logo(false)!!.contains("/soccer/500/11.png"))
+        assertEquals(null, Leagues.of("rugby.worldcup")!!.logo(true))
+        assertEquals(null, Leagues.of("pdc"))
     }
 }

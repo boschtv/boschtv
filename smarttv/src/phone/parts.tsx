@@ -531,10 +531,10 @@ export function SheetSection(p: { title: string }): JSX.Element {
 }
 
 /** A line of a sheet: an icon and what it does; [on]: a switch that is on (a tick), null for one that goes somewhere. */
-export function SheetLine(p: { icon?: SymName; label: string; detail?: string | null; on?: boolean | null; onTap: () => void; testId?: string }): JSX.Element {
+export function SheetLine(p: { icon?: SymName; /** In place of [icon]: a picture of its own. */ leading?: ReactNode; label: string; detail?: string | null; on?: boolean | null; onTap: () => void; testId?: string }): JSX.Element {
   return (
     <button className={css.sheetLine} onClick={p.onTap} aria-pressed={p.on ?? undefined} data-testid={p.testId}>
-      {p.icon ? <Icon sym={p.icon} size={22} filled={p.on === true} /> : null}
+      {p.leading ?? (p.icon ? <Icon sym={p.icon} size={22} filled={p.on === true} /> : null)}
       <span className={css.sheetLabel}>
         {p.label}
         {p.detail ? <span className={css.sheetDetail}>{p.detail}</span> : null}

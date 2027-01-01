@@ -33,9 +33,15 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         data class Finished(val winner: Driver?) : Change
     }
 
-    /** What to show: the match as it is now, what happened, and the channel it is on. */
-    /** [sure]: the match is known to be on [channel]; not when the guide names only its league (then [channel] is a guess). */
-    data class Alert(val event: SportEvent, val change: Change, val channel: LiveChannel?, val sure: Boolean = true)
+    /**
+     * What to show: the match as it is now, what happened, and the channel it is on. [sure]: the match is known to be
+     * on [channel]; not when the guide names only its league (then [channel] is a guess). [look] and [score]: how you
+     * want to see it ([AlertChoice]).
+     */
+    data class Alert(
+        val event: SportEvent, val change: Change, val channel: LiveChannel?, val sure: Boolean = true,
+        val look: AlertLook = AlertLook.CARD, val score: Boolean = true,
+    )
 
     private val _on = MutableStateFlow<Map<String, Long>>(emptyMap())
     /**
@@ -43,11 +49,14 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
      * match further ahead by its airing ([key] of a channel and start), found on the scoreboard on its day.
      */
     val on: StateFlow<Map<String, Long>> = _on
-    private val _alerts = MutableSharedFlow<Alert>(extraBufferCapacity = 8)
+    private val _alerts = MutableSharedFlow<Alert>(extraBufferCapacity = 64)
     val alerts: SharedFlow<Alert> = _alerts
     private val _names = MutableStateFlow<Map<String, String>>(emptyMap())
     /** What each alert that is on is called ("Elche - Sevilla · Ziggo Sport 2 · 21:00"), for the list of them. */
     val names: StateFlow<Map<String, String>> = _names
+    private val _choices = MutableStateFlow<Map<String, AlertChoice>>(emptyMap())
+    /** What you chose for each alert ([key], or [followKey] of a club you follow), and for the last one ([LAST]). */
+    val choices: StateFlow<Map<String, AlertChoice>> = _choices
     private val _matchOf = MutableStateFlow<Map<String, String>>(emptyMap())
     /** Today's match each alert is for (scoreboard id): one match switched on twice (its tile, its airing) is one line. */
     val matchOf: StateFlow<Map<String, String>> = _matchOf
@@ -63,6 +72,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         lock.withLock {
             _on.value = parse(prefs.matchAlerts(), System.currentTimeMillis())
             _names.value = parseNames(prefs.alertNames()).filterKeys { it in _on.value }
+            _choices.value = AlertChoice.parseAll(prefs.alertChoices())
         }
         watch()
         scope.launch { follows.collect { nextLook = 0; watch() } }
@@ -99,19 +109,43 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         }
     }
 
-    /** On for [key] when it was off, off when it was on, kept until [until]. Returns whether it is on now. */
-    suspend fun toggle(key: String, until: Long, event: SportEvent? = null, name: String? = null): Boolean = lock.withLock {
+    /**
+     * On for [key] when it was off, off when it was on, kept until [until]. Returns whether it is on now. It starts
+     * with what you chose the last time, as far as its sport ([kind]) has that.
+     */
+    suspend fun toggle(key: String, until: Long, event: SportEvent? = null, name: String? = null, kind: SportKind? = event?.let(SportTile::kindOf)): Boolean = lock.withLock {
         val now = System.currentTimeMillis()
         val map = _on.value.toMutableMap()
         val on = if (key in map) { map.remove(key); false } else { map[key] = until; true }
         (name ?: event?.title)?.takeIf { on && it.isNotBlank() }?.let { _names.value = _names.value + (key to it) }
+        if (on && key !in _choices.value) _choices.value = _choices.value + (key to lastChoice().fitting(kind))
         if (event != null) { if (on) last[event.id] = event else last.remove(event.id) }
         set(map.filterValues { it > now })
         on
     }.also { watch() }
 
+    private fun lastChoice() = _choices.value[LAST] ?: AlertChoice()
+
+    /** What to tell for [key] from now on; the next alert you switch on starts with the same. */
+    suspend fun choose(key: String, choice: AlertChoice) = lock.withLock {
+        _choices.value = _choices.value + (key to choice) + (LAST to choice)
+        saveChoices()
+    }
+
+    /** Alerts of a club or driver going on: as you had them for it, else as the last time. */
+    suspend fun begin(f: Follow) = lock.withLock {
+        val key = followKey(f)
+        if (key in _choices.value) return@withLock
+        _choices.value = _choices.value + (key to lastChoice().fitting(Follows.sportOf(f)))
+        saveChoices()
+    }
+
+    /** A match that is over takes its choice with it, and a club keeps its own. Switched off, a choice stays until the app closes, so a mistake is undone with one OK. */
+    private suspend fun saveChoices() = prefs.saveAlertChoices(AlertChoice.lines(_choices.value.filterKeys { it in _on.value || it == LAST || it.startsWith("f:") }))
+
     private suspend fun set(map: Map<String, Long>) {
         _on.value = map
+        saveChoices()
         _names.value = _names.value.filterKeys { it in map }
         prefs.saveMatchAlerts(map.entries.joinToString("\n") { "${it.key}@${it.value}" })
         saveNames()
@@ -144,7 +178,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         }
     }
 
-    /** The clubs and drivers with alerts on. */
+    /** The competitions, clubs and drivers with alerts on. */
     private fun told(): List<Follow> = follows.value.filter { it.alerts }
 
     /** Whether [e] has alerts because of a club or driver you follow. */
@@ -169,7 +203,12 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
                 val before = last[m.event.id]
                 last[m.event.id] = m.event
                 val ch = m.versions.firstOrNull { it.start <= now && it.until > now }?.channel ?: m.best.channel
-                changes(before, m.event).filter { Scores.tells(m.event, it) }.forEach { _alerts.tryEmit(Alert(m.event, it, ch.takeIf { !m.unsure }, sure = !m.unsure)) }
+                // What you chose for the match itself goes before what you chose for its clubs.
+                val wanted = keys.filter { it in map }.ifEmpty { Follows.closest(m.event, told).map(::followKey) }.map { _choices.value[it] ?: AlertChoice() }
+                changes(before, m.event).filter { Scores.tells(m.event, it) }.forEach { change ->
+                    val how = AlertChoice.together(wanted, change) ?: return@forEach
+                    _alerts.tryEmit(Alert(m.event, change, ch.takeIf { !m.unsure }, sure = !m.unsure, look = how.look, score = how.score))
+                }
                 if (m.event.state == EventState.DONE) done += keys
             }
             // Over, or past the time it was kept for: off.
@@ -183,6 +222,9 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         private const val HOUR = 3_600_000L
 
         fun key(e: SportEvent) = "e:${e.id}"
+        /** The choice made last, for the next alert to start with. */
+        const val LAST = "last"
+        fun followKey(f: Follow) = "f:${f.profile}:${f.key}"
         /** A goal or card of a match, to find it again: "GOAL|11'|Edhy Zuliani". */
         fun momentKey(m: Moment) = "${m.kind}|${m.minute}|${m.player}"
         /** The goal or card an alert is about, if any. */

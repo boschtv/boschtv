@@ -38,15 +38,14 @@ test('a match: the numbers, and both line-ups', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('a tournament: its results only once they are asked for', async ({ page }) => {
+test('darts: its results without asking', async ({ page }) => {
   const errors = await open(page, 'tournament?phone=1')
   const at = page.getByTestId('sport-page')
   await expect(at.getByTestId('sport-watch')).toHaveCount(1)
   await expect(at).toContainText('Joe Cullen')
-  await expect(at).not.toContainText('97.0')
-  await page.screenshot({ path: SHOTS + 'tournament.png' })
-  await at.getByTestId('sport-results').click()
+  await expect(at.getByTestId('sport-results')).toHaveCount(0)
   await expect(at).toContainText('97.0')
+  await page.screenshot({ path: SHOTS + 'tournament.png' })
   expect(errors).toEqual([])
 })
 
@@ -126,4 +125,31 @@ test('a series seen to its end opens on its last season, and Play starts over', 
   await expect(page.locator('[aria-current="true"]')).toContainText('Part 6')
   await expect(page.getByRole('button', { name: 'Start over' })).toHaveCount(1)
   await page.screenshot({ path: SHOTS + 'series-seen.png' })
+})
+
+test('alerts: what to be told and how, of a club and of a match', async ({ page }) => {
+  await page.goto('/#bench/phone-alerts')
+  await page.getByRole('button', { name: 'FC Den Bosch' }).click({ timeout: 20_000 })
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByTestId('alert-GOALS')).toHaveCount(0)
+  // Alerts of a club are only ever switched on by yourself.
+  await sheet.getByRole('button', { name: /^Alerts/ }).click()
+  await expect(sheet.getByTestId('alert-GOALS')).toHaveAttribute('aria-pressed', 'true')
+  await sheet.getByTestId('alert-GOALS').click()
+  await expect(sheet.getByTestId('alert-GOALS')).toHaveAttribute('aria-pressed', 'false')
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: SHOTS + 'alerts-club.png' })
+  await page.mouse.click(195, 20)
+  await expect(sheet).toHaveCount(0)
+  await page.getByRole('button', { name: 'Alerts of a match' }).click()
+  await expect(sheet).toContainText('Ajax - PSV')
+  await expect(sheet.getByTestId('alert-on')).toHaveAttribute('aria-pressed', 'true')
+  // It starts with what was chosen the last time.
+  await expect(sheet.getByTestId('alert-GOALS')).toHaveAttribute('aria-pressed', 'false')
+  await sheet.getByTestId('alert-LINE').click()
+  await expect(sheet.getByTestId('alert-CARD')).toHaveAttribute('aria-pressed', 'false')
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: SHOTS + 'alerts-match.png' })
+  await sheet.getByTestId('alert-on').click()
+  await expect(sheet.getByTestId('alert-LINE')).toHaveCount(0)
 })

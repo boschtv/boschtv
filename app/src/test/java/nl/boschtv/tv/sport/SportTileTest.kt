@@ -119,4 +119,9 @@ class SportTileTest {
         assertEquals("#2b3350" to "#1f2540", SportTile.colours(team("", null), team("000000", "ffffff")))
         assertEquals("#2b3350" to "#1f2540", SportTile.colours(null, team("9ca0a3")))
     }
+
+    @Test fun theOtherSideFadesIntoTheNight() {
+        assertEquals("#0a0a24", SportTile.faded("#0a0a24"))
+        assertEquals("#600717", SportTile.faded("#ff0000"))
+    }
 }

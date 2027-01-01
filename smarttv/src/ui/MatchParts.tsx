@@ -17,11 +17,11 @@ export function oneDecimal(v: number): string {
   return (Math.round(Math.round(v * 1000) / 100) / 10).toFixed(1)
 }
 
-/** The tabs of a match panel. Going over one shows it: no OK needed. [focus] is asked for on the one that is [selected]. */
-export function PanelTabs<T extends string>(p: { tabs: ReadonlyArray<readonly [T, string]>; selected: T; focus: FocusRequester; onSelect: (tab: T) => void }): JSX.Element {
+/** The tabs of a match panel. Going over one shows it: no OK needed. [focus] is asked for on the one that is [selected]; [onFocus]: whether one of them has the focus. */
+export function PanelTabs<T extends string>(p: { tabs: ReadonlyArray<readonly [T, string]>; selected: T; focus: FocusRequester; onSelect: (tab: T) => void; onFocus?: (on: boolean) => void }): JSX.Element {
   return (
     // Coming from below goes to the tab that is open, not to the one that happens to be above.
-    <FocusGroup className={css.tabs} focus={{ enter: () => p.focus }}>
+    <FocusGroup className={css.tabs} focus={{ enter: () => p.focus, onFocusChanged: (it) => p.onFocus?.(it.hasFocus) }}>
       {p.tabs.map(([tab, name]) => (
         <Focusable
           key={tab}

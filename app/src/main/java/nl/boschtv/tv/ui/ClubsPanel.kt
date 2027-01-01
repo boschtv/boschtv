@@ -3,6 +3,7 @@ package nl.boschtv.tv.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.sport.Follow
@@ -42,7 +44,8 @@ private data class Choice(val key: String, val name: String, val logo: String?)
 
 /**
  * Your sports, clubs and drivers. The sports you want to see first are one line on top; then who you follow, each
- * with its own switch for alerts (off until you put it on); below it the competitions, to pick a club from.
+ * with its own switch for alerts (off until you put it on); below it the competitions, to follow whole or to pick
+ * a club from.
  */
 @Composable
 fun ClubsPanel(onDone: () -> Unit) {
@@ -56,7 +59,7 @@ fun ClubsPanel(onDone: () -> Unit) {
             ClubsPage.Sports -> Sports(mine)
             ClubsPage.Mine -> Mine(mine, from) { key, to -> from = key; page = to }
             is ClubsPage.One -> mine.firstOrNull { it.key == p.key }?.let { One(it) { page = ClubsPage.Mine } } ?: LaunchedEffect(Unit) { page = ClubsPage.Mine }
-            is ClubsPage.Of -> Pick(p.league, mine)
+            is ClubsPage.Of -> Pick(p.league, mine) { page = ClubsPage.One(Follows.leagueKey(p.league)) }
         }
     }
 }
@@ -83,12 +86,12 @@ private fun Mine(follows: List<Follow>, from: String?, onPage: (String, ClubsPag
                 value = when (sports.size) { 0 -> stringResource(R.string.clubs_sports_all); 1, 2 -> sports.joinToString(", "); else -> "${sports.size}" })
         }
         for (f in mine) item(key = f.key) {
-            ChoiceRow(f.name, false, { onPage(f.key, ClubsPage.One(f.key)) }, if (f.key == start) Modifier.focusRequester(first) else Modifier, leading = { Face(f.key, f.name, f.logo) }, opens = true,
+            ChoiceRow(f.name, false, { onPage(f.key, ClubsPage.One(f.key)) }, if (f.key == start) Modifier.focusRequester(first) else Modifier, leading = { Face(f) }, opens = true,
                 value = if (f.alerts) stringResource(R.string.clubs_alerts_on) else null)
         }
         item { PanelSection(stringResource(R.string.clubs_choose)) }
         for (l in Leagues.toFollow) item(key = l.code) {
-            ChoiceRow(l.name, false, { onPage(l.code, ClubsPage.Of(l)) }, if (l.code == start) Modifier.focusRequester(first) else Modifier, icon = signOf(l.kind).vector(), opens = true)
+            ChoiceRow(l.name, false, { onPage(l.code, ClubsPage.Of(l)) }, if (l.code == start) Modifier.focusRequester(first) else Modifier, leading = { LeagueLogo(l) }, opens = true)
         }
     }
 }
@@ -141,19 +144,23 @@ private fun One(f: Follow, onGone: () -> Unit) {
     val c = rememberContainer()
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
+    val key = nl.boschtv.tv.data.sport.MatchAlerts.followKey(f)
+    val choice = c.alerts.choices.collectAsState().value[key] ?: nl.boschtv.tv.data.sport.AlertChoice()
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     LazyColumn(Modifier.floatingPanel(440.dp), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         item { Text(f.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, modifier = Modifier.padding(bottom = 10.dp)) }
         item {
-            ChoiceRow(stringResource(R.string.clubs_alerts), false, { scope.launch { c.follows.alerts(f.key, !f.alerts) } }, Modifier.focusRequester(first), icon = Sym.Notifications.vector(), toggle = f.alerts,
-                detail = stringResource(R.string.clubs_alerts_detail))
+            ChoiceRow(stringResource(if (Follows.isLeague(f)) R.string.clubs_whole_alerts else R.string.clubs_alerts), false, { scope.launch { if (!f.alerts) c.alerts.begin(f); c.follows.alerts(f.key, !f.alerts) } }, Modifier.focusRequester(first), icon = Sym.Notifications.vector(), toggle = f.alerts,
+                detail = stringResource(R.string.clubs_alerts_detail).takeUnless { f.alerts })
         }
+        if (f.alerts) alertChoiceLines(choice, Follows.sportOf(f)) { scope.launch { c.alerts.choose(key, it) } }
         item { ChoiceRow(stringResource(R.string.unfollow), false, { onGone(); scope.launch { c.follows.toggle(f.key, f.name, f.logo) } }, icon = Sym.Star.vector()) }
     }
 }
 
+/** A competition: all of it on top ([onWhole] once it is followed), then its clubs. */
 @Composable
-private fun Pick(league: League, mine: List<Follow>) {
+private fun Pick(league: League, mine: List<Follow>, onWhole: () -> Unit) {
     val c = rememberContainer()
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
@@ -161,21 +168,36 @@ private fun Pick(league: League, mine: List<Follow>) {
         value = if (league == Leagues.f1) c.sport.race().standings?.drivers.orEmpty().map { Choice(Follows.driverKey(it.name), it.name, nl.boschtv.tv.data.sport.RaceBoard.photo(it.name)) }
             else c.sport.teams(league).map { Choice(Follows.key(league.kind, it), it.name, it.logo) }
     }
-    LaunchedEffect(choices) { delay(80); runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     LazyColumn(Modifier.floatingPanel(440.dp), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         item { Text(league.name, style = MaterialTheme.typography.headlineMedium, color = Ink.Text, maxLines = 1, modifier = Modifier.padding(bottom = 10.dp)) }
+        item(key = "whole") {
+            val key = Follows.leagueKey(league)
+            val followed = mine.any { it.key == key }
+            ChoiceRow(stringResource(R.string.clubs_whole), false, {
+                scope.launch {
+                    if (!followed) c.follows.toggle(key, league.name, null)
+                    c.follows.mine.first { l -> l.any { it.key == key } }
+                    onWhole()
+                }
+            }, Modifier.focusRequester(first), leading = { LeagueLogo(league) }, opens = true)
+        }
         val list = choices
-        // Something for the remote to stand on while the list comes, or when it does not.
-        if (list.isNullOrEmpty()) item { ChoiceRow(stringResource(if (list == null) R.string.loading else R.string.clubs_none), false, {}, Modifier.focusRequester(first)) }
-        list?.forEachIndexed { i, t ->
+        if (list.isNullOrEmpty()) item { Text(stringResource(if (list == null) R.string.loading else R.string.clubs_none), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 8.dp)) }
+        list?.forEach { t ->
             item(key = t.key) {
-                ChoiceRow(t.name, mine.any { it.key == t.key }, { scope.launch { c.follows.toggle(t.key, t.name, t.logo) } }, if (i == 0) Modifier.focusRequester(first) else Modifier, leading = { Face(t.key, t.name, t.logo) })
+                ChoiceRow(t.name, mine.any { it.key == t.key }, { scope.launch { c.follows.toggle(t.key, t.name, t.logo) } }, leading = { Face(t.key, t.name, t.logo) })
             }
         }
     }
 }
 
-/** A club's crest, or a driver's face. */
+/** What you follow: a club's crest, a driver's face, or a competition's logo. */
+@Composable
+private fun Face(f: Follow) {
+    if (Follows.isLeague(f)) LeagueLogo(Follows.leagueOf(f)) else Face(f.key, f.name, f.logo)
+}
+
 @Composable
 private fun Face(key: String, name: String, logo: String?) {
     if (key.startsWith("DRIVER:")) DriverDot(name, Ink.Muted) else Crest(logo)
