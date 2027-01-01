@@ -4,7 +4,7 @@
  * `window.__alerts`, as in Alerts.bench.tsx.
  *
  *     #bench/line-ups      a match whose line-ups are known
- *     #bench/tournament    an evening of darts (?night=1: a fight night)
+ *     #bench/tournament    an evening of darts (?quarters=1: the last eight, ?night=1: a fight night)
  *     #bench/weekend       a Grand Prix with its race on
  *     #bench/clubs         the clubs and drivers to follow
  */
@@ -14,6 +14,7 @@ import type { LiveChannel } from '../data/LiveChannels'
 import { DartsParser } from '../data/sport/DartsParser'
 import { EspnParser } from '../data/sport/EspnParser'
 import { fixture } from '../data/sport/Fixtures'
+import quarters from '../data/sport/fixtures/quarters.txt?raw'
 import worlds from '../data/sport/fixtures/worlds.txt?raw'
 import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, Sport, SportEvent, Team } from '../data/sport/Model'
@@ -37,7 +38,7 @@ const HOUR = 3_600_000
 /** The container with a sport part of the bench's own; the rest is the app's. */
 function withSport(c: AppContainer, sport: object): AppContainer {
   const fake = Object.create(c) as AppContainer
-  Object.defineProperty(fake, 'sport', { value: { fresh: async (m: LiveSport.Match) => m, stats: async () => null, ...sport } })
+  Object.defineProperty(fake, 'sport', { value: { fresh: async (m: LiveSport.Match) => m, stats: async () => null, faces: async () => new Map(), ...sport } })
   return fake
 }
 
@@ -74,6 +75,9 @@ export const benches: Benches = {
     if (params.get('night') === '1') {
       const night = EspnParser.ufc(fixture('ufc.json'))[0]
       e = night.event(night.sessions[0].start + HOUR)!
+    } else if (params.get('quarters') === '1') {
+      const now = Date.parse('2027-01-01T15:50:00Z')
+      e = DartsParser.worlds(2027, quarters, now, now - 5 * 60_000)!.event(now)!
     } else {
       const now = Date.parse('2026-12-11T20:00:00Z')
       e = DartsParser.worlds(2027, worlds, now)!.event(now)!

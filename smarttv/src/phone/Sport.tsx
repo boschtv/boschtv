@@ -21,7 +21,7 @@ import { luminance } from '../ui/HeroArt'
 import { languageName, scoreLine, sportAiring, useScoreShown } from '../ui/LiveHome'
 import { momentText, goalText, statLines, type StatLine } from '../ui/MatchStats'
 import { behind } from '../ui/RacePanel'
-import { stageName } from '../ui/TournamentPanel'
+import { stageName, startText } from '../ui/TournamentPanel'
 import { plural, t } from '../ui/Texts'
 import { useNav } from './nav'
 import { Chip, PageBar, Scroller, SheetLine, SheetSection } from './parts'
@@ -590,14 +590,14 @@ export function TournamentBody(p: { m: LiveSport.Match; onPick?: (v: LiveSport.V
       {bouts.map((b, i) => {
         const top = card && i === 0
         const about = [top ? t('main_event') : null, b.group ?? (mixed && b.stage !== Stage.CARD ? stageName(b) : null), b.court].filter((x) => x !== null)
-        const time = b.state === EventState.LIVE ? null : b.state === EventState.DONE ? t('race_done') : b.start !== session?.start ? hm(b.start) : null
+        const time = b.state === EventState.LIVE ? null : b.state === EventState.DONE ? t('race_done') : tour.kind === SportKind.DARTS ? startText(tour, b) : b.start !== session?.start ? hm(b.start) : null
         return <BoutCard key={b.id} b={b} shown={shown} about={about.join(' · ')} time={time} />
       })}
       {ahead.length > 0 ? <SheetSection title={t('tournament_ahead')} /> : null}
       {ahead.slice(0, 8).map((b) => (
         <div key={b.id} className={css.line}>
           <span className={css.grow}>{b.sides.map((it) => it.last).join(' – ')}</span>
-          <span className={css.muted}>{dayTime(b.start)}</span>
+          <span className={css.muted}>{startText(tour, b)}</span>
         </div>
       ))}
       {averages.length > 0 ? <SheetSection title={t('tournament_averages')} /> : null}

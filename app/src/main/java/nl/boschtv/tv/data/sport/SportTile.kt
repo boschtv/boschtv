@@ -52,7 +52,8 @@ object SportTile {
         SportKind.FOOTBALL -> "#1d5a3c" to "#0f2a2a"
         SportKind.MOTORSPORT -> "#1a2340" to "#34101c"
         SportKind.TENNIS -> "#4a5a1e" to "#15302a"
-        SportKind.DARTS -> "#6a2430" to "#1b1a2e"
+        // The green of Paddy Power, whose name the worlds carry.
+        SportKind.DARTS -> "#0d5a41" to "#11202c"
         SportKind.SNOOKER -> "#14523f" to "#1c1a2c"
         SportKind.CYCLING -> "#6b5418" to "#1d2433"
         SportKind.GOLF -> "#2f5d34" to "#14262b"

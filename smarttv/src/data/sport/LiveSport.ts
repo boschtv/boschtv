@@ -11,6 +11,7 @@ import { Latest } from '../Latest'
 import type { LiveChannel, LiveChannels, Snapshot } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
 import type { Darts } from './Darts'
+import type { Face } from './Tournament'
 import type { Espn } from './Espn'
 import { EventChannels } from './EventChannels'
 import type { F1Api } from './F1Api'
@@ -161,6 +162,11 @@ export class LiveSport {
   /** The match again with its latest score and clock (today's list is refreshed once a minute). */
   async fresh(m: LiveSport.Match): Promise<LiveSport.Match> {
     return (await this.today()).find((it) => it.event.id === m.event.id) ?? m
+  }
+
+  /** Photos of darts players, by name. */
+  async faces(names: string[]): Promise<Map<string, Face>> {
+    return (await orNull(() => this.darts.faces(names))) ?? new Map<string, Face>()
   }
 
   /** The clubs of [league], to follow one. */

@@ -593,6 +593,44 @@
     <string name="results_show">Uitslagen tonen</string>
     <string name="results_hidden">Verborgen, zodat er niets verklapt wordt</string>
     <string name="tournament_source">Bijgewerkt in de loop van de dag · %1$s</string>
+    <string name="bout_after_that">Daarna</string>
+    <string name="bout_after">Na %1$s</string>
+    <string name="bout_next">Hierna</string>
+    <!-- The panel about a darts match -->
+    <string name="match_overview">Overzicht</string>
+    <string name="darts_sets">Sets</string>
+    <string name="darts_draw">Schema</string>
+    <string name="darts_averages">Gemiddelden</string>
+    <string name="darts_average">Gemiddelde</string>
+    <string name="darts_legs">Legs</string>
+    <string name="darts_set">Set %1$d</string>
+    <string name="darts_set_by_set">Set voor set</string>
+    <string name="darts_legs_won">Gewonnen legs</string>
+    <string name="darts_whole_match">Hele wedstrijd</string>
+    <string name="darts_by_round">Gemiddelde per ronde</string>
+    <string name="darts_three">Drie pijlen</string>
+    <string name="darts_tournament">Dit toernooi</string>
+    <string name="best_of_sets">best of %1$d sets</string>
+    <string name="seed_n">%1$s geplaatst</string>
+    <string name="unseeded">Ongeplaatst</string>
+    <string name="to_come">Nog open</string>
+    <string name="versus">vs</string>
+    <string name="stage_quarter_one">Kwartfinale</string>
+    <string name="stage_semi_one">Halve finale</string>
+    <string name="stage_last16">Laatste 16</string>
+    <string name="stage_quarter_short">Kwart</string>
+    <string name="stage_semi_short">Halve</string>
+    <string name="stage_quarters_short">Kwart</string>
+    <string name="stage_semis_short">Halve</string>
+    <string name="until_day">t/m %1$s</string>
+    <string name="updated_at">Bijgewerkt %1$s</string>
+    <string name="photos_by">Foto\'s: %1$s</string>
+    <string name="fact_high_lead">Een finish van 170.</string>
+    <string name="fact_high">%1$s gooide de hoogste finish die er is.</string>
+    <string name="fact_high_times_lead">%1$d keer 170.</string>
+    <string name="fact_high_times">%1$s gooide de hoogste finish die er is %2$d keer.</string>
+    <string name="fact_nine_lead">Een negendarter.</string>
+    <string name="fact_nine">%1$s won een leg in negen pijlen, sneller kan niet.</string>
     <plurals name="n_wins"><item quantity="one">%d zege</item><item quantity="other">%d zeges</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d ronde</item><item quantity="other">+%d ronden</item></plurals>
     <string name="match_moments">Terugkijken</string>

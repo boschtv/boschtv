@@ -1,0 +1,255 @@
+/* MatchParts.kt: small(size, weight) is that size with a line 4 sp higher; 24 dp is MatchSide. */
+.tabs {
+  display: flex;
+  flex-shrink: 0;
+  padding: 10dp 18dp 2dp;
+}
+
+.tab {
+  flex-shrink: 0;
+  height: 28dp;
+  padding: 0 13dp;
+  border-radius: 14dp;
+  color: var(--ink-soft);
+  font-size: 12sp;
+  font-weight: 400;
+  line-height: 28dp;
+  white-space: nowrap;
+}
+
+.tab + .tab {
+  margin-left: 4dp;
+}
+
+.tab.on {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--ink-text);
+  font-weight: 600;
+}
+
+.tab[data-focused] {
+  background: #f2f5fc;
+  color: #0a0a24;
+  font-weight: 600;
+}
+
+.section {
+  display: flex;
+  align-items: center;
+  padding: 11dp 24dp 5dp;
+}
+
+.sectionText {
+  flex: 1 1 0%;
+  min-width: 0;
+  color: var(--ink-muted);
+  font-size: 10sp;
+  font-weight: 600;
+  line-height: 14sp;
+  letter-spacing: 1.2sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sectionNote {
+  flex-shrink: 0;
+  color: var(--ink-soft);
+  font-size: 11sp;
+  font-weight: 400;
+  line-height: 15sp;
+  white-space: nowrap;
+}
+
+.duel {
+  display: flex;
+  align-items: center;
+  height: 23dp;
+  padding: 0 24dp;
+}
+
+.duel > * + * {
+  margin-left: 9dp;
+}
+
+.number {
+  flex-shrink: 0;
+  width: 44dp;
+  color: var(--ink-soft);
+  font-size: 13sp;
+  font-weight: 400;
+  line-height: 17sp;
+  white-space: nowrap;
+}
+
+.number.best {
+  color: var(--ink-text);
+  font-weight: 600;
+}
+
+.atEnd {
+  text-align: right;
+}
+
+.track {
+  display: flex;
+  flex: 1 1 0%;
+  height: 6dp;
+  border-radius: 3dp;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.toLeft {
+  justify-content: flex-end;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: 3dp;
+}
+
+.duelLabel {
+  flex-shrink: 0;
+  width: 104dp;
+  color: var(--ink-soft);
+  font-size: 12sp;
+  font-weight: 400;
+  line-height: 16sp;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The room around it is padding: a margin would fall outside the line the list measures. */
+.factRoom {
+  padding: 9dp 24dp 0;
+}
+
+.fact {
+  padding: 8dp 12dp;
+  border-radius: 10dp;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink-soft);
+  font-size: 12sp;
+  font-weight: 400;
+  line-height: 16sp;
+}
+
+.lead {
+  color: var(--ink-text);
+  font-weight: 600;
+}
+
+.chart {
+  position: relative;
+  width: 412dp;
+  margin-left: 24dp;
+}
+
+.lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.ten,
+.label {
+  position: absolute;
+  color: var(--ink-muted);
+  font-size: 10sp;
+  font-weight: 400;
+  line-height: 14sp;
+  white-space: nowrap;
+}
+
+.ten {
+  left: 0;
+}
+
+.label {
+  bottom: 0;
+  width: 80dp;
+  text-align: center;
+}
+
+.end {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.endValue {
+  flex-shrink: 0;
+  color: var(--ink-text);
+  font-size: 12sp;
+  font-weight: 600;
+  line-height: 16sp;
+}
+
+.endName {
+  min-width: 0;
+  margin-left: 6dp;
+  color: var(--ink-soft);
+  font-size: 11sp;
+  font-weight: 400;
+  line-height: 16sp;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.foot {
+  flex-shrink: 0;
+  padding: 6dp 24dp 13dp;
+  color: var(--ink-muted);
+  font-size: 10sp;
+  font-weight: 400;
+  line-height: 13sp;
+}
+
+.middle {
+  position: absolute;
+  left: 135dp;
+  top: 0;
+  bottom: 0;
+  width: 190dp;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.score {
+  color: var(--ink-text);
+  font-size: 38sp;
+  font-weight: 700;
+  line-height: 50sp;
+  white-space: nowrap;
+}
+
+.score.big {
+  font-size: 46sp;
+}
+
+.stage,
+.under {
+  max-width: 100%;
+  font-size: 12sp;
+  font-weight: 500;
+  line-height: 16sp;
+  color: var(--ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.under {
+  color: var(--ink-soft);
+  font-size: 11sp;
+  font-weight: 400;
+  line-height: 15sp;
+}

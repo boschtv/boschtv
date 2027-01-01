@@ -413,6 +413,16 @@ What the page asks of the video engine for the in-page preview:
 - `ui/TournamentPanel.kt`: opens from the tile (with the channels on top) and from the button in the player's bar (without). Results start hidden every time.
 - `ui/WeekendPanel.kt`: a Grand Prix: channels, cameras, earlier sessions with catch-up, standings.
 
+## The darts panel
+
+- `ui/DartsPanel.kt`, opened by `ui/TournamentPanel.kt` for darts; tennis and fights keep the plain list. Always 484 dp high: header, tabs, a list that scrolls, and the source at the bottom. `ui/MatchParts.kt` has the parts other sports use too: tabs, two-sided bars, the line chart.
+- Tabs: Channels (only from the tile, and first), Overview, Sets (only when the sets are known), Draw and Averages. Moving over a tab opens it. Up from the list goes to the tab that is open. Choosing a match anywhere opens it in Overview.
+- Darts has one stage: only the first match of a session has a time; the next says "After that", and "Up next" once the one before is over (`Tournament.before`).
+- Darts is green everywhere, after Paddy Power, whose name the worlds carry (`SportTile.look`); the two bar colours only tell the players apart.
+- Results start hidden every time: the header says "vs", and each tab shows the switch in place of results. After the switch the focus is back on the tab and the list at its top.
+- `Tournament.kt`: `bracket` (the last eight, winners moved on by the score when the page is behind), `run` (a player's matches so far), `opening` (which match the panel starts with).
+- Photos come from Wikipedia, only free ones, and always with the maker and the licence at the bottom. Without a photo there are initials. "Updated" is when the page was last changed.
+
 ## Line-ups
 
 - `data/sport/Formation.kt` puts the eleven on the pitch by the formation the scoreboard gives; without a formation there is a list. `ui/LineUps.kt` draws it in the match panel. Goals and cards are left off while scores are hidden.

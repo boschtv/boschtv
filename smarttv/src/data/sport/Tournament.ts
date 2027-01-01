@@ -1,5 +1,5 @@
 import { KEnum } from '../../core/Kt'
-import { groupBy, sortedByDescending, sortedWith } from '../../kit/collections'
+import { groupBy, mapNotNull, sortedByDescending, sortedWith, sumOf } from '../../kit/collections'
 import { EventState, Sport, SportEvent, SportKind } from './Model'
 
 export type StageName = 'QUALIFYING' | 'ROUND' | 'QUARTER_FINAL' | 'SEMI_FINAL' | 'FINAL' | 'CARD'
@@ -23,6 +23,7 @@ export class Stage extends KEnum<StageName> {
  * One of the two in a [Bout]: a darts or tennis player, a fighter. [country] is a name ("Netherlands") and [flag]
  * its picture, both null for darts. [average] is a darts player's three-dart average in this match, [record] a
  * fighter's wins, losses and draws ("19-6-0"). [score] is in sets; [parts] the legs or games in each of them.
+ * [seed] is a darts player's place in the seeding, null for who has none.
  */
 export class Side {
   constructor(
@@ -35,6 +36,7 @@ export class Side {
     readonly score: number | null = null,
     readonly parts: number[] = [],
     readonly winner: boolean = false,
+    readonly seed: number | null = null,
   ) {}
 
   /** The surname, for where there is little room: "van Gerwen", "Oliveira". */
@@ -92,11 +94,45 @@ export class PlayerForm {
   constructor(readonly name: string, readonly played: number, readonly won: number, readonly average: number) {}
 }
 
+/** A match in a [Run]: [own] is the player's side of it. */
+export interface Played { readonly bout: Bout; readonly own: Side; readonly other: Side }
+
+/**
+ * A player's way through the tournament: the matches they finished, first to last, each with their side of it and the
+ * other's. [average] is over the matches that have one; [legs] is null when the legs of a match are not known.
+ */
+export class Run {
+  constructor(readonly name: string, readonly played: Played[]) {}
+
+  get average(): number | null {
+    const all = mapNotNull(this.played, (it) => it.own.average)
+    return all.length === 0 ? null : sumOf(all, (it) => it) / all.length
+  }
+
+  get sets(): [number, number] {
+    return [sumOf(this.played, (it) => it.own.score ?? 0), sumOf(this.played, (it) => it.other.score ?? 0)]
+  }
+
+  get legs(): [number, number] | null {
+    if (this.played.length === 0 || this.played.some((it) => it.own.parts.length === 0)) return null
+    const of = (s: Side) => sumOf(s.parts, (it) => it)
+    return [sumOf(this.played, (it) => of(it.own)), sumOf(this.played, (it) => of(it.other))]
+  }
+}
+
+/** A photo that is free to use, for who names [by] and its [licence] with it. */
+export interface Face { readonly url: string; readonly by: string; readonly licence: string }
+
+const later = (a: Bout, b: Bout): number => a.stage.ordinal - b.stage.ordinal || a.round - b.round
+
 const HOUR = 3_600_000
 
 /**
  * A darts or tennis tournament, or a fight night: one tile on the Live TV page, with everything in it. [words] are
- * what guides call it, folded; [credit] names the source where its licence asks for that.
+ * what guides call it, folded; [credit] names the source where its licence asks for that and [updated] when that was
+ * last changed. [bracket] has the last eight of a darts tournament in the order of the draw: four quarter-finals, two
+ * semi-finals and the final. [highest] is how often a player finished a leg from 170, the most there is, and [perfect]
+ * who threw a leg in nine darts.
  */
 export class Tournament {
   constructor(
@@ -107,6 +143,10 @@ export class Tournament {
     readonly words: string[],
     readonly sessions: Session[],
     readonly credit: string | null = null,
+    readonly updated: number | null = null,
+    readonly bracket: Bout[] = [],
+    readonly highest: ReadonlyMap<string, number> = new Map(),
+    readonly perfect: ReadonlySet<string> = new Set(),
   ) {}
 
   /** How far [s] is: one that runs late is over at the latest when the next begins. */
@@ -123,14 +163,17 @@ export class Tournament {
    * The session the tile is for: one that just ended stays for as long as its result is news, unless the next
    * has begun or is close.
    */
-  event(now: number): SportEvent | null {
+  private tile(now: number): Session | null {
     const next = this.sessions.find((it) => this.state(it, now) !== EventState.DONE) ?? null
     const done = this.sessions.filter((it) => this.state(it, now) === EventState.DONE)
     const last = done[done.length - 1] ?? null
-    let s: Session | null
-    if (next === null) s = last
-    else if (last !== null && this.state(next, now) === EventState.PRE && now - last.end < 2 * HOUR && next.start - now > 2 * HOUR) s = last
-    else s = next
+    if (next === null) return last
+    if (last !== null && this.state(next, now) === EventState.PRE && now - last.end < 2 * HOUR && next.start - now > 2 * HOUR) return last
+    return next
+  }
+
+  event(now: number): SportEvent | null {
+    const s = this.tile(now)
     if (s === null) return null
     return new SportEvent(this.id, Sport.TOURNAMENT, this.id, this.name, s.start, s.end, this.state(s, now), '', null, null, null, this)
   }
@@ -144,19 +187,57 @@ export class Tournament {
     return bouts.filter((it) => it.state === EventState.LIVE).concat(bouts.slice(begun).filter((it) => it.state === EventState.PRE && it.sides.length === 2))
   }
 
-  /** The match to name on the tile: a night's main event, else what is played now or next. Says nothing about a result. */
+  /** The match to name on the tile: a night's main event, else what is played now or next, else the last one of a session that is over. Says nothing about a result. */
   featured(now: number): Bout | null {
-    if (this.kind === SportKind.FIGHTING) {
-      const bouts = this.session(now)?.bouts ?? []
-      return bouts[bouts.length - 1] ?? null
+    const s = this.tile(now)
+    if (s === null) return null
+    if (this.kind === SportKind.FIGHTING) return s.bouts[s.bouts.length - 1] ?? null
+    if (this.state(s, now) === EventState.DONE) {
+      const both = s.bouts.filter((it) => it.sides.length === 2)
+      return both[both.length - 1] ?? null
     }
     return this.next(now)[0] ?? null
+  }
+
+  /** What is played right before [b] on the same stage, so that [b] starts when it ends and not at the session's time. Darts has one stage; elsewhere null. */
+  before(b: Bout): Bout | null {
+    if (this.kind !== SportKind.DARTS) return null
+    const bouts = this.sessions.find((s) => s.bouts.some((it) => it.id === b.id))?.bouts ?? []
+    return bouts[bouts.findIndex((it) => it.id === b.id) - 1] ?? null
   }
 
   /** Who meets in [featured], by their surnames: "Smith – Bunting". */
   pair(now: number): string | null {
     const b = this.featured(now)
     return b !== null && b.one !== null && b.two !== null ? `${b.one.last} – ${b.two.last}` : null
+  }
+
+  private get bouts(): Bout[] {
+    const all: Bout[] = []
+    this.sessions.forEach((s) => all.push(...s.bouts))
+    return all
+  }
+
+  /** What [name] played up to and with [until], or everything so far. */
+  run(name: string, until: Bout | null = null): Run {
+    const all = sortedWith(this.bouts.filter((b) => b.state === EventState.DONE && b.sides.length === 2 && b.sides.some((it) => it.name === name)), later)
+      .map((b): Played => (b.one!.name === name ? { bout: b, own: b.one!, other: b.two! } : { bout: b, own: b.two!, other: b.one! }))
+    return new Run(name, until === null ? all : all.filter((it) => later(it.bout, until) <= 0))
+  }
+
+  /**
+   * The match a panel about [s] opens with: what is played now, else what comes next in it, else the last that was
+   * played in it. Only then one of another session. Always with both players known.
+   */
+  opening(s: Session | null): Bout | null {
+    const bouts = s?.bouts ?? []
+    let begun = 0
+    bouts.forEach((it, i) => { if (it.state !== EventState.PRE) begun = i + 1 })
+    const two = (b: Bout) => b.sides.length === 2
+    const last = (all: Bout[]) => all.filter((it) => it.state === EventState.DONE && two(it)).pop()
+    const all = this.bouts
+    return bouts.find((it) => it.state === EventState.LIVE && two(it)) ?? bouts.slice(begun).find(two) ?? last(bouts)
+      ?? all.find((it) => it.state === EventState.PRE && it.start > (s?.start ?? 0) && two(it)) ?? last(all) ?? null
   }
 
   /** False for a night only the guide knows: channels and a time, no card and no results. */

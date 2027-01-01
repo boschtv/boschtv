@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { asObj } from '../../core/Json'
 import { sortedByDescending } from '../../kit/collections'
 import { DartsParser } from './DartsParser'
 import { EspnParser } from './EspnParser'
@@ -6,6 +7,7 @@ import { EventChannels } from './EventChannels'
 import { FightNight } from './FightNight'
 import { at, fixture } from './Fixtures'
 import drawn from './fixtures/drawn.txt?raw'
+import quarters from './fixtures/quarters.txt?raw'
 import page from './fixtures/worlds.txt?raw'
 import { GuideItem, MatchFinder } from './MatchFinder'
 import { EventState, SportKind } from './Model'
@@ -77,6 +79,89 @@ describe('TournamentTest', () => {
     // A match under way in the bracket.
     const under = day('2026-12-28T13:00:00Z', drawn.replace('| RD3-score01= 4\n| RD3-seed02 = 30', '| RD3-score01= 2\n| RD3-seed02 = 30')).sessions[0]!.bouts[0]!
     expect([under.state, under.sides.map((it) => it.score)]).toEqual([live, [2, 1]])
+  })
+
+  it('theLastEight', () => {
+    const now = at('2027-01-01T15:50:00Z')
+    const t = DartsParser.worlds(2027, quarters, now, 7)!
+    expect(t.updated).toBe(7)
+    expect(t.bracket.map((it) => [it.one?.last ?? null, it.two?.last ?? null])).toEqual([
+      ['Littler', 'Cross'], ['Humphries', 'Gilding'], ['Anderson', 'Smith'], ['Soutar', 'Joyce'], [null, null], ['Smith', 'Joyce'], [null, null],
+    ])
+    expect(t.bracket.map((it) => it.stage)).toEqual([Stage.QUARTER_FINAL, Stage.QUARTER_FINAL, Stage.QUARTER_FINAL, Stage.QUARTER_FINAL, Stage.SEMI_FINAL, Stage.SEMI_FINAL, Stage.FINAL])
+    expect(([] as Array<number | null>).concat(...t.bracket.slice(0, 4).map((b) => b.sides.map((it) => it.seed)))).toEqual([1, 24, 4, 28, 18, 7, null, 27])
+    expect(t.bracket[2]!.state).toBe(EventState.DONE)
+    expect(t.bracket[2]!.sides.map((it) => it.score)).toEqual([2, 5])
+    expect(t.bracket[5]!.state).toBe(EventState.PRE)
+    expect(Math.floor(t.bracket[5]!.start / 86_400_000)).toBe(Math.floor(at('2027-01-02T19:30:00Z') / 86_400_000))
+    // The winner goes on, also when the page has not moved them there yet.
+    const early = DartsParser.worlds(2027, quarters.replace('| RD2-team3  = {{PDCFlag|Ross Smith|avg=}}', '| RD2-team3  = {{PDCFlag|flag=ENG|avg=}}'), now)!
+    expect(early.bracket[5]!.one!.name).toBe('Ross Smith')
+    expect(early.bracket[5]!.one!.seed).toBe(7)
+    expect(t.highest.get('Rob Cross')).toBe(2)
+    expect(t.highest.get('Ross Smith')).toBe(1)
+    expect(Array.from(t.perfect)).toEqual(['Martin Schindler'])
+    // Nothing to draw before anyone is known.
+    expect(worlds('2026-12-27T10:00:00Z').bracket).toEqual([])
+  })
+
+  it('theTileBetweenSessions', () => {
+    const tile = (now: string) => {
+      const t = DartsParser.worlds(2027, quarters, at(now))!
+      return [t.event(at(now))!.state, t.pair(at(now))]
+    }
+    expect(tile('2027-01-01T16:20:00Z')).toEqual([EventState.DONE, 'Anderson – Smith'])
+    expect(tile('2027-01-01T18:00:00Z')).toEqual([EventState.PRE, 'Humphries – Gilding'])
+  })
+
+  it('oneAfterTheOther', () => {
+    const t = DartsParser.worlds(2027, quarters, at('2027-01-01T16:20:00Z'))!
+    const evening = t.sessions.find((it) => it.start === at('2027-01-01T19:00:00Z'))!.bouts
+    expect(evening.map((it) => it.one!.last)).toEqual(['Humphries', 'Littler'])
+    expect(t.before(evening[0])).toBeNull()
+    expect(t.before(evening[1])).toBe(evening[0])
+  })
+
+  it('aPlayersWay', () => {
+    const t = DartsParser.worlds(2027, quarters, at('2027-01-01T15:50:00Z'))!
+    const littler = t.run('Luke Littler')
+    expect(littler.played.map((it) => it.bout.round)).toEqual([1, 2, 3, 4])
+    expect(littler.average).toBeCloseTo(100.945, 3)
+    expect(littler.sets).toEqual([14, 3])
+    expect(littler.legs).toEqual([46, 24])
+    expect(t.run('Alan Soutar', t.bracket[3]!).played.map((it) => it.own.average)).toEqual([96.69, 89.35, 99.41, 91.04, 91.67])
+    expect(t.run('Alan Soutar', t.run('Alan Soutar').played[3]!.bout).played.length).toBe(4)
+    // The legs of the match that is only in the bracket are not known: then not those of the tournament either.
+    expect(t.run('Ross Smith').legs).toBe(null)
+    expect(t.run('Nobody').played).toEqual([])
+    // This evening's first match is next; of the afternoon's session, the last that was played.
+    const session = (start: string) => t.sessions.find((it) => it.start === at(start))!
+    expect(t.opening(session('2027-01-01T19:00:00Z'))!.one!.last).toBe('Humphries')
+    expect(t.opening(session('2027-01-01T12:30:00Z'))!.one!.last).toBe('Anderson')
+  })
+
+  /** During a match only the legs of each set are written down: 13:54 that day, five sets played. */
+  it('setsDuringAMatch', () => {
+    const swap = (text: string, from: string, to: string) => text.split(from).join(to)
+    let during = swap(quarters, '{{PDCFlag|Alan Soutar|avg=91.67}} || {{dart score|1|5}}', '{{PDCFlag|Alan Soutar|avg=}} || ')
+    during = swap(during, '{{PDCFlag|Ryan Joyce|avg=95.55|b=1}}', '{{PDCFlag|Ryan Joyce|avg=}}')
+    during = swap(during, '{{dart score|1|3}} || {{dart score|2|3}}', '{{dart score|1|3}} || ').split('==Draw==')[0]!
+    const b = DartsParser.worlds(2027, during, at('2027-01-01T13:55:00Z'))!.sessions.find((it) => it.start === at('2027-01-01T12:30:00Z'))!.bouts[0]!
+    expect(b.state).toBe(EventState.LIVE)
+    expect(b.sides.map((it) => it.score)).toEqual([1, 4])
+    expect(b.one!.parts).toEqual([2, 3, 1, 0, 1])
+  })
+
+  it('photosOfPlayers', () => {
+    const json = (s: string) => asObj(JSON.parse(s))
+    const found = DartsParser.photos(['Ross Smith', 'Ann Other', 'Luke Littler'], json(`{"query":{"redirects":[{"from":"Luke Littler","to":"Luke J. Littler"}],"pages":[
+      {"title":"Ross Smith","description":"Topics referred to by the same term"},
+      {"title":"Ross Smith (darts player)","description":"English darts player","pageimage":"Ross_S.jpg","thumbnail":{"source":"r.jpg"}},
+      {"title":"Ann Other","description":"Painter","pageimage":"A.jpg","thumbnail":{"source":"a.jpg"}},
+      {"title":"Luke J. Littler","description":"English darts player (born 2007)","pageimage":"L.jpg","thumbnail":{"source":"l.jpg"}}]}}`))
+    expect(Array.from(found.entries())).toEqual([['Ross Smith', ['r.jpg', 'Ross_S.jpg']], ['Luke Littler', ['l.jpg', 'L.jpg']]])
+    const credits = DartsParser.credits(json(`{"query":{"pages":[{"title":"File:Ross S.jpg","imageinfo":[{"extmetadata":{"Artist":{"value":"<a href='x'>Sandro</a> &amp; Co"},"LicenseShortName":{"value":"CC BY-SA 4.0"}}}]},{"title":"File:B.jpg","missing":true}]}}`))
+    expect(Array.from(credits.entries())).toEqual([['Ross S.jpg', ['Sandro & Co', 'CC BY-SA 4.0']]])
   })
 
   it('aSessionThatRunsLate', () => {

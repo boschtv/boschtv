@@ -593,6 +593,44 @@
     <string name="results_show">Mostrar resultados</string>
     <string name="results_hidden">Ocultos, para no revelar nada</string>
     <string name="tournament_source">Se actualiza durante el día · %1$s</string>
+    <string name="bout_after_that">Después</string>
+    <string name="bout_after">Después de %1$s</string>
+    <string name="bout_next">A continuación</string>
+    <!-- The panel about a darts match -->
+    <string name="match_overview">Resumen</string>
+    <string name="darts_sets">Sets</string>
+    <string name="darts_draw">Cuadro</string>
+    <string name="darts_averages">Promedios</string>
+    <string name="darts_average">Promedio</string>
+    <string name="darts_legs">Legs</string>
+    <string name="darts_set">Set %1$d</string>
+    <string name="darts_set_by_set">Set a set</string>
+    <string name="darts_legs_won">Legs ganados</string>
+    <string name="darts_whole_match">Todo el partido</string>
+    <string name="darts_by_round">Promedio por ronda</string>
+    <string name="darts_three">Tres dardos</string>
+    <string name="darts_tournament">Este torneo</string>
+    <string name="best_of_sets">al mejor de %1$d sets</string>
+    <string name="seed_n">Cabeza de serie %1$s</string>
+    <string name="unseeded">Sin clasificar</string>
+    <string name="to_come">Por decidir</string>
+    <string name="versus">vs</string>
+    <string name="stage_quarter_one">Cuarto de final</string>
+    <string name="stage_semi_one">Semifinal</string>
+    <string name="stage_last16">Octavos</string>
+    <string name="stage_quarter_short">Cuartos</string>
+    <string name="stage_semi_short">Semis</string>
+    <string name="stage_quarters_short">Cuartos</string>
+    <string name="stage_semis_short">Semis</string>
+    <string name="until_day">hasta el %1$s</string>
+    <string name="updated_at">Actualizado %1$s</string>
+    <string name="photos_by">Fotos: %1$s</string>
+    <string name="fact_high_lead">Un cierre de 170.</string>
+    <string name="fact_high">%1$s ha logrado el cierre más alto que existe.</string>
+    <string name="fact_high_times_lead">170, %1$d veces.</string>
+    <string name="fact_high_times">%1$s ha logrado el cierre más alto que existe %2$d veces.</string>
+    <string name="fact_nine_lead">Un leg perfecto.</string>
+    <string name="fact_nine">%1$s ha ganado un leg con nueve dardos, el mínimo posible.</string>
     <plurals name="n_wins"><item quantity="one">%d victoria</item><item quantity="other">%d victorias</item><item quantity="many">%d victorias</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d vuelta</item><item quantity="other">+%d vueltas</item><item quantity="many">+%d vueltas</item></plurals>
     <string name="match_moments">Volver a ver</string>

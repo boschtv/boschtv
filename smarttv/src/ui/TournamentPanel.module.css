@@ -67,6 +67,17 @@
   background: rgba(255, 255, 255, 0.09);
 }
 
+/* A match that opens when it is chosen: on its light card the words are dark. */
+.card[data-focused] {
+  background: var(--ink-text);
+}
+
+.card[data-focused] > * {
+  --ink-text: var(--ink-bg);
+  --ink-soft: rgba(10, 10, 36, 0.8);
+  --ink-muted: rgba(10, 10, 36, 0.55);
+}
+
 .aboutText {
   flex: 1 1 0;
   min-width: 0;

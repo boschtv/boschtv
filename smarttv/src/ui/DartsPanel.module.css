@@ -1,0 +1,362 @@
+/* DartsPanel.kt: floatingPanel(460.dp).fillMaxHeight(): the screen less the panel's 28 dp above and below. */
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 460dp;
+  height: 484dp;
+}
+
+.list {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.choice {
+  padding: 2dp 12dp 0;
+}
+
+.choiceFirst {
+  padding-top: 8dp;
+}
+
+.card {
+  padding: 3dp 24dp;
+}
+
+.line {
+  padding: 0 10dp;
+}
+
+.match {
+  padding-top: 6dp;
+}
+
+/* ---- the header -------------------------------------------------------------------------------- */
+
+.header,
+.slim {
+  position: relative;
+  flex-shrink: 0;
+  background: #11202c;
+}
+
+.header {
+  height: 136dp;
+  background: linear-gradient(100deg, #0d5a41, #11202c);
+}
+
+.slim {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 56dp;
+  padding: 0 24dp;
+  background: linear-gradient(100deg, #0d5a41, #11202c);
+}
+
+.slimTop {
+  display: flex;
+  align-items: center;
+}
+
+.badge {
+  flex-shrink: 0;
+  margin-right: 8dp;
+}
+
+.slimName,
+.name {
+  min-width: 0;
+  color: var(--ink-text);
+  font-size: 14sp;
+  font-weight: 600;
+  line-height: 18sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slimPlace,
+.seed,
+.above {
+  max-width: 100%;
+  color: var(--ink-soft);
+  font-size: 11sp;
+  font-weight: 400;
+  line-height: 15sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.photo {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 138dp;
+  overflow: hidden;
+}
+
+.photoLeft {
+  left: 0;
+  -webkit-mask-image: linear-gradient(to right, #000 52%, transparent 98%);
+  mask-image: linear-gradient(to right, #000 52%, transparent 98%);
+}
+
+.photoRight {
+  right: 0;
+  -webkit-mask-image: linear-gradient(to left, #000 52%, transparent 98%);
+  mask-image: linear-gradient(to left, #000 52%, transparent 98%);
+}
+
+.fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to bottom, rgba(16, 10, 26, 0) 54%, rgba(16, 10, 26, 0.88));
+}
+
+.initials {
+  display: block;
+  padding-top: 31dp;
+  color: rgba(255, 255, 255, 0.16);
+  font-size: 52sp;
+  font-weight: 700;
+  line-height: 56sp;
+  text-align: center;
+}
+
+.who {
+  position: absolute;
+  bottom: 10dp;
+  width: 150dp;
+}
+
+.whoLeft {
+  left: 16dp;
+}
+
+.whoRight {
+  right: 16dp;
+  text-align: right;
+}
+
+/* ---- the sets ---------------------------------------------------------------------------------- */
+
+.grid {
+  padding: 0 24dp;
+}
+
+.gridRow {
+  display: flex;
+  align-items: center;
+}
+
+.gridRow + .gridRow {
+  margin-top: 5dp;
+}
+
+.gridRow > * + * {
+  margin-left: 5dp;
+}
+
+.gridName {
+  flex-shrink: 0;
+  width: 62dp;
+  color: var(--ink-text);
+  font-size: 12sp;
+  font-weight: 600;
+  line-height: 16sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gridHead,
+.cell {
+  flex: 1 1 0%;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.gridHead {
+  color: var(--ink-muted);
+  font-size: 10sp;
+  font-weight: 400;
+  line-height: 14sp;
+}
+
+.cell {
+  height: 30dp;
+  border-radius: 8dp;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink-muted);
+  font-size: 17sp;
+  font-weight: 400;
+  line-height: 30dp;
+}
+
+.cell.many {
+  font-size: 14sp;
+}
+
+.cell.won {
+  color: #0a0a24;
+  font-weight: 700;
+}
+
+/* ---- the draw ---------------------------------------------------------------------------------- */
+
+.bracket {
+  position: relative;
+  width: 412dp;
+  height: 348dp;
+  margin-left: 24dp;
+}
+
+.bracket::before {
+  content: '';
+  display: block;
+  height: 8dp;
+}
+
+.links {
+  position: absolute;
+  left: 0;
+  top: 8dp;
+}
+
+.column {
+  position: absolute;
+  top: 12dp;
+  width: 122dp;
+  color: var(--ink-soft);
+  font-size: 11sp;
+  font-weight: 500;
+  line-height: 15sp;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Its place is counted from under the 8 dp above the draw. */
+.box {
+  position: absolute;
+  width: 122dp;
+  height: 66dp;
+  margin-top: 8dp;
+  border-radius: 11dp;
+  background: #22224f;
+  color: var(--ink-text);
+  overflow: hidden;
+}
+
+.box[data-focused] {
+  background: #f2f5fc;
+  color: #0a0a24;
+}
+
+.boxSide {
+  display: flex;
+  align-items: center;
+  height: 32dp;
+  padding: 0 8dp;
+}
+
+.boxSide.lost {
+  opacity: 0.62;
+}
+
+.rule {
+  height: 1dp;
+  margin: 0 8dp;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.box[data-focused] .rule {
+  background: rgba(10, 10, 36, 0.12);
+}
+
+.round,
+.nobody {
+  flex-shrink: 0;
+  width: 23dp;
+  height: 23dp;
+  border-radius: 50%;
+}
+
+.round {
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.box[data-focused] .round {
+  background: rgba(10, 10, 36, 0.12);
+}
+
+.nobody {
+  border: 1dp dashed rgba(255, 255, 255, 0.28);
+}
+
+.small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 9sp;
+  font-weight: 600;
+  line-height: 23dp;
+  text-align: center;
+}
+
+.box[data-focused] .small {
+  color: #0a0a24;
+}
+
+.boxName,
+.toCome {
+  flex: 1 1 0%;
+  min-width: 0;
+  margin-left: 7dp;
+  font-size: 12sp;
+  font-weight: 600;
+  line-height: 16sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lost .boxName {
+  font-weight: 400;
+}
+
+.toCome {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.boxScore,
+.boxSeed {
+  flex-shrink: 0;
+  margin-left: 7dp;
+  font-size: 12sp;
+  font-weight: 700;
+  line-height: 16sp;
+}
+
+.boxSeed {
+  color: var(--ink-muted);
+  font-size: 11sp;
+  font-weight: 400;
+}
+
+.box[data-focused] .boxSeed {
+  color: rgba(10, 10, 36, 0.6);
+}
