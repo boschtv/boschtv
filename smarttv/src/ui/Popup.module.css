@@ -1,0 +1,151 @@
+/* Popup.kt. Spacing with margins: old TVs have no flex gap. */
+.fill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+
+/* edgeToEdge(18.dp): over the padding at the sides of the panel. */
+.header { position: relative; margin: 0 -18dp; }
+
+/* fadesDown(0.35) */
+.picture {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  overflow: hidden;
+  border-radius: 22dp 22dp 0 0;
+  -webkit-mask-image: linear-gradient(to bottom, #000000 35%, transparent);
+  mask-image: linear-gradient(to bottom, #000000 35%, transparent);
+}
+
+.headerText { position: relative; padding: 0 22dp 12dp; }
+.headerTitle { font-size: 19sp; font-weight: 600; android-lines: 25sp; color: var(--ink-text); }
+.headerAbout { margin-top: 3dp; font-size: 12sp; android-lines: 16sp; color: var(--ink-soft); }
+
+.progress { display: flex; align-items: center; margin-top: 10dp; }
+.track { flex: 1 1 0; min-width: 0; height: 4dp; border-radius: 2dp; overflow: hidden; background: rgba(255, 255, 255, 0.16); }
+.bar { height: 4dp; background: var(--ink-accent); }
+.left { margin-left: 12dp; flex-shrink: 0; font-size: 11sp; line-height: 15sp; white-space: nowrap; color: var(--ink-muted); }
+
+.sign { position: absolute; right: -10dp; top: 50%; margin-top: -69dp; color: rgba(255, 255, 255, 0.2); }
+.logoBack { background: var(--ink-surface-hi); display: flex; align-items: center; justify-content: center; padding-bottom: 26dp; }
+.logo { width: 120dp; height: 60dp; }
+
+.buttons { display: flex; padding: 0 4dp 6dp; }
+.button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 56dp;
+  box-sizing: border-box;
+  padding: 0 6dp;
+  border-radius: 14dp;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink-text);
+}
+.button + .button { margin-left: 8dp; }
+.button.on { background: rgba(255, 255, 255, 0.14); }
+.buttonLabel { margin-top: 4dp; max-width: 100%; font-size: 11sp; font-weight: 500; line-height: 15sp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.button[data-focused],
+.windowButton[data-focused] { background: var(--ink-text); color: var(--ink-bg); }
+
+.after { display: flex; padding: 4dp 14dp; font-size: 12sp; line-height: 16sp; white-space: nowrap; }
+.afterSide { flex-shrink: 0; color: var(--ink-muted); }
+.afterTitle { flex: 1 1 0; min-width: 0; margin: 0 12dp; overflow: hidden; text-overflow: ellipsis; color: var(--ink-text); }
+
+/* The chips in rows, 7 dp apart: each has its gap below and to its right. */
+.chips { display: flex; flex-wrap: wrap; padding: 4dp 5dp 0 12dp; margin-bottom: -3dp; }
+.tickChip {
+  display: flex;
+  align-items: center;
+  height: 30dp;
+  box-sizing: border-box;
+  margin: 0 7dp 7dp 0;
+  padding: 0 13dp;
+  border-radius: 15dp;
+  box-shadow: inset 0 0 0 1dp rgba(255, 255, 255, 0.18);
+  font-size: 12sp;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+.tickChip.on { padding-left: 9dp; background: var(--ink-surface-hi); box-shadow: none; font-weight: 600; color: var(--ink-text); }
+.tickChip[data-focused] { background: var(--ink-text); box-shadow: none; color: var(--ink-bg); }
+.tickMark { margin-right: 5dp; }
+
+.looks { display: flex; padding: 4dp 12dp; }
+.look { flex: 1 1 0; min-width: 0; }
+.look + .look { margin-left: 8dp; }
+.screen {
+  position: relative;
+  height: 56dp;
+  border-radius: 9dp;
+  background: var(--ink-surface);
+  box-shadow: inset 0 0 0 1dp rgba(255, 255, 255, 0.14);
+  color: var(--ink-soft);
+}
+.screen.on { box-shadow: inset 0 0 0 2dp var(--ink-accent-soft); }
+.screen[data-focused] { background: var(--ink-surface-hi); box-shadow: inset 0 0 0 3dp var(--ink-text); color: var(--ink-text); }
+.miniCard { position: absolute; right: 7dp; top: 7dp; width: 36dp; border-radius: 3dp; overflow: hidden; background: var(--ink-bg); }
+.miniCardTop { height: 12dp; }
+.miniText { width: 20dp; height: 2dp; margin: 3dp; background: var(--ink-soft); }
+.miniLine { position: absolute; left: 50%; top: 7dp; width: 48dp; height: 7dp; margin-left: -24dp; border-radius: 2dp; overflow: hidden; display: flex; align-items: center; background: var(--ink-bg); }
+.miniLineLeft { width: 18dp; height: 7dp; }
+.miniLine .miniText { margin: 0 0 0 4dp; }
+.miniBell { position: absolute; left: 50%; top: 50%; margin: -10dp 0 0 -10dp; }
+.lookName { margin-top: 6dp; text-align: center; font-size: 11sp; line-height: 15sp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-muted); }
+.lookName.on { font-weight: 600; }
+.lookName.bright { color: var(--ink-text); }
+
+.middle { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
+.window { box-sizing: border-box; padding: 24dp 26dp; background-color: var(--ink-surface); }
+.windowHeader { display: flex; align-items: center; }
+.windowPicture { flex-shrink: 0; margin-right: 14dp; }
+.windowText { flex: 1 1 0; min-width: 0; }
+.windowTitle { font-size: 18sp; font-weight: 600; android-lines: 24sp; color: var(--ink-text); }
+.windowAbout { margin-top: 3dp; font-size: 12sp; android-lines: 16sp; color: var(--ink-soft); }
+.windowIcon { width: 42dp; height: 42dp; border-radius: 50%; background: var(--ink-surface-hi); display: flex; align-items: center; justify-content: center; color: var(--ink-accent-soft); }
+
+.lists { display: flex; margin-top: 18dp; }
+.listed { flex: 1 1 0; min-width: 0; }
+.listed + .listed { margin-left: 20dp; }
+.listedHeading { color: var(--ink-muted); }
+.listedLine { display: flex; align-items: center; margin-top: 7dp; }
+.listedIcon { margin-right: 9dp; }
+.goes .listedIcon { color: #ff8a8e; }
+.stays .listedIcon { color: var(--ink-accent-soft); }
+.listedText { min-width: 0; font-size: 12sp; line-height: 16sp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-text); }
+
+.answers { display: flex; margin-top: 22dp; }
+.answers > * { flex: 1 1 0; min-width: 0; }
+.answers > * + * { margin-left: 10dp; }
+.answersDown { margin-top: 20dp; }
+.answersDown > * + * { margin-top: 8dp; }
+.windowButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 38dp;
+  box-sizing: border-box;
+  padding: 0 14dp;
+  border-radius: 12dp;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-text);
+}
+.windowButton.primary { background: var(--ink-accent); }
+.windowButton.red { color: #ff8a8e; }
+.windowButton.primary[data-focused] { background: var(--ink-text); }
+.windowButton.red[data-focused] { color: #b3261e; }
+.windowButtonText { font-size: 13sp; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The update window: what is new, and how far the download is. */
+.news { margin-top: 18dp; }
+.newsLine { display: flex; }
+.newsLine + .newsLine { margin-top: 9dp; }
+.newsIcon { margin-right: 10dp; color: var(--ink-accent-soft); }
+.newsText { flex: 1 1 0; min-width: 0; font-size: 12sp; android-lines: 16sp; color: var(--ink-text); }
+.download { margin-top: 20dp; height: 6dp; border-radius: 3dp; overflow: hidden; background: rgba(255, 255, 255, 0.16); }
+.downloaded { height: 6dp; border-radius: 3dp; background: var(--ink-accent); }
+
+/* The switch under the little screens (Modifier.padding(top = 10.dp)). */
+.apart { padding-top: 10dp; }

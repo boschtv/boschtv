@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import { HouseholdSetup } from '../../data/household/Setup'
 import { useFocusRequester } from '../../kit/focus/react'
-import { useFlow, useLaunched, useScope } from '../../kit/hooks'
+import { FocusRequester } from '../../kit/focus/engine'
+import { useConst, useFlow, useLaunched, useScope } from '../../kit/hooks'
 import { Pill, useContainer } from '../Components'
+import { Questions, WindowIcon } from '../Popup'
 import { t } from '../Texts'
 import { SetupSteps } from './SetupSteps'
 import { stateText, useDevices } from './useDevices'
@@ -14,9 +16,15 @@ export function DevicesSection(p: { time: (ms: number) => string; date: (ms: num
   const scope = useScope()
   const m = useDevices()
   const [setup, setSetup] = useState<HouseholdSetup | null>(null)
-  /** The button to press again: 'stop', 'erase' or a device. */
-  const [sure, setSure] = useState<string | null>(null)
   const top = useFocusRequester()
+  const stop = useFocusRequester()
+  /** Each device's own button, for when the answer is no. */
+  const buttons = useConst(() => new Map<string, FocusRequester>())
+  const buttonOf = (id: string): FocusRequester => {
+    const r = buttons.get(id) ?? new FocusRequester()
+    buttons.set(id, r)
+    return r
+  }
   /** Stopped here: the page is about to become the one that offers it. */
   const leaving = useRef(false)
 
@@ -60,12 +68,25 @@ export function DevicesSection(p: { time: (ms: number) => string; date: (ms: num
     leaving.current = true
     run()
   }
-  const twice = (what: string, run: () => void) => () => {
-    if (sure === what) {
-      setSure(null)
-      run()
-    } else setSure(what)
-  }
+  const askRemove = (id: string, name: string, onYes: () => void) =>
+    Questions.ask({
+      title: t('remove_named', name) + '?',
+      about: t('remove_device_hint'),
+      picture: <WindowIcon icon="Devices" />,
+      back: buttonOf(id),
+      answers: [{ label: t('remove_named', name), onYes }],
+    })
+  const askStop = () =>
+    Questions.ask({
+      title: t('stop_syncing') + '?',
+      about: t('devices_keep'),
+      picture: <WindowIcon icon="Devices" />,
+      back: stop,
+      answers: [
+        { label: t('devices_stop'), onYes: leave(m.stop) },
+        { label: t('devices_erase'), onYes: leave(m.erase) },
+      ],
+    })
   return (
     <>
       <span className={'text-titleMedium lines ' + css.max640 + ' ' + (m.state.problem === null ? css.muted : css.accentSoft)}>{line}</span>
@@ -75,7 +96,7 @@ export function DevicesSection(p: { time: (ms: number) => string; date: (ms: num
             <div className={'text-titleMedium ' + css.text}>{d.name ?? 'BoschTV'}</div>
             <div className={'text-bodyMedium ' + css.muted}>{d.me ? t('devices_this') : t('devices_last_used', p.date(d.used))}</div>
           </div>
-          {d.me ? null : <Pill text={t(sure === d.id ? 'sure_again' : 'devices_remove')} onClick={twice(d.id, andGo(() => m.remove(d)))} selected primary={sure === d.id} />}
+          {d.me ? null : <Pill text={t('devices_remove')} onClick={() => askRemove(d.id, d.name ?? 'BoschTV', andGo(() => m.remove(d)))} focus={{ requester: buttonOf(d.id) }} selected />}
         </div>
       ))}
       <span className={'text-bodyMedium lines ' + css.muted + ' ' + css.max640}>{t('devices_add_hint')}</span>
@@ -88,11 +109,8 @@ export function DevicesSection(p: { time: (ms: number) => string; date: (ms: num
       ) : null}
       <Pill text={t('devices_new_code')} onClick={m.makeCode} selected focus={{ requester: top }} />
       <span className={'text-bodyMedium lines ' + css.muted + ' ' + css.max640}>{t('devices_new_code_hint')}</span>
-      <div className={css.choices}>
-        <Pill text={t(sure === 'stop' ? 'sure_again' : 'devices_stop')} onClick={twice('stop', leave(m.stop))} selected primary={sure === 'stop'} />
-        <Pill text={t(sure === 'erase' ? 'sure_again' : 'devices_erase')} onClick={twice('erase', leave(m.erase))} selected primary={sure === 'erase'} />
-      </div>
-      <span className={'text-bodyMedium lines ' + css.muted}>{t('devices_keep')}</span>
+      <Pill text={t('stop_syncing')} onClick={askStop} focus={{ requester: stop }} selected />
+      <span className={'text-bodyMedium lines ' + css.muted}>{t('stop_syncing_hint')}</span>
     </>
   )
 }

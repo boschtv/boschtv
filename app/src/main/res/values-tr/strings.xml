@@ -679,6 +679,18 @@
     <string name="alerts_winner">Kazanan</string>
     <string name="alerts_no_score">Skor olmadan</string>
     <string name="alerts_no_score_detail">Ne olduğunu söyler, skoru söylemez</string>
+    <string name="popup_after">Bundan sonra</string>
+    <string name="popup_goes">Silinir</string>
+    <string name="popup_stays">Kalır</string>
+    <string name="clear_seen">İzlenenler</string>
+    <string name="clear_stats">İstatistikler</string>
+    <string name="clear_about">Tüm cihazlarda. Bu işlem geri alınamaz.</string>
+    <string name="info_short">Bilgi</string>
+    <string name="alerts_short">Bildirimler</string>
+    <string name="alerts_short_card">Kart</string>
+    <string name="alerts_short_line">Küçük satır</string>
+    <string name="seconds_buffer">%1$d sn tampon</string>
+    <string name="profiles_short">Profiller</string>
     <string name="alerts_scores_hidden">Skorlar Ayarlar\'da gizli; goller, kırmızı kartlar ve kazananlar bildirilmez.</string>
     <string name="alerts_how">Nasıl görünsün</string>
     <string name="alerts_card">Köşede kart</string>
@@ -884,7 +896,6 @@
     <string name="log_out_sure">Bu cihazda çıkış yapılsın mı?</string>
     <string name="log_out_keeps">Profiller, geçmiş ve Listem bir sonraki girişin için kalır.</string>
     <string name="clear_sure">%1$s için geçmiş silinsin mi?</string>
-    <string name="clear_what">İzlemeye devam et, izlenenler ve bu profilin istatistikleri her cihazdan silinir. Listem kalır.</string>
     <string name="share_same">Aynı profiller ve geçmiş</string>
     <string name="more">Daha fazla</string>
     <string name="remove_device_hint">Kendi profillerini ve geçmişini korur ama artık paylaşmaz.</string>

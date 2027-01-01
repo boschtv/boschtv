@@ -157,14 +157,14 @@ test('holding OK opens the tile menu; About this show opens the programme page, 
   await expect(page.getByTestId('menu-line').first()).toContainText('Watch')
   await page.screenshot({ path: `${SHOTS}menu.png` })
   // Favourite channel switches and stays in the panel.
-  const fav = page.getByTestId('menu-line').filter({ hasText: 'Favorite channel' })
+  const fav = page.getByTestId('menu-line').filter({ hasText: 'Favorite' })
   await expect(fav).toHaveCount(1)
-  const about = page.getByTestId('menu-line').filter({ hasText: 'About this' })
+  const about = page.getByTestId('menu-line').filter({ hasText: 'About' })
   await expect(about).toHaveCount(1)
-  // Down to "About this show" and OK.
+  // The buttons stand side by side: right to "About" and OK.
   const n = await page.getByTestId('menu-line').count()
-  const aboutAt = await page.getByTestId('menu-line').evaluateAll((els) => els.findIndex((e) => (e.textContent ?? '').indexOf('About this') >= 0))
-  for (let i = 0; i < aboutAt; i++) await page.keyboard.press('ArrowDown')
+  const aboutAt = await page.getByTestId('menu-line').evaluateAll((els) => els.findIndex((e) => (e.textContent ?? '').indexOf('About') >= 0))
+  for (let i = 0; i < aboutAt; i++) await page.keyboard.press('ArrowRight')
   expect(n).toBeGreaterThan(aboutAt)
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('programme-page')).toBeVisible()

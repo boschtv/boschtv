@@ -54,6 +54,8 @@ import {
   WithPivot,
 } from './Components'
 import { SidePanel } from './Notifications'
+import { PanelButtons, PictureHeader } from './Popup'
+import popup from './Popup.module.css'
 import { BrowseArgs, type Nav } from './Home'
 import { TintLayer, TitleOrLogo, useDrift, useTint } from './HeroArt'
 import { TitleQuery } from '../data/Catalog'
@@ -671,27 +673,42 @@ function EpisodeMenu(p: { e: EpisodeEntity; watched: boolean; onPlay: () => void
   const c = useContainer()
   const first = useFocusRequester()
   return (
-    <SidePanel title={e.number + '. ' + e.name} onDone={p.onDone} subtitle={t('season_n', e.season)} first={first} icon="List">
-      <ChoiceRow
-        text={t('play')}
-        selected={false}
-        onClick={() => {
-          p.onDone()
-          p.onPlay()
-        }}
-        focus={{ requester: first }}
-        icon="PlayArrow"
-        opens
-      />
-      <ChoiceRow
-        text={t(watched ? 'mark_not_watched' : 'mark_watched')}
-        selected={false}
-        onClick={() => {
-          c.scope.launch(() => (watched ? c.library.markNotWatched(e) : c.library.markWatched(e)))
-          p.onDone()
-        }}
-        icon={watched ? 'Replay' : 'Check'}
-      />
+    <SidePanel
+      title={e.number + '. ' + e.name}
+      onDone={p.onDone}
+      first={first}
+      header={
+        <PictureHeader
+          title={e.number + '. ' + e.name}
+          subtitle={[t('season_n', e.season), e.durationSecs > 0 ? duration(e.durationSecs) : null].filter((it) => it !== null).join(' · ')}
+          picture={e.image ? <Image src={e.image} scale="crop" className={popup.fill} /> : null}
+        />
+      }
+    >
+      {[
+        <PanelButtons
+          key="buttons"
+          first={first}
+          buttons={[
+            {
+              label: t('play'),
+              icon: 'PlayArrow',
+              onClick: () => {
+                p.onDone()
+                p.onPlay()
+              },
+            },
+            {
+              label: t(watched ? 'mark_not_watched' : 'mark_watched'),
+              icon: watched ? 'Replay' : 'Check',
+              onClick: () => {
+                c.scope.launch(() => (watched ? c.library.markNotWatched(e) : c.library.markWatched(e)))
+                p.onDone()
+              },
+            },
+          ]}
+        />,
+      ]}
     </SidePanel>
   )
 }

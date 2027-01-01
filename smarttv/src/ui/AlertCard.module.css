@@ -24,6 +24,43 @@
   bottom: 0;
 }
 
+/* fadesDown(0.45) */
+.fades {
+  -webkit-mask-image: linear-gradient(to bottom, #000000 45%, transparent);
+  mask-image: linear-gradient(to bottom, #000000 45%, transparent);
+}
+
+/* ClubsHeader: up to the edges of a panel (18 dp of padding), 124 dp high with 6 dp under it. */
+.header {
+  position: relative;
+  height: 124dp;
+  margin: 0 -18dp 6dp;
+  overflow: hidden;
+  border-radius: 22dp 22dp 0 0;
+}
+
+.headerMiddle {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 140dp;
+  margin-left: -70dp;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-text);
+}
+
+.headerLine {
+  width: 100%;
+  font-size: 12sp;
+  android-lines: 16sp;
+  text-align: center;
+  opacity: 0.85;
+}
+
 /* A crest once more, 190 dp at 10 % (on a box: a picture sets its own opacity). */
 .faint {
   position: absolute;

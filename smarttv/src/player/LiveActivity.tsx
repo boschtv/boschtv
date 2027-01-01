@@ -64,6 +64,8 @@ import { TournamentPanel } from '../ui/TournamentPanel'
 import { MomentsPanel } from '../ui/Moments'
 import { LiveSearchPanel } from '../ui/LiveSearch'
 import { NotificationsPanel } from '../ui/Notifications'
+import { AfterLine, LogoPicture, PictureHeader } from '../ui/Popup'
+import popup from '../ui/Popup.module.css'
 import { ProgrammePage } from '../ui/ProgrammePage'
 import { SymIcon, type Sym } from '../ui/Sym'
 import { t } from '../ui/Texts'
@@ -1842,43 +1844,46 @@ function InfoPanel(p: { s: LiveState; unknownKey: MutableStateFlow<string | null
   const st = useFlow(s.stats)
   const unknownKey = useFlow(p.unknownKey)
   const pr = replay ?? firstOrNull(programmes)
+  const chips = [
+    version?.label ?? null,
+    st !== null && st.height > 0 ? `${st.height}p` : null,
+    st !== null && st.fps > 0 ? `${st.fps.toFixed(0)} fps` : null,
+    st?.videoCodec ?? null,
+    st !== null && st.bitrate > 0 ? `${(st.bitrate / 1_000_000).toFixed(1)} Mbit/s` : null,
+    st?.audio ?? null,
+    st !== null ? t('seconds_buffer', Math.trunc(st.buffered / 1000)) : null,
+  ].filter((it, i, l): it is string => it !== null && it.trim() !== '' && l.indexOf(it) === i)
+  // Only when something was wrong: what, for a question about it.
   const lines: Array<[string, string]> = []
-  if (version !== null) lines.push([t('version'), [version.label, version.copy.name].filter((it, i, l) => l.indexOf(it) === i).join(' · ')])
-  if (st !== null && st.height > 0) lines.push([t('picture'), [`${st.width}×${st.height}`, st.fps > 0 ? `${st.fps.toFixed(0)} fps` : null, st.videoCodec].filter((it) => it !== null).join(' · ')])
-  if (st !== null && st.bitrate > 0) lines.push([t('bitrate'), `${(st.bitrate / 1_000_000).toFixed(1)} Mbit/s`])
-  if (st?.audio) lines.push([t('sound'), st.audio])
-  if (st !== null) lines.push([t('buffer'), t('seconds_n', Math.trunc(st.buffered / 1000))])
+  if (version !== null && version.copy.name !== ch?.name) lines.push([t('version'), version.copy.name])
   if (st !== null && st.stalls > 0) lines.push([t('stalls'), `${st.stalls}`])
   if (unknownKey !== null) lines.push([t('last_unknown_key'), unknownKey])
-  const next = programmes[1]
+  const next = pr !== null ? programmes.find((it) => it.start >= pr.stop - 60_000) : undefined
+  const about =
+    pr === null
+      ? t('no_guide_channel')
+      : [[ch?.number != null ? String(ch.number) : null, ch?.name].filter((it) => !!it).join(' '), `${dayTime(pr.start)} – ${hm(pr.stop)}`, pr.episode, pr.subtitle].filter((it) => !!it).join(' · ')
+  const picture = pr?.image ? <GuideImage url={pr.image} wide width={800} className={popup.fill} /> : ch?.logo ? <LogoPicture url={ch.logo} /> : null
   return (
     <FocusGroup className={floatingPanel + ' ' + css.infoPanel} focus={floatingPanelFocus} data-testid="live-info">
       {/* The list itself holds the remote (focusRequester on the LazyColumn). */}
       <Focusable className={css.frame} focus={{ requester: first }} />
       <div className={css.infoLines}>
-        <div className={'text-labelLarge ' + css.accentSoft + ' ' + css.spaces}>{[ch?.number !== undefined ? String(ch.number) : null, ch?.name].filter((it) => !!it).join('  ').toUpperCase()}</div>
-        {pr !== null ? (
-          <>
-            <div className={'text-headlineSmall lines'}>{pr.title}</div>
-            <div className={'text-titleSmall lines ' + css.soft + ' ' + css.spaces}>
-              {[`${dayTime(pr.start)} – ${hm(pr.stop)}`, pr.episode, pr.subtitle, pr.categories?.split('|').join(', ') ?? null, pr.year !== null ? String(pr.year) : null]
-                .filter((it) => it !== null)
-                .join('  ·  ')}
-            </div>
-            {pr.image ? <GuideImage url={pr.image} wide width={640} className={css.infoImage} /> : null}
-            {pr.description !== null ? <div className={'text-bodyMedium lines ' + css.soft}>{pr.description}</div> : null}
-            {next !== undefined ? <div className={'text-titleSmall lines ' + css.muted}>{t('up_next', hm(next.start), next.title)}</div> : null}
-          </>
-        ) : (
-          <div className={'text-titleMedium ' + css.muted}>{t('no_guide_channel')}</div>
-        )}
-        <div className={'text-titleMedium ' + css.stream}>{t('stream')}</div>
+        <PictureHeader title={pr?.title ?? ch?.name ?? ''} subtitle={about} start={pr?.start} stop={pr?.stop} height={pr?.image ? 210 : 110} picture={picture} />
+        {pr !== null && pr.description !== null ? <Lines max={8} className={css.infoText}>{pr.description}</Lines> : null}
+        <div className={css.infoChips}>
+          {chips.map((it) => (
+            <div key={it} className={css.infoChip} data-testid="info-line"><Tag text={it} /></div>
+          ))}
+        </div>
         {lines.map(([k, v]) => (
-          <div key={k} className={css.infoRow} data-testid="info-line">
-            <span className={'text-bodyMedium ' + css.muted + ' ' + css.infoKey}>{k}</span>
-            <span className={'text-bodyMedium'}>{v}</span>
+          <div key={k} className={css.infoRow}>
+            <span className={css.muted + ' ' + css.infoKey}>{k}</span>
+            <span>{v}</span>
           </div>
         ))}
+        {next !== undefined ? <PanelSection text={t('popup_after')} /> : null}
+        {next !== undefined ? <AfterLine p={next} /> : null}
       </div>
     </FocusGroup>
   )

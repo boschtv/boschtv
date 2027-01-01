@@ -679,6 +679,18 @@
     <string name="alerts_winner">De winnaar</string>
     <string name="alerts_no_score">Zonder de stand</string>
     <string name="alerts_no_score_detail">Zegt wat er gebeurt, niet hoe het staat</string>
+    <string name="popup_after">Hierna</string>
+    <string name="popup_goes">Verdwijnt</string>
+    <string name="popup_stays">Blijft</string>
+    <string name="clear_seen">Wat er gekeken is</string>
+    <string name="clear_stats">Cijfers</string>
+    <string name="clear_about">Op elk apparaat. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="info_short">Info</string>
+    <string name="alerts_short">Meldingen</string>
+    <string name="alerts_short_card">Kaart</string>
+    <string name="alerts_short_line">Kleine regel</string>
+    <string name="seconds_buffer">%1$d s buffer</string>
+    <string name="profiles_short">Profielen</string>
     <string name="alerts_scores_hidden">Scores zijn verborgen bij Instellingen, dus doelpunten, rode kaarten en winnaars worden niet gemeld.</string>
     <string name="alerts_how">Hoe je het ziet</string>
     <string name="alerts_card">Kaartje in de hoek</string>
@@ -884,7 +896,6 @@
     <string name="log_out_sure">Uitloggen op dit apparaat?</string>
     <string name="log_out_keeps">Profielen, geschiedenis en Mijn lijst blijven bewaard voor als je weer inlogt.</string>
     <string name="clear_sure">Geschiedenis van %1$s wissen?</string>
-    <string name="clear_what">Verder kijken, wat gezien is en de cijfers van dit profiel verdwijnen, op elk apparaat. Mijn lijst blijft.</string>
     <string name="share_same">Dezelfde profielen en geschiedenis</string>
     <string name="more">Meer</string>
     <string name="remove_device_hint">Het houdt zijn eigen profielen en geschiedenis, maar deelt ze niet meer.</string>

@@ -679,6 +679,18 @@
     <string name="alerts_winner">El ganador</string>
     <string name="alerts_no_score">Sin el resultado</string>
     <string name="alerts_no_score_detail">Dice qué pasa, no cómo va el partido</string>
+    <string name="popup_after">Después</string>
+    <string name="popup_goes">Se borra</string>
+    <string name="popup_stays">Se queda</string>
+    <string name="clear_seen">Lo que se ha visto</string>
+    <string name="clear_stats">Cifras</string>
+    <string name="clear_about">En todos los dispositivos. No se puede deshacer.</string>
+    <string name="info_short">Info</string>
+    <string name="alerts_short">Avisos</string>
+    <string name="alerts_short_card">Tarjeta</string>
+    <string name="alerts_short_line">Línea pequeña</string>
+    <string name="seconds_buffer">%1$d s de búfer</string>
+    <string name="profiles_short">Perfiles</string>
     <string name="alerts_scores_hidden">Los resultados están ocultos en Ajustes: no se avisa de goles, tarjetas rojas ni ganadores.</string>
     <string name="alerts_how">Cómo se muestra</string>
     <string name="alerts_card">Tarjeta en la esquina</string>
@@ -884,7 +896,6 @@
     <string name="log_out_sure">¿Cerrar sesión en este dispositivo?</string>
     <string name="log_out_keeps">Perfiles, historial y Mi lista se quedan para la próxima vez.</string>
     <string name="clear_sure">¿Borrar el historial de %1$s?</string>
-    <string name="clear_what">Seguir viendo, lo visto y las cifras de este perfil se borran en todos los dispositivos. Mi lista se queda.</string>
     <string name="share_same">Los mismos perfiles e historial</string>
     <string name="more">Más</string>
     <string name="remove_device_hint">Conserva sus perfiles e historial, pero ya no los comparte.</string>

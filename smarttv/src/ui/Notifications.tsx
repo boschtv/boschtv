@@ -43,6 +43,8 @@ export function SidePanel(p: {
   /** The first and last lines: with both, Up on the first goes to the last and Down on the last to the first. */
   top?: FocusRequester | null
   last?: FocusRequester | null
+  /** In place of the title and subtitle: a picture with the title over it (PictureHeader, ClubsHeader), up to the edges of the panel. */
+  header?: ReactNode
   children: ReactNode[]
 }): JSX.Element {
   const frame = useFocusRequester()
@@ -55,7 +57,8 @@ export function SidePanel(p: {
   const frameFocus = useConst(() => ({ requester: frame, canFocus: true }))
   const state = useConst(() => new LazyListState())
   const scope = useScope()
-  const header = 1
+  const above = 1
+  const header = p.header ?? null
   useEffect(() => {
     // Until its lines are there the panel itself holds the focus, so nothing underneath moves.
     if (!ready) {
@@ -63,7 +66,7 @@ export function SidePanel(p: {
       frame.requestFocus()
       return
     }
-    if (startAt > 0) state.scrollToItem(Math.max(startAt + header - 2, 0))
+    if (startAt > 0) state.scrollToItem(Math.max(startAt + above - 2, 0))
     const timer = setTimeout(() => {
       if (first.requestFocus()) frameFocus.canFocus = false
       else {
@@ -89,7 +92,7 @@ export function SidePanel(p: {
     })
     return true
   }
-  const items: ReactNode[] = [<PanelHeader key="header" title={p.title} subtitle={p.subtitle} />]
+  const items: ReactNode[] = [header !== null ? <div key="header">{header}</div> : <PanelHeader key="header" title={p.title} subtitle={p.subtitle} />]
   p.children.forEach((c) => items.push(c))
   return (
     <PanelOver onDone={p.onDone} keys={keys}>
@@ -102,9 +105,9 @@ export function SidePanel(p: {
             const k = (items[i] as { key?: string | number | null } | null)?.key
             return k === undefined || k === null ? i : k
           }}
-          itemSize={(i) => (i === 0 ? 40 : 34)}
+          itemSize={(i) => (i === 0 ? (header !== null ? 150 : 40) : 34)}
           spacing={3}
-          contentPadding={{ start: 18, end: 18, top: 22, bottom: 22 }}
+          contentPadding={{ start: 18, end: 18, top: header !== null ? 0 : 22, bottom: 22 }}
           className={css.lines}
         >
           {(i) => items[i]}

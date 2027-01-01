@@ -679,6 +679,18 @@
     <string name="alerts_winner">Der Sieger</string>
     <string name="alerts_no_score">Ohne den Spielstand</string>
     <string name="alerts_no_score_detail">Sagt, was passiert, nicht wie es steht</string>
+    <string name="popup_after">Danach</string>
+    <string name="popup_goes">Wird gelöscht</string>
+    <string name="popup_stays">Bleibt</string>
+    <string name="clear_seen">Was gesehen wurde</string>
+    <string name="clear_stats">Statistiken</string>
+    <string name="clear_about">Auf allen Geräten. Das lässt sich nicht rückgängig machen.</string>
+    <string name="info_short">Info</string>
+    <string name="alerts_short">Hinweise</string>
+    <string name="alerts_short_card">Karte</string>
+    <string name="alerts_short_line">Kleine Zeile</string>
+    <string name="seconds_buffer">%1$d s Puffer</string>
+    <string name="profiles_short">Profile</string>
     <string name="alerts_scores_hidden">Ergebnisse sind in den Einstellungen ausgeblendet, daher werden Tore, Rote Karten und Sieger nicht gemeldet.</string>
     <string name="alerts_how">So wird es angezeigt</string>
     <string name="alerts_card">Karte in der Ecke</string>
@@ -884,7 +896,6 @@
     <string name="log_out_sure">Auf diesem Gerät abmelden?</string>
     <string name="log_out_keeps">Profile, Verlauf und Meine Liste bleiben für die nächste Anmeldung erhalten.</string>
     <string name="clear_sure">Verlauf von %1$s löschen?</string>
-    <string name="clear_what">Weiterschauen, Gesehenes und die Statistik dieses Profils verschwinden, auf jedem Gerät. Meine Liste bleibt.</string>
     <string name="share_same">Dieselben Profile und derselbe Verlauf</string>
     <string name="more">Mehr</string>
     <string name="remove_device_hint">Es behält seine Profile und seinen Verlauf, teilt sie aber nicht mehr.</string>

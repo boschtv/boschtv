@@ -294,6 +294,25 @@ test('alert toast at the top, over a film', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+/** Walks with the arrows to [id]: the chips stand in rows, as many as fit. */
+async function walkTo(page: Page, id: string) {
+  for (let i = 0; i < 14; i++) {
+    const key = await page.evaluate((to) => {
+      const at = document.querySelector('[data-focused]')!.getBoundingClientRect()
+      const el = document.querySelector('[data-testid="' + to + '"]')!
+      if (el.hasAttribute('data-focused')) return null
+      const b = el.getBoundingClientRect()
+      if (b.top > at.bottom - 4) return 'ArrowDown'
+      if (b.bottom < at.top + 4) return 'ArrowUp'
+      return b.left > at.left ? 'ArrowRight' : 'ArrowLeft'
+    }, id)
+    if (key === null) return
+    await page.keyboard.press(key)
+    await page.waitForTimeout(120)
+  }
+  throw new Error('not reached: ' + id)
+}
+
 test('alerts for a match: OK switches them on and opens what to tell and how, Back closes', async ({ page }) => {
   const errors: string[] = []
   await open(page, 'alert-panel', errors)
@@ -309,10 +328,10 @@ test('alerts for a match: OK switches them on and opens what to tell and how, Ba
   for (const id of ['alert-on', 'alert-START', 'alert-GOALS', 'alert-RED_CARDS', 'alert-HALF_TIME', 'alert-END', 'alert-CARD']) expect(await on(id)).toBe(true)
   for (const id of ['alert-score', 'alert-LINE', 'alert-LIST']) expect(await on(id)).toBe(false)
   // Down to half time, off; on to the small line.
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
+  await walkTo(page, 'alert-HALF_TIME')
   await page.keyboard.press('Enter')
   await expect.poll(() => on('alert-HALF_TIME')).toBe(false)
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown')
+  await walkTo(page, 'alert-LINE')
   await page.keyboard.press('Enter')
   await expect.poll(() => on('alert-LINE')).toBe(true)
   expect(await on('alert-CARD')).toBe(false)

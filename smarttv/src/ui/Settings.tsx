@@ -12,13 +12,15 @@ import { SignIn, type Quota } from '../data/OnlineSubtitles'
 import { SyncFailed, SyncRunning } from '../data/Sync'
 import { BuildConfig } from '../BuildConfig'
 import { FocusRequester } from '../kit/focus/engine'
-import { FocusGroup } from '../kit/focus/react'
+import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { useConst, useFlow, useLaunched, useLatest, useScope } from '../kit/hooks'
 import { VerticalScroll } from '../kit/scroll'
 import { CountryChoices, LanguageChoices } from './Choices'
 import { Pill, Tile, useContainer } from './Components'
 import { Field } from './Login'
 import { DevicesSection } from './household/DevicesSection'
+import { Questions, WindowIcon } from './Popup'
+import { Avatar } from './Profiles'
 import { Sym } from './Sym'
 import { LANGS } from '../gen/strings'
 import { LANGUAGE_NAMES, Texts, plural, t, type StringKey } from './Texts'
@@ -62,7 +64,6 @@ export function SettingsScreen(p: { focus: FocusRequester }): JSX.Element {
   const c = useContainer()
   const scope = useScope()
   const [note, setNote] = useState<string | null>(null)
-  const [confirmLogout, setConfirmLogout] = useState(false)
   const setContent = (next: ContentPrefs) =>
     scope.launch(async () => {
       await c.prefs.saveContent(next)
@@ -114,7 +115,7 @@ export function SettingsScreen(p: { focus: FocusRequester }): JSX.Element {
           {section === 'PLAYBACK' ? <PlaybackSection /> : null}
           {section === 'SUBTITLES' ? <OnlineSubtitlesSettings /> : null}
           {section === 'LANGUAGE' ? <LanguageSection /> : null}
-          {section === 'DATA' ? <DataSection note={note} setNote={setNote} confirmLogout={confirmLogout} setConfirmLogout={setConfirmLogout} /> : null}
+          {section === 'DATA' ? <DataSection note={note} setNote={setNote} /> : null}
           {section === 'APP' ? <AppSection /> : null}
         </div>
       </VerticalScroll>
@@ -294,30 +295,53 @@ function LanguageSection(): JSX.Element {
   )
 }
 
-function DataSection(p: { note: string | null; setNote: (n: string | null) => void; confirmLogout: boolean; setConfirmLogout: (b: boolean) => void }): JSX.Element {
+function DataSection(p: { note: string | null; setNote: (n: string | null) => void }): JSX.Element {
   const c = useContainer()
   const scope = useScope()
+  const profile = useFlow(c.profiles.active)
+  const history = useFocusRequester()
+  const out = useFocusRequester()
   return (
     <>
       <div className={css.buttons}>
         <Pill
           text={t('clear_history')}
           onClick={() =>
-            scope.launch(async () => {
-              await c.library.clearHistory()
-              p.setNote(t('history_cleared'))
+            Questions.ask({
+              title: t('clear_sure', profile?.name ?? ''),
+              about: t('clear_about'),
+              goes: [t('continue_watching'), t('clear_seen'), t('clear_stats')],
+              stays: [t('tab_my_list')],
+              picture: profile !== null ? <Avatar avatar={profile.avatar} color={profile.color} size={42} name={profile.name} /> : <WindowIcon icon="History" />,
+              back: history,
+              answers: [{
+                label: t('clear_history'),
+                onYes: () => {
+                  history.requestFocus()
+                  scope.launch(async () => {
+                    await c.library.clearHistory()
+                    p.setNote(t('history_cleared'))
+                  })
+                },
+              }],
             })
           }
+          focus={{ requester: history }}
           selected
         />
         <Pill
-          text={p.confirmLogout ? t('sure_again') : t('log_out')}
-          onClick={() => {
-            if (p.confirmLogout) scope.launch(async () => c.logout())
-            else p.setConfirmLogout(true)
-          }}
+          text={t('log_out')}
+          onClick={() =>
+            Questions.ask({
+              title: t('log_out_sure'),
+              about: t('log_out_keeps'),
+              picture: <WindowIcon icon="Devices" />,
+              back: out,
+              answers: [{ label: t('log_out'), onYes: () => void scope.launch(async () => c.logout()) }],
+            })
+          }
+          focus={{ requester: out }}
           selected
-          primary={p.confirmLogout}
         />
       </div>
       {p.note !== null ? <span className={'text-titleMedium ' + css.accentSoft + ' ' + css.note}>{p.note}</span> : null}

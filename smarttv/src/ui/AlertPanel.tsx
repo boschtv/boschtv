@@ -11,13 +11,17 @@ import { SportTile } from '../data/sport/SportTile'
 import { activities, useActivity } from '../kit/activity'
 import { MutableStateFlow } from '../kit/flow'
 import type { FocusRequester } from '../kit/focus/engine'
-import { useFocusRequester } from '../kit/focus/react'
+import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { useFlow, useScope } from '../kit/hooks'
 import { substringAfter, substringBefore } from '../kit/strings'
 import type { StringKey } from '../gen/strings'
+import { clubColours, ClubsHeader, startOrScore } from './AlertCard'
 import { ChoiceRow } from './components/Basics'
 import { useContainer } from './Components'
+import { useScoreShown } from './LiveHome'
 import { panelHeading, panelNote, SidePanel } from './Notifications'
+import { LookScreens, PictureHeader, PLAIN_COLOURS, SportPicture, TickChip } from './Popup'
+import popup from './Popup.module.css'
 import { t } from './Texts'
 
 /** The alert ([key], [until], [event], [name] and [kind] as for AlertBell); [back] gets the remote when the panel closes. */
@@ -92,9 +96,18 @@ function Panel(p: { s: AlertShown }): JSX.Element {
       testId="alert-on"
     />,
   ]
+  const e = s.event
+  const visible = useScoreShown(e)
+  const sides = e !== null && e.home !== null && e.away !== null ? { one: e.home, two: e.away } : null
+  const line = s.name !== null && subtitle !== null ? substringBefore(subtitle, ' · ') : subtitle
+  const header =
+    e !== null && sides !== null ? <ClubsHeader one={sides.one} two={sides.two} large={startOrScore(e, visible)} line={line} />
+    : sport !== null ? <PictureHeader title={title} subtitle={subtitle} height={110} picture={<SportPicture kind={sport} />} />
+    : null
+  const colours = sides !== null ? clubColours(sides.one, sides.two, null) : null
   return (
-    <SidePanel title={title} onDone={close} subtitle={subtitle} first={first}>
-      {on ? lines.concat(alertChoiceLines(choices.get(s.key) ?? new AlertChoice(), sport, hidden, (it) => void scope.launch(() => c.alerts.choose(s.key, it)))) : lines}
+    <SidePanel title={title} onDone={close} subtitle={subtitle} first={first} header={header}>
+      {on ? lines.concat(alertChoiceLines(choices.get(s.key) ?? new AlertChoice(), sport, hidden, colours, (it) => void scope.launch(() => c.alerts.choose(s.key, it)))) : lines}
     </SidePanel>
   )
 }
@@ -105,21 +118,27 @@ export const LOOK_TEXTS: { readonly [k in AlertLook]: readonly [StringKey, Strin
   LIST: ['alerts_list', 'alerts_list_detail'],
 }
 
-/** What to be told and how, as lines of a panel: of a match, or of a club or driver you follow. */
-export function alertChoiceLines(choice: AlertChoice, sport: SportKind | null, hidden: boolean, onChoose: (it: AlertChoice) => void): JSX.Element[] {
+/** What to be told and how, as lines of a panel: of a match, or of a club or driver you follow. [colours]: the clubs', for the little screens. */
+export function alertChoiceLines(choice: AlertChoice, sport: SportKind | null, hidden: boolean, colours: string | null, onChoose: (it: AlertChoice) => void): JSX.Element[] {
   const out: JSX.Element[] = [panelHeading(t('alerts_tell'))]
-  AlertChoice.offered(sport).forEach((k) =>
-    out.push(<ChoiceRow key={'kind/' + k} text={t(alertKindName(k, sport))} selected={false} onClick={() => onChoose(choice.with(k, !choice.has(k)))} toggle={choice.has(k)} testId={'alert-' + k} />),
+  out.push(
+    <FocusGroup key="kinds" className={popup.chips}>
+      {AlertChoice.offered(sport).map((k) => (
+        <TickChip key={k} text={t(alertKindName(k, sport))} on={choice.has(k)} onClick={() => onChoose(choice.with(k, !choice.has(k)))} testId={'alert-' + k} />
+      ))}
+    </FocusGroup>,
   )
+  out.push(panelHeading(t('alerts_how')))
+  out.push(<LookScreens key="looks" chosen={choice.look} colours={colours ?? PLAIN_COLOURS} onPick={(l) => onChoose(choice.withLook(l))} />)
   // A winner without who won is no news, so a race has no such line.
   if (sport !== SportKind.MOTORSPORT) {
-    out.push(<ChoiceRow key="score" text={t('alerts_no_score')} selected={false} onClick={() => onChoose(choice.withScore(!choice.score))} toggle={!choice.score} detail={t('alerts_no_score_detail')} testId="alert-score" />)
+    out.push(
+      <div key="score" className={popup.apart}>
+        <ChoiceRow text={t('alerts_no_score')} selected={false} onClick={() => onChoose(choice.withScore(!choice.score))} toggle={!choice.score} detail={t('alerts_no_score_detail')} testId="alert-score" />
+      </div>,
+    )
   }
   if (hidden) out.push(panelNote(t('alerts_scores_hidden')))
-  out.push(panelHeading(t('alerts_how')))
-  AlertChoice.looks.forEach((l) =>
-    out.push(<ChoiceRow key={'look/' + l} text={t(LOOK_TEXTS[l][0])} selected={choice.look === l} onClick={() => onChoose(choice.withLook(l))} detail={t(LOOK_TEXTS[l][1])} testId={'alert-' + l} />),
-  )
   return out
 }
 

@@ -4,6 +4,7 @@ import { useFocusRequester } from '../kit/focus/react'
 import type { PhoneSetup } from '../platform/Platform'
 import type { Benches } from '../workbench'
 import { PhoneSetupContext } from '../setup/PhoneSetupView'
+import { QuestionHost } from './Popup'
 import { SettingsScreen } from './Settings'
 
 /** A phone-setup server that lives in the page (as Login.bench's), at a made-up address. */
@@ -19,7 +20,12 @@ function Bench(): JSX.Element {
   useEffect(() => {
     focus.requestFocus()
   }, [focus])
-  return <SettingsScreen focus={focus} />
+  return (
+    <>
+      <SettingsScreen focus={focus} />
+      <QuestionHost />
+    </>
+  )
 }
 
 export const benches: Benches = {

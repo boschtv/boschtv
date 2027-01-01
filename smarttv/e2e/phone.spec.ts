@@ -473,7 +473,7 @@ test.describe('a phone in Dutch', () => {
     await expect(bar.getByRole('button', { name: 'Search' })).toBeVisible({ timeout: 60_000 })
     await open('Settings')
     await expect(page.getByRole('button', { name: /App language/ })).toContainText('English')
-    await expect(page.getByRole('button', { name: /^Movies and series/ })).toContainText('Dutch')
+    await expect(page.getByRole('button', { name: /^Your languages/ })).toContainText('Dutch')
     await page.screenshot({ path: 'test-results/app-language-phone2.png' })
     // And back to the phone's own.
     await page.getByRole('button', { name: /App language/ }).tap()

@@ -679,6 +679,18 @@
     <string name="alerts_winner">Le vainqueur</string>
     <string name="alerts_no_score">Sans le score</string>
     <string name="alerts_no_score_detail">Dit ce qui se passe, pas le score</string>
+    <string name="popup_after">Ensuite</string>
+    <string name="popup_goes">Supprimé</string>
+    <string name="popup_stays">Conservé</string>
+    <string name="clear_seen">Ce qui a été vu</string>
+    <string name="clear_stats">Chiffres</string>
+    <string name="clear_about">Sur tous les appareils. Cette action est irréversible.</string>
+    <string name="info_short">Infos</string>
+    <string name="alerts_short">Alertes</string>
+    <string name="alerts_short_card">Carte</string>
+    <string name="alerts_short_line">Petite ligne</string>
+    <string name="seconds_buffer">%1$d s de tampon</string>
+    <string name="profiles_short">Profils</string>
     <string name="alerts_scores_hidden">Les scores sont masqués dans les Paramètres : buts, cartons rouges et vainqueurs ne sont pas annoncés.</string>
     <string name="alerts_how">Comment l\'afficher</string>
     <string name="alerts_card">Carte dans le coin</string>
@@ -884,7 +896,6 @@
     <string name="log_out_sure">Se déconnecter sur cet appareil ?</string>
     <string name="log_out_keeps">Profils, historique et Ma liste restent pour votre prochaine connexion.</string>
     <string name="clear_sure">Effacer l’historique de %1$s ?</string>
-    <string name="clear_what">Reprendre la lecture, ce qui a été vu et les chiffres de ce profil disparaissent, sur chaque appareil. Ma liste reste.</string>
     <string name="share_same">Mêmes profils et même historique</string>
     <string name="more">Plus</string>
     <string name="remove_device_hint">Il garde ses profils et son historique, mais ne les partage plus.</string>
