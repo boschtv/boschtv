@@ -2,10 +2,14 @@
 import { isBlank, lines, toLongOrNull } from '../kit/strings'
 import { trim } from '../core/Kt'
 import { distinct, mapNotNull } from '../kit/collections'
+import { ContentIds, type ProgressEntity } from './db/UserDatabase'
 
 export class KnownSeries {
   constructor(readonly id: number, readonly name: string, readonly keys: readonly string[]) {}
 }
+
+/** What TMDB puts behind the name of every film series; the page of one says it already. */
+const SUFFIX = /[\s:–-]+(collection|collectie|filmreihe|colección|saga|koleksiyonu|\[seri\])$/i
 
 /**
  * The film series with a tile of their own (assets/filmseries.txt), best known first. Which films belong together
@@ -43,5 +47,21 @@ export const SeriesList = {
   whole(all: readonly KnownSeries[], id: number, keys: readonly string[]): [number, string[]] {
     const ours = all.find((s) => s.id === id) ?? all.find((s) => keys.some((k) => s.keys.indexOf(k) >= 0))
     return ours === undefined ? [id, keys.slice()] : [ours.id, distinct([...ours.keys, ...keys])]
+  },
+
+  /** TMDB's name of a film series without "Collection" behind it, in every language of the app. */
+  shortName(name: string): string {
+    return name.replace(SUFFIX, '') || name
+  },
+
+  /**
+   * The film of a series you are at, as its place in [keys]: the one being watched, else the first not seen yet,
+   * else (all seen) the first again. [progress] is what the profile has of these films.
+   */
+  at(keys: readonly string[], progress: readonly ProgressEntity[]): number {
+    const of = new Map(progress.map((it) => [it.contentId, it]))
+    const mine = keys.map((k) => of.get(ContentIds.movie(k)))
+    const half = mine.findIndex((it) => it !== undefined && !it.finished && it.positionMs > 0)
+    return half >= 0 ? half : Math.max(mine.findIndex((it) => it?.finished !== true), 0)
   },
 }

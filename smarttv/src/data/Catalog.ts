@@ -8,10 +8,11 @@ import { Genre, Service } from '../core/Taxonomy'
 import { Titles } from '../core/Text'
 import { JsonObj, asObj } from '../core/Json'
 import { KEnum, maskOr, maskHas } from '../core/Kt'
-import { distinctBy, sortedBy, take } from '../kit/collections'
+import { distinctBy, sortedBy, sumOf, take } from '../kit/collections'
 import { toIntOrNull, toLongOrNull } from '../kit/strings'
 import { Cancelled, Mutex, TimeSlicer, delay, orNull } from '../kit/scope'
 import type { AppDatabase } from './db/AppDatabase'
+import { bitAndNot } from './db/Bits'
 import type { TitleSelect } from './db/Daos'
 import { KIND_MOVIE, KIND_SERIES, type EpisodeEntity, type TitleEntity, type TitleRow } from './db/Entities'
 import type { ProgressEntity } from './db/UserDatabase'
@@ -22,6 +23,7 @@ import { WhatsNew } from './NewEpisodes'
 import { Watching } from './Watching'
 import { genreBase } from './Ranking'
 import { SHARPER } from './Sync'
+import { Wanted, yearChoices, type Years } from './Wanted'
 
 /** One tile. Everything a row, grid or the hero needs is in here, so focusing a tile never hits the network. */
 export class Card {
@@ -113,7 +115,7 @@ export function filmLength(providerSecs: number, tmdbMinutes: number | null, pla
   return tmdb
 }
 
-export type SortName = 'NEW' | 'RATING' | 'YEAR' | 'AZ' | 'TOP'
+export type SortName = 'NEW' | 'RATING' | 'YEAR' | 'AZ' | 'TOP' | 'MATCH'
 
 export class Sort extends KEnum<SortName> {
   static readonly entries: Sort[] = []
@@ -126,6 +128,8 @@ export class Sort extends KEnum<SortName> {
   static readonly YEAR = new Sort('YEAR')
   static readonly AZ = new Sort('AZ')
   static readonly TOP = new Sort('TOP')
+  /** What fits best with what was typed: names that begin with it first. */
+  static readonly MATCH = new Sort('MATCH')
 }
 
 export interface TitleQueryInit {
@@ -140,6 +144,7 @@ export interface TitleQueryInit {
   year?: number | null
   minYear?: number | null
   maxYear?: number | null
+  years?: readonly Years[]
   minRating?: number
   text?: string | null
   name?: string | null
@@ -165,6 +170,8 @@ export class TitleQuery {
   readonly year: number | null
   readonly minYear: number | null
   readonly maxYear: number | null
+  /** Any of these. */
+  readonly years: readonly Years[]
   readonly minRating: number
   readonly text: string | null
   /** A GLOB on the name as the provider wrote it, for text in another alphabet than A to Z ([SearchText.glob]). */
@@ -185,6 +192,7 @@ export class TitleQuery {
     this.year = init.year ?? null
     this.minYear = init.minYear ?? null
     this.maxYear = init.maxYear ?? null
+    this.years = init.years ?? []
     this.minRating = init.minRating ?? 0
     this.text = init.text ?? null
     this.name = init.name ?? null
@@ -197,7 +205,7 @@ export class TitleQuery {
     const own: TitleQueryInit = {
       kind: this.kind, genresAll: this.genresAll, genresAny: this.genresAny, genresNone: this.genresNone, services: this.services,
       flags: this.flags, dutchOnly: this.dutchOnly, dutchFirst: this.dutchFirst, year: this.year, minYear: this.minYear,
-      maxYear: this.maxYear, minRating: this.minRating, text: this.text, name: this.name, sort: this.sort, limit: this.limit, offset: this.offset,
+      maxYear: this.maxYear, years: this.years, minRating: this.minRating, text: this.text, name: this.name, sort: this.sort, limit: this.limit, offset: this.offset,
     }
     // `copy(kind = null)` sets null; an absent key keeps the old value.
     const merged = { ...own }
@@ -212,7 +220,7 @@ export class TitleQuery {
     return {
       kind: this.kind, genresAll: this.genresAll, genresAny: this.genresAny, genresNone: this.genresNone, services: this.services,
       flags: this.flags, dutchOnly: this.dutchOnly, dutchFirst: this.dutchFirst, year: this.year, minYear: this.minYear,
-      maxYear: this.maxYear, minRating: this.minRating, text: this.text, name: this.name, sort: this.sort.name, limit: this.limit, offset: this.offset,
+      maxYear: this.maxYear, years: this.years, minRating: this.minRating, text: this.text, name: this.name, sort: this.sort.name, limit: this.limit, offset: this.offset,
     }
   }
 
@@ -313,19 +321,62 @@ export class Catalog {
     return this.dao.title(key)
   }
 
-  async search(text: string, limit: number = 60, services: number = 0): Promise<Card[]> {
-    const words = SearchText.words(text)
-    const glob = SearchText.glob(words)
-    if (glob !== null) {
-      if (words.reduce((n, it) => n + it.length, 0) < 2) return []
-      // The database finds more than was asked: what stays is what the rules of the language say.
-      const found = (await this.cards(new TitleQuery({ name: glob, genresNone: 0, limit: 2000, services })))
-        .map((it) => ({ card: it, name: SearchText.fold(it.title) })).filter((it) => SearchText.all(words, it.name))
-      return take(sortedBy(found, (it) => !it.name.startsWith(words[0] as string)), limit).map((it) => it.card)
-    }
-    const q = Titles.fold(text)
-    if (q.length < 2) return []
-    return this.cards(new TitleQuery({ text: q, genresNone: 0, limit, services }))
+  /** The titles with [text] in their name, the best first. */
+  async search(text: string, limit: number = 60): Promise<Card[]> {
+    const w = new Wanted({ text })
+    return w.typed ? this.find(w, limit) : []
+  }
+
+  /** What the search page shows for [w]. */
+  async find(w: Wanted, limit: number = 60, offset: number = 0): Promise<Card[]> {
+    return w.named ? (await this.named(w)).slice(offset, offset + limit) : this.cards(w.query(limit, offset))
+  }
+  async total(w: Wanted): Promise<number> {
+    return w.named ? (await this.named(w)).length : this.count(w.query())
+  }
+
+  private async named(w: Wanted): Promise<Card[]> {
+    // The database finds more than was asked: what stays is what the rules of the language say.
+    const words = w.words
+    const fits = (await this.cards(w.query(2000)))
+      .map((it) => ({ card: it, name: SearchText.fold(it.title) })).filter((it) => SearchText.all(words, it.name))
+    return (w.order === Sort.MATCH ? sortedBy(fits, (it) => !it.name.startsWith(words[0] as string)) : fits).map((it) => it.card)
+  }
+
+  /** How many titles there are of each value of a column, for the lines of a filter. */
+  private async tally(w: Wanted, column: 'kind' | 'year' | 'genres', q: TitleQuery = w.query()): Promise<Map<number | null, number>> {
+    if (!w.named) return this.dao.tally(q.count(), column)
+    const out = new Map<number | null, number>()
+    ;(await this.named(w)).forEach((it) => out.set(it[column], (out.get(it[column]) ?? 0) + 1))
+    return out
+  }
+
+  /** What each kind would show with the other choices as they are; null is both. */
+  async kindCounts(w: Wanted): Promise<Map<number | null, number>> {
+    const found = await this.tally(w.without('KIND'), 'kind')
+    return new Map(found).set(null, sumOf(Array.from(found.values()), (it) => it))
+  }
+
+  /** The years with something in them, next to the other choices, and how much. */
+  async yearCounts(w: Wanted, thisYear: number): Promise<Array<[Years, number]>> {
+    const found = Array.from(await this.tally(w.without('YEARS'), 'year'))
+    return yearChoices(thisYear)
+      .map((y): [Years, number] => [y, sumOf(found, ([v, n]) => (v !== null && v >= y.from && v <= y.to ? n : 0))])
+      .filter((it) => it[1] > 0)
+  }
+
+  /** What would be left with each genre as well; one that is chosen already counts what there is now. */
+  async genreCounts(w: Wanted): Promise<Map<Genre, number>> {
+    const q = w.query()
+    const found = Array.from(await this.tally(w, 'genres', q.copy({ genresNone: 0 })))
+    const out = new Map<Genre, number>()
+    Genre.entries.forEach((g) => {
+      // Sport and children's titles stay out, except for what asks for them.
+      const hidden = bitAndNot(q.genresNone, maskOr(maskOr(q.genresAll, q.genresAny), g.bit))
+      const n = sumOf(found, ([m, many]) => (m !== null && maskHas(m, g.bit) && !maskHas(m, hidden) ? many : 0))
+      if (n > 0) out.set(g, n)
+    })
+    return out
   }
 
   /** Services that actually have content on this line, most titles first. */
@@ -631,7 +682,7 @@ export class Catalog {
     const t = await this.dao.title(p.titleKey)
     if (!t) return null
     // The chosen version only while this provider still has it; otherwise the title's own.
-    const have = this.versions(t)
+    const have = this.allVersions(t)
     const chosen = p.streamId !== null && have.some((it) => it.streamId === p.streamId) ? p.streamId : null
     return chosen !== null ? src.movie(chosen, p.container ?? t.container) : src.movie(t.sourceId, t.container)
   }

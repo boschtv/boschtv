@@ -1,7 +1,10 @@
 import type { Country } from '../core/Country'
 import type { FileInfo } from '../core/FileInfo'
 import { Language } from '../core/Language'
+import { Genre, Mix, Service } from '../core/Taxonomy'
 import { versionParts } from '../data/AudioSplit'
+import { KIND_MOVIE, KIND_SERIES } from '../data/db/Entities'
+import type { Part, Wanted, Years } from '../data/Wanted'
 import { strings, LANGS } from '../gen/strings'
 import type { Lang, PluralKey, Quantity, StringKey } from '../gen/strings'
 
@@ -76,7 +79,7 @@ export const Texts = {
     }
   },
   get(key: StringKey, ...args: unknown[]): string { return format(current, strings[current].s[key], args) },
-  plural(key: PluralKey, n: number): string { return pluralText(current, key, n) },
+  plural(key: PluralKey, n: number, ...more: unknown[]): string { return pluralText(current, key, n, ...more) },
 }
 
 /** `stringResource(R.string.x, a)` and `Texts.get(R.string.x, a)`. */
@@ -84,9 +87,9 @@ export function t(key: StringKey, ...args: unknown[]): string {
   return Texts.get(key, ...args)
 }
 
-/** `pluralStringResource` / `Texts.plural(R.plurals.x, n)`: the text with n in it ("3 titles"). */
-export function plural(key: PluralKey, n: number): string {
-  return Texts.plural(key, n)
+/** `pluralStringResource` / `Texts.plural(R.plurals.x, n)`: the text with n in it ("3 titles"), and [more] after it. */
+export function plural(key: PluralKey, n: number, ...more: unknown[]): string {
+  return Texts.plural(key, n, ...more)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -111,10 +114,10 @@ export function pluralQuantity(lang: Lang, n: number): Quantity {
   }
 }
 
-export function pluralText(lang: Lang, key: PluralKey, n: number): string {
+export function pluralText(lang: Lang, key: PluralKey, n: number, ...more: unknown[]): string {
   const forms = strings[lang].p[key]
   const text = forms[pluralQuantity(lang, n)] ?? forms.other
-  return format(lang, text, [n])
+  return format(lang, text, [n, ...more])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -202,7 +205,7 @@ export type GenreName =
 export type MixName =
   | 'ROMCOM' | 'ACTION_COMEDY' | 'CRIME_THRILLER' | 'SCIFI_ACTION' | 'ROMANTIC_DRAMA' | 'HORROR_COMEDY'
   | 'CRIME_DRAMA' | 'WAR_DRAMA' | 'FANTASY_ADVENTURE' | 'FAMILY_ANIMATION' | 'MYSTERY_THRILLER'
-export type SortName = 'NEW' | 'RATING' | 'YEAR' | 'AZ' | 'TOP'
+export type SortName = 'NEW' | 'RATING' | 'YEAR' | 'AZ' | 'TOP' | 'MATCH'
 
 /** Genre names as shown, in the TV's language. `Genre.title()` */
 export const genreTitle = (genre: GenreName): string => t(`genre_${genre}`)
@@ -278,8 +281,54 @@ export function sortTitle(sort: SortName): string {
     case 'YEAR': return t('sort_year')
     case 'AZ': return t('sort_az')
     case 'TOP': return t('sort_top')
+    case 'MATCH': return t('sort_match')
   }
 }
+
+/** "Horror, Crime and Thriller". */
+export const listed = (names: readonly string[]): string =>
+  names.length < 2 ? (names[0] ?? '') : t('and_list', names.slice(0, -1).join(', '), names[names.length - 1] as string)
+
+const DECADES: Record<number, StringKey> = {
+  1900: 'years_1900s', 1910: 'years_1910s', 1920: 'years_1920s', 1930: 'years_1930s', 1940: 'years_1940s', 1950: 'years_1950s',
+  1960: 'years_1960s', 1970: 'years_1970s', 1980: 'years_1980s', 1990: 'years_1990s', 2000: 'years_2000s', 2010: 'years_2010s',
+  2020: 'years_2020s',
+}
+
+/** "1994", "1990s", or "2020 to 2025" for what is left of a decade. `Years.title()` */
+export function yearsTitle(y: Years): string {
+  if (y.from === y.to) return String(y.from)
+  const decade = y.from % 10 === 0 && y.to === y.from + 9 ? DECADES[y.from] : undefined
+  return decade ? t(decade) : t('years_range', y.from, y.to)
+}
+
+export const kindTitle = (kind: number | null): string => t(kind === KIND_MOVIE ? 'tab_movies' : kind === KIND_SERIES ? 'tab_series' : 'everything')
+
+/** The names of what was chosen in one filter: "1930s and 1940s". `Wanted.named(part)` */
+export function partTitle(w: Wanted, part: Part): string {
+  switch (part) {
+    case 'KIND': return kindTitle(w.kind)
+    case 'GENRES': {
+      const mix = Mix.of(w.genres)
+      return mix ? mixTitle(mix.name) : listed(Genre.of(w.genres).map((it) => genreTitle(it.name)))
+    }
+    case 'YEARS': return listed(w.years.map(yearsTitle))
+  }
+}
+
+/** What the search page shows, in words: "“bat” in Horror, 1930s and 1940s". The kind is said by the count next to it. `Wanted.heading()` */
+export function wantedTitle(w: Wanted): string {
+  const service = Service.of(w.services)[0]?.label
+  const chosen = (service === undefined ? [] : [service])
+    .concat((['GENRES', 'YEARS'] as const).filter((it) => w.parts.indexOf(it) >= 0).map((it) => partTitle(w, it))).join(', ')
+  if (w.typed && chosen !== '') return t('text_in', w.text.trim(), chosen)
+  if (w.typed && w.kind !== null) return t('text_in', w.text.trim(), kindTitle(w.kind))
+  if (chosen !== '') return chosen
+  return w.kind !== null ? kindTitle(w.kind) : t('films_and_series')
+}
+
+/** "48 films", "3 series", or "51 titles" for both. `Wanted.counted(n)` */
+export const counted = (w: Wanted, n: number): string => plural(w.kind === KIND_MOVIE ? 'n_films' : w.kind === KIND_SERIES ? 'n_series' : 'n_titles', n)
 
 /**
  * Names for the versions in the player's list: [shown], positions in [all] (Catalog.allVersions), all with the

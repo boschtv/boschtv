@@ -95,6 +95,8 @@
     <string name="watched">izlendi</string>
     <string name="mark_watched">İzlendi olarak işaretle</string>
     <string name="mark_not_watched">İzlenmedi olarak işaretle</string>
+    <string name="n_of_n_watched">%2$d bölümden %1$d tanesi izlendi</string>
+    <string name="mark_watched_note">Yeni bir sezon veya bölüm geldiğinde İzlemeye devam et satırında görürsünüz.</string>
     <string name="more_like_this">Benzerleri</string>
     <string name="version_english">İngilizce ses</string>
     <string name="version_dubbed">Dublajlı</string>
@@ -117,9 +119,7 @@
     <string name="not_updated">Henüz güncellenmedi</string>
     <string name="update_catalog">Şimdi güncelle</string>
     <string name="auto_updates">Güncellemeler günde birkaç kez kendiliğinden yapılır.</string>
-    <string name="gtv_home">Google TV ana ekranı</string>
     <string name="continue_watching">İzlemeye devam et</string>
-    <string name="gtv_note">Uygulama bu içerikleri İzlemeye devam et satırı için sunar. Google TV\'nin bunları gösterip göstermeyeceğine Google karar verir.</string>
     <string name="what_to_see">Görmek istedikleriniz</string>
     <string name="data">Veriler</string>
     <string name="clear_history">İzleme geçmişini temizle</string>
@@ -128,7 +128,7 @@
     <string name="log_out">Çıkış yap</string>
     <string name="app_language">Uygulama dili</string>
     <string name="app_language_device">Bu cihazla aynı</string>
-    <string name="app_language_hint">Yalnızca uygulamanın menüleri ve metinleri. Filmler, diziler ve altyazılar kendi dillerinde kalır.</string>
+    <string name="app_language_hint">Yalnızca menüler. Filmler ve altyazılar kendi dillerinde kalır.</string>
     <string name="app">Uygulama</string>
     <string name="version">Sürüm</string>
     <string name="open_source">Açık kaynak (MIT) · github.com/boschtv/boschtv · kullanılan yazılımların lisansları orada listelenir.</string>
@@ -262,9 +262,6 @@
     <string name="active">Etkin</string>
     <string name="check_failed">Denetlenemedi</string>
     <string name="download_failed">İndirilemedi</string>
-    <string name="wn_not_tried">henüz denenmedi</string>
-    <string name="wn_published">%1$d içerik yayınlandı</string>
-    <string name="wn_failed">başarısız: %1$s</string>
     <string name="setup_sent">Gönderildi. TV\'nize bakın.</string>
     <string name="setup_fill">Bir bağlantı ya da sunucu, kullanıcı adı ve şifre girin.</string>
     <string name="setup_title">BoschTV kurulumu</string>
@@ -336,6 +333,10 @@
     <string name="profile_name">Ad</string>
     <string name="avatar">Avatar</string>
     <string name="colour">Renk</string>
+    <string name="reorder">Yeniden sırala</string>
+    <string name="reorder_pick">Taşımak için bir profil seç.</string>
+    <string name="reorder_move">Sol ve sağ tuşlarıyla taşı, bırakmak için OK tuşuna bas.</string>
+    <string name="reorder_drag">Bir profili yeni yerine sürükle.</string>
     <string name="kids_profile">Çocuk profili</string>
     <string name="kids_profile_hint">Ana Sayfa, Filmler, Diziler ve Türler yalnızca çocuklara yönelik içerik gösterir.</string>
     <string name="save">Kaydet</string>
@@ -698,7 +699,6 @@
     <string name="subtitle_timing_hint">Sol: daha erken · Sağ: daha geç</string>
     <string name="use_version">%1$s sürümünü oynat</string>
     <string name="your_language_title">Dillerin ve ülkelerin</string>
-    <string name="your_language_example">İngilizce filmleri altyazıyla mı izliyorsun? O zaman altyazı dilini başa al.</string>
     <string name="language_continue">Devam</string>
     <string name="language_later">Bunu daha sonra Ayarlar\'dan değiştirebilirsin.</string>
     <string name="os_section">Altyazılar</string>
@@ -733,10 +733,10 @@
     <string name="sub_trusted">güvenilir</string>
     <string name="sub_hearing">işitme engelliler için</string>
     <string name="online_failed">İndirme başarısız. Başka birini dene.</string>
-    <string name="languages_title">Filmler ve diziler</string>
-    <string name="languages_hint">İlk dilin önce gelir, altyazılarda da. Sonrakiler o dilde olmayanları ekler. Ses yapıldığı gibi kalır.</string>
-    <string name="countries_title">TV kanalları</string>
-    <string name="countries_hint">Canlı TV\'de her ülkenin bir satırı var, bu sırayla. Yalnızca spor: sadece spor kanalları.</string>
+    <string name="languages_title">Dillerin</string>
+    <string name="languages_hint">Altyazı istediğin dili başa koy. Mümkün olduğunda orijinal sesi duyarsın. İlk dilinde olmayanları bir sonraki dilde alırsın.</string>
+    <string name="countries_title">TV kanalları için ülkeler</string>
+    <string name="countries_hint">Canlı TV bu ülkelerin kanallarını bu sırayla gösterir.</string>
     <string name="sport_only">Yalnızca spor</string>
     <string name="add_choice">Ekle</string>
     <string name="remove_choice">Kaldır</string>
@@ -799,4 +799,96 @@
     <string name="devices_same">“%1$s” ile aynı kişi</string>
     <string name="devices_someone_else">Başka biri</string>
     <string name="devices_who_later">Siz seçene kadar hiçbir şey paylaşılmaz. Bunu daha sonra Ayarlar\'da, Cihazlarınız bölümünde de yapabilirsiniz.</string>
+    <string name="sort_match">En iyi eşleşme</string>
+    <string name="search_field">Başlık, kanal veya program</string>
+    <string name="and_list">%1$s ve %2$s</string>
+    <string name="text_in">%2$s içinde “%1$s”</string>
+    <string name="any">Hepsi</string>
+    <string name="any_year">Tüm yıllar</string>
+    <string name="only_years_with">Yalnızca içerik bulunan yıllar listelenir.</string>
+    <string name="clear_filters">Filtreleri temizle</string>
+    <string name="nothing_all">Bunların hepsine uyan bir şey yok.</string>
+    <string name="only_drop">Yalnızca %1$s kaldır</string>
+    <string name="without_filters">Filtreler olmadan</string>
+    <string name="years_range">%1$d–%2$d</string>
+    <string name="years_1900s">1900\'ler</string>
+    <string name="years_1910s">1910\'lar</string>
+    <string name="years_1920s">1920\'ler</string>
+    <string name="years_1930s">1930\'lar</string>
+    <string name="years_1940s">1940\'lar</string>
+    <string name="years_1950s">1950\'ler</string>
+    <string name="years_1960s">1960\'lar</string>
+    <string name="years_1970s">1970\'ler</string>
+    <string name="years_1980s">1980\'ler</string>
+    <string name="years_2020s">2020\'ler</string>
+    <plurals name="n_series"><item quantity="one">%d dizi</item><item quantity="other">%d dizi</item></plurals>
+    <plurals name="choose_many"><item quantity="one">İstediğin kadar seç. Şu an %d içerik.</item><item quantity="other">İstediğin kadar seç. Şu an %d içerik.</item></plurals>
+    <plurals name="without_filters_n"><item quantity="one">Filtreler olmadan “%2$s” için %1$d içerik var.</item><item quantity="other">Filtreler olmadan “%2$s” için %1$d içerik var.</item></plurals>
+    <plurals name="show_those"><item quantity="one">Onu göster</item><item quantity="other">Bu %d içeriği göster</item></plurals>
+    <plurals name="show_n_titles"><item quantity="one">%d içeriği göster</item><item quantity="other">%d içeriği göster</item></plurals>
+    <string name="on_now_until">Şu an yayında, bitiş %1$s</string>
+    <string name="popular_now">Şu an popüler</string>
+    <plurals name="n_on_now"><item quantity="one">Şu an %d yayın</item><item quantity="other">Şu an %d yayın</item></plurals>
+    <plurals name="show_all_n"><item quantity="one">Tümünü göster (%d)</item><item quantity="other">Tümünü göster (%d)</item></plurals>
+    <string name="move_this">Sol ve sağ %1$s öğesini taşır. OK bırakır, Geri eski yerine koyar.</string>
+    <string name="move_pick">Taşımak istediğini seç ve OK tuşuna bas.</string>
+    <string name="add_language">Dil ekle</string>
+    <string name="add_country">Ülke ekle</string>
+    <string name="add_at_end">Sona eklenir. Sonra taşıyabilirsin.</string>
+    <string name="have_titles">Aboneliğinde bu dillerde içerik var</string>
+    <string name="have_channels">Aboneliğinde bu ülkelerden kanallar var</string>
+    <string name="have_none">Bunlarda henüz bir şey yok</string>
+    <string name="country_which">Bu ülkenin hangi kanallarını görmek istiyorsun?</string>
+    <string name="sport_only_hint">Futbol, motor sporları ve diğer spor kanalları.</string>
+    <string name="remove_named">%1$s öğesini kaldır</string>
+    <string name="one_stays">Biri her zaman kalır. Bunu kaldırmak için önce başka birini ekle.</string>
+    <string name="watching">İzleme</string>
+    <string name="frame_rate">Filmin kare hızına uy</string>
+    <string name="frame_rate_hint">Buna TV karar verir. Nerede bulacağını gösterir.</string>
+    <string name="os_account_short">Hesapsız günde 5, ücretsiz hesapla 20 indirme.</string>
+    <string name="not_signed_in">Oturum açılmadı</string>
+    <string name="your_subscriptions">Aboneliklerin</string>
+    <string name="sub_user">Kullanıcı %1$s</string>
+    <string name="sub_until">%1$s tarihine kadar geçerli</string>
+    <string name="sub_other">Buna geç ya da unut.</string>
+    <string name="sub_switch">Bu aboneliğe geç</string>
+    <string name="sub_switch_hint">Uygulama yeniden açılır. Profiller, geçmiş ve Listem de gelir.</string>
+    <string name="sub_forget">Bu aboneliği unut</string>
+    <string name="sub_forget_hint">Giriş bilgileri bu cihazdan kaldırılır.</string>
+    <string name="library">Filmler, diziler ve kanallar</string>
+    <string name="last_at">Son: %1$s</string>
+    <string name="what_found">Neler bulundu</string>
+    <string name="what_found_hint">Listende bir şey eksikse.</string>
+    <string name="asks_first">Önce sana sorar.</string>
+    <string name="log_out_sure">Bu cihazda çıkış yapılsın mı?</string>
+    <string name="log_out_keeps">Profiller, geçmiş ve Listem bir sonraki girişin için kalır.</string>
+    <string name="clear_sure">%1$s için geçmiş silinsin mi?</string>
+    <string name="clear_what">İzlemeye devam et, izlenenler ve bu profilin istatistikleri her cihazdan silinir. Listem kalır.</string>
+    <string name="share_same">Aynı profiller ve geçmiş</string>
+    <string name="more">Daha fazla</string>
+    <string name="remove_device_hint">Kendi profillerini ve geçmişini korur ama artık paylaşmaz.</string>
+    <string name="stop_syncing">Eşitlemeyi durdur</string>
+    <string name="stop_syncing_hint">Bu cihazda ya da hepsinde.</string>
+    <string name="this_app">Bu uygulama</string>
+    <string name="history">Geçmiş</string>
+    <string name="about">Hakkında</string>
+    <string name="credits">Açık kaynak, katkılar ve lisanslar</string>
+    <string name="your_stats">İstatistiklerin</string>
+    <string name="stats_since">%1$s tarihinden beri</string>
+    <string name="stats_all_devices">%1$s, tüm cihazlarında toplam</string>
+    <string name="stats_this_device">%1$s, bu cihazda</string>
+    <string name="stats_empty">Henüz bir şey yok. Bundan sonra izlediğin filmler, diziler ve canlı TV burada sayılır.</string>
+    <string name="stats_time">İzlenen</string>
+    <string name="stats_films">Biten filmler</string>
+    <string name="stats_episodes">Biten bölümler</string>
+    <string name="stats_weekdays">Ne zaman izliyorsun</string>
+    <string name="stats_months">Aylara göre</string>
+    <string name="stats_most">En çok izlenenler</string>
+    <string name="stats_channels">Kanallar</string>
+    <string name="stats_longest">En uzun gün</string>
+    <string name="stats_streak">Üst üste en çok gün</string>
+    <string name="stats_binge">Bir oturuşta en çok bölüm</string>
+    <string name="duration_h">%1$d sa</string>
+    <plurals name="screens_at_once"><item quantity="one">Aynı anda %d ekran</item><item quantity="other">Aynı anda %d ekran</item></plurals>
+    <plurals name="n_days"><item quantity="one">%d gün</item><item quantity="other">%d gün</item></plurals>
 </resources>

@@ -51,7 +51,7 @@ import java.util.concurrent.TimeUnit
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-const val CATALOG_FORMAT = 6L
+const val CATALOG_FORMAT = 7L
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -62,7 +62,7 @@ sealed interface SyncState {
 
 /** A film/series while it is being merged across provider categories. */
 private class Candidate(
-    val key: String, val kind: Int, var sourceId: Long, var name: String, val year: Int?,
+    override var key: String, val kind: Int, var sourceId: Long, override var name: String, override val year: Int?,
     var poster: String?, var container: String?, var addedTs: Long, var rating: Double, var lang: Int,
     var genres: Long, var services: Long, var flags: Int, var topRank: Int,
     var dubbed: Boolean, var quality: String?, var plot: String?, var backdrop: String?,
@@ -74,13 +74,20 @@ private class Candidate(
     var mark: Mark? = null,
     /** The provider says it carries several languages ("MULTI Landman", or a group of that name). */
     var multi: Boolean = false,
-) {
+) : Listed {
+    /** Another film was listed under this one's number and has been taken out. */
+    var parted = false
     /** The title's other listings, with what they are; turned into its versions once every listing has been seen. */
     val copies = ArrayList<Listing>()
     // Lowest wins, in this order: the viewer's languages as they put them; a listing made for that language
     // before one that names none ("MULTI" carries every dub at once, is several times heavier and its
     // subtitles are a guess), whatever its quality; then undubbed before dubbed; then plain before 4K/HEVC.
     val score get() = listingScore(lang, labelled, dubbed, quality)
+
+    fun copied() = Candidate(
+        key, kind, sourceId, name, year, poster, container, addedTs, rating, lang, genres, services, flags, topRank,
+        dubbed, quality, plot, backdrop, labelled, exact, mark, multi,
+    ).also { it.copies += copies }
 }
 
 /**
@@ -148,8 +155,12 @@ internal fun seriesAlts(main: Listing, others: List<Listing>, max: Int): List<St
  *
  * A sharper version gets ";same" when it comes from a listing made for exactly the language of the one that
  * plays: the same subtitles, so it may play first. A "MULTI" listing or another language never does.
+ *
+ * Between languages that keep a film's own sound ([Language.keepsSound]) the other one is no choice but a [COPY]: a
+ * button "English audio" next to a Dutch copy that is in English as well says nothing. Not for [children]'s films,
+ * which are dubbed there too, often without saying so.
  */
-internal fun filmAlts(main: Listing, others: List<Listing>, max: Int): List<String> {
+internal fun filmAlts(main: Listing, others: List<Listing>, max: Int, children: Boolean = false): List<String> {
     val lines = LinkedHashMap<String, String>()
     var copies = 0
     for (c in others.filter { it.id != main.id }.distinctBy { it.id }) {
@@ -167,7 +178,8 @@ internal fun filmAlts(main: Listing, others: List<Listing>, max: Int): List<Stri
         val choice = if (label == null) c.quality?.takeIf { !multi || it in SHARPER } else label.takeIf { it == "dub" || (c.quality == null && !c.dubbed) }
         if (choice != null && choice !in lines) {
             val same = choice in SHARPER && main.labelled && c.labelled && c.alike(main)
-            lines[choice] = "$file;$choice" + if (same) ";$SAME" else if (multi) ";multi" else ""
+            val sameSound = !children && choice == c.language.token && main.labelled && main.mark == null && !main.dubbed && main.language.keepsSound && c.language.keepsSound
+            lines[choice] = if (sameSound) "$file;$COPY;$choice" else "$file;$choice" + if (same) ";$SAME" else if (multi) ";multi" else ""
         } else if (copies < max) {
             copies++
             lines["$COPY:${c.id}"] = "$file;$COPY;" + listOfNotNull(if (multi) "multi" else label, c.quality.takeIf { label != "dub" }).joinToString(" ")
@@ -392,6 +404,8 @@ class SyncManager(
         languages: MutableMap<Language, Int>, onItem: (Int) -> Unit,
     ): Collection<Candidate>? {
         val out = LinkedHashMap<String, Candidate>(8192)
+        // The films with more than one name under their number, each name by itself: they may be two films.
+        val names = HashMap<String, MutableList<Candidate>>()
         val topCounters = HashMap<String, Int>()
         val prefix = if (kind == KIND_MOVIE) "m" else "s"
         // "NL┃ 4K SERIES": what the category says about quality counts when the name itself says nothing.
@@ -456,15 +470,50 @@ class SyncManager(
                 exact = use.language?.takeIf { !content.own(it) } ?: content.home,
             )
             val existing = out[key]
-            if (existing == null) out[key] = cand else merge(existing, cand)
+            if (existing == null) { out[key] = cand; return@forEach }
+            if (key.startsWith("m:t")) {
+                val parts = names[key] ?: if (existing.name == cand.name) null else arrayListOf(existing.copied()).also { names[key] = it }
+                if (parts != null) parts.find { it.name == cand.name }?.let { merge(it, cand) } ?: parts.add(cand)
+            }
+            merge(existing, cand)
         }
+        if (kind == KIND_MOVIE) partFilms(out, names)
         if (kind == KIND_MOVIE && profile.base != null) {
             for ((first, second) in yearApart(out.mapValues { (_, c) -> c.copies.mapTo(hashSetOf(c.mark)) { it.mark } })) merge(out.getValue(first), out.remove(second)!!)
         }
         return out.values.takeIf { given > 0 && cats.isNotEmpty() }
     }
 
+    /** Takes the films listed under another film's number out of it ([WrongNumbers]), to a key by their own name. */
+    private fun partFilms(out: MutableMap<String, Candidate>, names: Map<String, List<Candidate>>) {
+        val wrong = WrongNumbers<Candidate>()
+        fun each(block: (Candidate, List<Candidate>) -> Unit) = out.forEach { (key, c) ->
+            if (key.startsWith("m:t")) names[key]?.let { parts -> parts.forEach { p -> block(p, parts.filter { it !== p }) } } ?: block(c, emptyList())
+        }
+        each(wrong::suspect)
+        if (!wrong.any) return
+        each { c, _ -> wrong.see(c) }
+        for ((key, strays) in wrong.found().groupBy { it.key }) {
+            val rest = names[key].orEmpty().filter { it !in strays }
+            if (rest.isEmpty()) out.remove(key) else out[key] = rest.reduce(::join).also { it.parted = true }
+            for (s in strays) {
+                s.key = "m:n:${Titles.fold(s.name)}:${s.year ?: 0}"
+                out[s.key] = out[s.key]?.let { join(it, s) } ?: s
+            }
+        }
+    }
+
+    /** [merge] for two that may both have copies already. */
+    private fun join(a: Candidate, b: Candidate): Candidate {
+        merge(a, b)
+        a.copies += b.copies.take((3 * MAX_COPIES - a.copies.size).coerceAtLeast(0))
+        return a
+    }
+
     private val MAX_COPIES = 4
+
+    /** Films of these kinds are dubbed in countries that keep the sound of every other film. */
+    private val FOR_CHILDREN = Genre.KIDS.bit or Genre.FAMILY.bit or Genre.ANIMATION.bit
 
     /** Same title seen again (other category, other language, other quality): keep the best, merge signals. */
     private fun merge(a: Candidate, b: Candidate) {
@@ -495,6 +544,7 @@ class SyncManager(
      * [onPart]: how much of it is done, 0 to 1. @return how many were written.
      */
     private suspend fun store(items: Collection<Candidate>, gen: Long, stored: Map<String, Long>, seen: MutableSet<String>, onPart: (Float) -> Unit): Int {
+        val parted = items.filter { it.parted }.mapTo(HashSet()) { it.key }
         var written = 0
         var done = 0
         items.asSequence().map { c ->
@@ -504,7 +554,7 @@ class SyncManager(
                 year = c.year, poster = c.poster, container = c.container, addedTs = c.addedTs, rating = c.rating,
                 lang = c.lang, pGenres = c.genres, services = c.services,
                 flags = c.flags or (if (c.topRank > 0) Flags.TOP else 0), topRank = c.topRank,
-                alts = (if (c.kind == KIND_MOVIE) filmAlts(c.listing(), c.copies, MAX_COPIES)
+                alts = (if (c.kind == KIND_MOVIE) filmAlts(c.listing(), c.copies, MAX_COPIES, c.genres and FOR_CHILDREN != 0L)
                     else seriesAlts(c.listing(), c.copies, MAX_COPIES))
                     .takeIf { it.isNotEmpty() }?.joinToString("\n"),
                 pPlot = c.plot, pBackdrop = c.backdrop, gen = gen,
@@ -518,6 +568,8 @@ class SyncManager(
                 val moved = if (stored.isEmpty()) emptyList() else db.catalog().movedTitles(chunk.map { it.key }, chunk.map { "${it.key}|${it.sourceId}" })
                 db.catalog().upsertTitles(if (stored.isEmpty()) chunk else keepProviderArt(chunk))
                 if (moved.isNotEmpty()) { db.catalog().deleteEpisodesOf(moved); db.catalog().expireDetail(moved) }
+                // It went by the other film's name until now, and TMDB's answer was refused for that.
+                moved.filter { it in parted }.takeIf { it.isNotEmpty() }?.let { db.catalog().askTmdbAgain(it) }
             }
             onPart(done.toFloat() / items.size)
         }

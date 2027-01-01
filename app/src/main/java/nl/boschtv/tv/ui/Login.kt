@@ -177,6 +177,8 @@ private fun LanguageStep(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val content by c.prefs.content.collectAsState(nl.boschtv.tv.core.ContentPrefs())
     val go = remember { FocusRequester() }
+    val panels = rememberPanels()
+    val moving = remember { Moving() }
     LaunchedEffect(Unit) { c.prefs.startFromDeviceLanguage(); delay(200); runCatching { go.requestFocus() } }
     Column(Modifier.fillMaxSize().background(Ink.Bg).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 72.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -185,16 +187,13 @@ private fun LanguageStep(onDone: () -> Unit) {
         }
         Text(stringResource(R.string.your_language_title), style = MaterialTheme.typography.headlineMedium, color = Ink.Text)
         fun save(new: nl.boschtv.tv.core.ContentPrefs) { scope.launch { c.prefs.saveContent(new) } }
-        Text(stringResource(R.string.languages_title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 4.dp))
-        LanguageChoices(content, emptyMap(), ::save)
-        Text(stringResource(R.string.languages_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, modifier = Modifier.widthIn(max = 760.dp))
-        Text(stringResource(R.string.your_language_example), style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft, modifier = Modifier.widthIn(max = 760.dp))
-        Text(stringResource(R.string.countries_title), style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(top = 8.dp))
-        CountryChoices(content, emptyMap(), ::save)
-        Text(stringResource(R.string.countries_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, modifier = Modifier.widthIn(max = 760.dp))
+        LanguageChoices(content, emptyMap(), panels, moving, onChange = ::save)
+        Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(Ink.Line))
+        CountryChoices(content, emptyMap(), panels, moving, ::save)
         Pill(stringResource(R.string.language_continue), onDone, Modifier.padding(top = 10.dp).focusRequester(go), primary = true, height = 40.dp)
         Text(stringResource(R.string.language_later), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
     }
+    panels.open?.invoke()
 }
 
 @Composable

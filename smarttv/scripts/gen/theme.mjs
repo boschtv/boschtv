@@ -94,6 +94,10 @@ export function generateTheme() {
     if (!weights.includes(weight)) throw new GenError(file, lineOf(src, src.indexOf(m[0])), `weight ${weight} is not in the Geist family`)
   }
   if (!types.length) throw new GenError(file, 0, 'no text styles found')
+  // The one style outside the Typography: small text in the app's own font.
+  const note = /val NoteStyle = style\((\d+), (\d+), ([\d.]+), (\d+)\)/.exec(src)
+  if (!note) throw new GenError(file, 0, 'val NoteStyle = style(...) not found')
+  types.push({ name: 'note', family: 'Geist', size: Number(note[1]), weight: Number(note[2]), letterSpacing: Number(note[3]), lineHeight: Number(note[4]) })
   // What the app's Typography(...) does not set keeps the TV Material default on Android. The screens
   // use those too (MaterialTheme.typography.titleSmall), so they are part of the theme here.
   for (const [name, size, weight, letterSpacing, lineHeight] of MATERIAL_DEFAULTS) {

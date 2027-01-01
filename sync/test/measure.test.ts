@@ -6,7 +6,7 @@ import { encode, idOf, type Item } from '../format/items'
 import { push, pull } from '../src/items'
 import type { Env } from '../src/env'
 import { newTv, startServer } from './server'
-import { channels, dice, film, profile, series } from './samples'
+import { channels, dice, film, MONTH, profile, series, watched } from './samples'
 
 it.skipIf(!process.env.MEASURE)('a year of a household', async () => {
   const s = await startServer(1), d = dice(11), keys = c.householdKeys(c.random(32))
@@ -43,6 +43,9 @@ it.skipIf(!process.env.MEASURE)('a year of a household', async () => {
     titles: items.length, episodesAndFilms: episodes, kilobytesPerHousehold: Math.round(perHousehold / 1000),
     rowsWrittenPerSave: written, rowsReadPerSave: read, soapOf2000EpisodesInKilobytes: Math.round(encode(keys.lock, 'x', soap).length / 1000),
     loginCodeMs: Math.round(login),
+    // What is kept for the stats, of one profile.
+    bytesOfAMonthWatched: encode(keys.lock, 'x', watched(d, 45, 15, MONTH)).length,
+    bytesOfABusyMonthWatched: encode(keys.lock, 'x', watched(d, 240, 60, MONTH)).length,
   })
   await s.stop()
 }, 120_000)

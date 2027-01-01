@@ -7,12 +7,13 @@ import { Country } from '../core/Country'
 import { JsonObj } from '../core/Json'
 import { Language } from '../core/Language'
 import { Mark, Tags, Titles } from '../core/Text'
-import { maskOr } from '../core/Kt'
+import { maskHas, maskOfBits, maskOr } from '../core/Kt'
 import { MutableStateFlow } from '../kit/flow'
 import { distinctBy, sortedBy } from '../kit/collections'
 import { isBlank, toIntOrNull } from '../kit/strings'
 import { Cancelled, TimeSlicer } from '../kit/scope'
 import { Watching } from './Watching'
+import { WrongNumbers } from './WrongNumbers'
 import type { AppDatabase } from './db/AppDatabase'
 import {
   ChannelEntity, KIND_MOVIE, KIND_SERIES, TitleCore, fingerprint,
@@ -28,7 +29,7 @@ import { COPY, MAIN, SAME } from './Catalog'
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-export const CATALOG_FORMAT = 6
+export const CATALOG_FORMAT = 7
 
 export class SyncIdle {
   readonly kind = 'idle'
@@ -90,9 +91,11 @@ export function yearApart(marks: ReadonlyMap<string, ReadonlySet<Mark | null>>):
 class Candidate {
   /** The title's other listings, with what they are; turned into its versions once every listing has been seen. */
   readonly copies: Listing[] = []
+  /** Another film was listed under this one's number and has been taken out. */
+  parted = false
 
   constructor(
-    readonly key: string,
+    public key: string,
     readonly kind: number,
     public sourceId: number,
     public name: string,
@@ -125,6 +128,16 @@ class Candidate {
   // subtitles are a guess), whatever its quality; then undubbed before dubbed; then plain before 4K/HEVC.
   get score(): number {
     return listingScore(this.lang, this.labelled, this.dubbed, this.quality)
+  }
+
+  copied(): Candidate {
+    const c = new Candidate(
+      this.key, this.kind, this.sourceId, this.name, this.year, this.poster, this.container, this.addedTs, this.rating, this.lang,
+      this.genres, this.services, this.flags, this.topRank, this.dubbed, this.quality, this.plot, this.backdrop,
+      this.labelled, this.exact, this.mark, this.multi,
+    )
+    c.copies.push(...this.copies)
+    return c
   }
 
   listing(): Listing {
@@ -214,8 +227,12 @@ export function seriesAlts(main: Listing, others: readonly Listing[], max: numbe
  *
  * A sharper version gets ";same" when it comes from a listing made for exactly the language of the one that
  * plays: the same subtitles, so it may play first. A "MULTI" listing or another language never does.
+ *
+ * Between languages that keep a film's own sound ([Language.keepsSound]) the other one is no choice but a [COPY]: a
+ * button "English audio" next to a Dutch copy that is in English as well says nothing. Not for [children]'s films,
+ * which are dubbed there too, often without saying so.
  */
-export function filmAlts(main: Listing, others: readonly Listing[], max: number): string[] {
+export function filmAlts(main: Listing, others: readonly Listing[], max: number, children = false): string[] {
   const lines = new Map<string, string>()
   let copies = 0
   for (const c of distinctBy(others.filter((it) => it.id !== main.id), (it) => it.id)) {
@@ -231,7 +248,8 @@ export function filmAlts(main: Listing, others: readonly Listing[], max: number)
     const choice = label === null ? (!multi || (c.quality !== null && SHARPER.indexOf(c.quality) >= 0) ? c.quality : null) : label === 'dub' || (c.quality === null && !c.dubbed) ? label : null
     if (choice !== null && !lines.has(choice)) {
       const same = SHARPER.indexOf(choice) >= 0 && main.labelled && c.labelled && c.alike(main)
-      lines.set(choice, `${file};${choice}` + (same ? `;${SAME}` : multi ? ';multi' : ''))
+      const sameSound = !children && choice === c.language.token && main.labelled && main.mark === null && !main.dubbed && main.language.keepsSound && c.language.keepsSound
+      lines.set(choice, sameSound ? `${file};${COPY};${choice}` : `${file};${choice}` + (same ? `;${SAME}` : multi ? ';multi' : ''))
     } else if (copies < max) {
       copies++
       lines.set(`${COPY}:${c.id}`, `${file};${COPY};` + [multi ? 'multi' : label, label !== 'dub' ? c.quality : null].filter((x) => x !== null).join(' '))
@@ -267,6 +285,9 @@ interface LiveResult {
 }
 
 const MAX_COPIES = 4
+
+/** Films of these kinds are dubbed in countries that keep the sound of every other film. */
+const FOR_CHILDREN = maskOfBits(Genre.KIDS.bit, Genre.FAMILY.bit, Genre.ANIMATION.bit)
 
 /** Whole numbers the way `NumberFormat.getIntegerInstance()` writes them for this TV's language. */
 function formatInt(n: number): string {
@@ -524,6 +545,8 @@ export class SyncManager {
     languages: Map<Language, number>, onItem: (n: number) => void,
   ): Promise<Candidate[] | null> {
     const out = new Map<string, Candidate>()
+    // The films with more than one name under their number, each name by itself: they may be two films.
+    const names = new Map<string, Candidate[]>()
     const topCounters = new Map<string, number>()
     const prefix = kind === KIND_MOVIE ? 'm' : 's'
     // "NL┃ 4K SERIES": what the category says about quality counts when the name itself says nothing.
@@ -602,9 +625,20 @@ export class SyncManager {
         labelled, use.language !== null && !content.own(use.language) ? use.language : content.home, use.mark, multi,
       )
       const existing = out.get(key)
-      if (!existing) out.set(key, cand)
-      else this.merge(existing, cand)
+      if (!existing) {
+        out.set(key, cand)
+        return
+      }
+      if (key.indexOf('m:t') === 0) {
+        let parts = names.get(key)
+        if (!parts && existing.name !== name) names.set(key, (parts = [existing.copied()]))
+        const part = parts?.find((p) => p.name === name)
+        if (part) this.merge(part, cand)
+        else if (parts) parts.push(cand)
+      }
+      this.merge(existing, cand)
     }, undefined, new TimeSlicer(this.budget))
+    if (kind === KIND_MOVIE) await this.partFilms(out, names)
     if (kind === KIND_MOVIE && profile.base !== null) {
       const marks = new Map<string, Set<Mark | null>>()
       out.forEach((c, key) => marks.set(key, new Set([c.mark, ...c.copies.map((it) => it.mark)])))
@@ -614,6 +648,48 @@ export class SyncManager {
       }
     }
     return given > 0 && cats.size > 0 ? Array.from(out.values()) : null
+  }
+
+  /** Takes the films listed under another film's number out of it ([WrongNumbers]), to a key by their own name. */
+  private async partFilms(out: Map<string, Candidate>, names: ReadonlyMap<string, Candidate[]>): Promise<void> {
+    const wrong = new WrongNumbers<Candidate>()
+    const slice = new TimeSlicer(this.budget)
+    const films = Array.from(out.values()).filter((c) => c.key.indexOf('m:t') === 0)
+    const each = async (block: (c: Candidate, others: Candidate[]) => void): Promise<void> => {
+      for (let i = 0; i < films.length; i++) {
+        if (i % 256 === 0 && slice.due()) await slice.rest()
+        const c = films[i] as Candidate
+        const parts = names.get(c.key)
+        if (parts) parts.forEach((p) => block(p, parts.filter((o) => o !== p)))
+        else block(c, [])
+      }
+    }
+    await each((c, others) => wrong.suspect(c, others))
+    if (!wrong.any) return
+    await each((c) => wrong.see(c))
+    const strays = wrong.found()
+    for (const key of Array.from(new Set(strays.map((s) => s.key)))) {
+      const rest = (names.get(key) ?? []).filter((c) => strays.indexOf(c) < 0)
+      if (rest.length === 0) {
+        out.delete(key)
+        continue
+      }
+      const film = rest.reduce((a, b) => this.join(a, b))
+      film.parted = true
+      out.set(key, film)
+    }
+    for (const s of strays) {
+      s.key = `m:n:${Titles.fold(s.name)}:${s.year ?? 0}`
+      const there = out.get(s.key)
+      out.set(s.key, there ? this.join(there, s) : s)
+    }
+  }
+
+  /** [merge] for two that may both have copies already. */
+  private join(a: Candidate, b: Candidate): Candidate {
+    this.merge(a, b)
+    a.copies.push(...b.copies.slice(0, Math.max(0, 3 * MAX_COPIES - a.copies.length)))
+    return a
   }
 
   /** Same title seen again (other category, other language, other quality): keep the best, merge signals. */
@@ -656,6 +732,7 @@ export class SyncManager {
    * @return how many were written.
    */
   private async store(items: readonly Candidate[], gen: number, stored: ReadonlyMap<string, number>, seen: Set<string>, onPart: (part: number) => void): Promise<number> {
+    const parted = new Set(items.filter((c) => c.parted).map((c) => c.key))
     let written = 0
     let chunk: TitleCore[] = []
     const slice = new TimeSlicer(this.budget)
@@ -672,13 +749,15 @@ export class SyncManager {
       if (moved.length > 0) {
         await this.db.catalog().deleteEpisodesOf(moved)
         await this.db.catalog().expireDetail(moved)
+        // It went by the other film's name until now, and TMDB's answer was refused for that.
+        await this.db.catalog().askTmdbAgain(moved.filter((key) => parted.has(key)))
       }
     }
     for (let i = 0; i < items.length; i++) {
       if (i % 256 === 0 && slice.due()) await slice.rest()
       const c = items[i] as Candidate
       const lines =
-        c.kind === KIND_MOVIE ? filmAlts(c.listing(), c.copies, MAX_COPIES) : seriesAlts(c.listing(), c.copies, MAX_COPIES)
+        c.kind === KIND_MOVIE ? filmAlts(c.listing(), c.copies, MAX_COPIES, maskHas(c.genres, FOR_CHILDREN)) : seriesAlts(c.listing(), c.copies, MAX_COPIES)
       const core0 = TitleCore({
         key: c.key, kind: c.kind, sourceId: c.sourceId, name: c.name, search: Titles.fold(c.name),
         year: c.year, poster: c.poster, container: c.container, addedTs: c.addedTs, rating: c.rating,

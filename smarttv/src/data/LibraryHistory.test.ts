@@ -1,16 +1,17 @@
 // Kotlin has no test for what Library does with the database; these are new. A real UserDatabase and
 // AppDatabase (in memory), a fake catalog and a fake Profiles.
 import 'fake-indexeddb/auto'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
 import { Genre, Service } from '../core/Taxonomy'
+import { Clock } from '../kit/clock'
 import { MutableStateFlow } from '../kit/flow'
 import { Texts } from '../ui/Texts'
 import { AppDatabase } from './db/AppDatabase'
 import { ChannelEntity, EpisodeEntity, KIND_MOVIE, KIND_SERIES, TitleCore } from './db/Entities'
 import { SUGGESTED, UserDatabase } from './db/UserDatabase'
 import { Card, type Catalog } from './Catalog'
-import { Library } from './Library'
+import { Library, mayHaveMore } from './Library'
 import type { Profiles } from './Profiles'
 
 beforeAll(() => {
@@ -29,6 +30,7 @@ async function setup(episodes: EpisodeEntity[] = [], cards: Card[] = []) {
   const catalog = {
     episodes: async (key: string) => episodes.filter((e) => e.titleKey === key),
     byKeys: async (keys: readonly string[]) => new Map(cards.filter((c) => keys.indexOf(c.key) >= 0).map((c) => [c.key, c] as [string, Card])),
+    title: async (key: string) => ({ key, addedTs: 0, detailAt: 0 }),
     detail: async () => ({}),
     refreshWhatsNew: async () => {},
     genreShares: async () => new Array<number>(Genre.entries.length).fill(1 / Genre.entries.length),
@@ -44,6 +46,42 @@ const card = (key: string, kind: number, genres: number, year: number | null = 2
 
 const title = (key: string, durationSecs = 6000) =>
   ({ ...TitleCore({ key, kind: 0, sourceId: 1, name: key, search: key, year: 2000, poster: null, container: 'mkv', addedTs: 1, rating: 5, lang: 0, pGenres: 0, services: 0, flags: 0, topRank: 0, alts: null, pPlot: null, pBackdrop: null, gen: 1 }), durationSecs }) as never
+
+describe('What was watched, for the stats', () => {
+  const MINUTE = 60_000
+  const start = Date.UTC(2027, 0, 5, 20)
+  const at = (minutes: number) => vi.spyOn(Clock, 'now').mockReturnValue(start + minutes * MINUTE)
+  afterEach(() => vi.restoreAllMocks())
+  const rows = async (lib: Library) => (await lib.watchedSince(0)).map((w) => [w.titleKey, w.start - start / MINUTE, w.ms / MINUTE, w.done])
+
+  it('makes one line of an evening, also with a break in it, and another one the next day', async () => {
+    const { lib } = await setup()
+    for (const m of [5, 10, 15]) { at(m); await lib.played('s:t1', 5 * MINUTE) }
+    at(75); await lib.played('s:t1', 5 * MINUTE)
+    at(24 * 60); await lib.played('s:t1', 5 * MINUTE)
+    expect(await rows(lib)).toEqual([['s:t1', 0, 20, 0], ['s:t1', 24 * 60 - 5, 5, 0]])
+  })
+
+  it('leaves out what was only zapped past', async () => {
+    const { lib } = await setup()
+    at(1); await lib.playedLive('NPO 1', 30_000)
+    at(2); await lib.playedLive('NPO 1', 2 * MINUTE)
+    expect(await rows(lib)).toEqual([['l:NPO 1', 0, 2, 0]])
+  })
+
+  it('counts what was seen to its end once, and not what was marked as watched', async () => {
+    const eps = [ep(1, 1), ep(1, 2)]
+    const { lib } = await setup(eps)
+    at(40)
+    await lib.played('s:t1', 40 * MINUTE)
+    await lib.saveEpisode(eps[0], 100_000, 2_400_000)
+    await lib.saveEpisode(eps[0], 2_300_000, 2_400_000)
+    await lib.saveEpisode(eps[0], 2_390_000, 2_400_000)
+    expect(await rows(lib)).toEqual([['s:t1', 0, 40, 1]])
+    await lib.clearHistory()
+    expect(await rows(lib)).toEqual([])
+  })
+})
 
 describe('Library progress', () => {
   it('does not save the first minute of something new, and keeps the length it knew', async () => {
@@ -434,5 +472,96 @@ describe('Ready for more than one TV', () => {
     expect(undone.updatedAt).toBe(long)
     expect(undone.changedAt).toBeGreaterThan(long)
     expect(undone.markedAt).toBe(undone.changedAt)
+  })
+})
+
+describe('A series ticked off without playing it', () => {
+  const wait = () => new Promise((r) => setTimeout(r, 3))
+  const two = () => [ep(1, 1), ep(1, 2), ep(1, 3), ep(2, 1), ep(2, 2)]
+  const make = (eps: EpisodeEntity[]) => setup(eps, [card('s:t1', KIND_SERIES, Genre.DRAMA.bit)])
+  const done = async (lib: Library) => (await lib.progressOf('s:t1')).filter((p) => p.finished).map((p) => p.season + ':' + p.number).sort()
+
+  it('is no longer suggested, and comes back when a new season is in', async () => {
+    const eps = two()
+    const { lib } = await make(eps)
+    const s = (await lib.watchedSeasons('s:t1'))!
+    expect(s.seasons).toEqual([1, 2])
+    await s.set(null, true)
+    expect(await done(lib)).toEqual(['1:1', '1:2', '1:3', '2:1', '2:2'])
+    expect((await lib.taste()).watched.has('s:t1')).toBe(true)
+    expect((await lib.hidden()).has('s:t1')).toBe(true)
+    expect(await lib.continueWatching()).toEqual([])
+    await lib.refreshNextUp()
+    expect(await lib.continueWatching()).toEqual([])
+    eps.push(ep(3, 1))
+    await lib.refreshNextUp()
+    expect((await lib.rawContinue(10)).map((p) => p.contentId)).toEqual(['e:s:t1:3:1'])
+  })
+
+  it('goes on at the season after the ones ticked off', async () => {
+    const { lib } = await make(two())
+    const s = (await lib.watchedSeasons('s:t1'))!
+    await s.set(1, true)
+    expect(s.seen(1, await lib.progressOf('s:t1'))).toBe(3)
+    expect(s.seen(2, await lib.progressOf('s:t1'))).toBe(0)
+    expect((await lib.rawContinue(10)).map((p) => p.contentId)).toEqual(['e:s:t1:2:1'])
+  })
+
+  it('leaves nothing behind when it was a mistake', async () => {
+    const { lib } = await make(two())
+    const s = (await lib.watchedSeasons('s:t1'))!
+    await s.set(null, true)
+    await wait()
+    await s.set(null, false)
+    expect(await lib.progressOf('s:t1')).toEqual([])
+    expect((await lib.taste()).watched.has('s:t1')).toBe(false)
+    expect((await lib.hidden()).has('s:t1')).toBe(false)
+    await lib.refreshNextUp()
+    expect(await lib.continueWatching()).toEqual([])
+  })
+
+  it('gives a half-watched episode its place back', async () => {
+    const eps = two()
+    const { lib } = await make(eps)
+    await lib.saveEpisode(eps[0], 2_390_000, 2_400_000)
+    await wait()
+    await lib.saveEpisode(eps[1], 900_000, 2_400_000)
+    const s = (await lib.watchedSeasons('s:t1'))!
+    await s.set(null, true)
+    await wait()
+    await s.set(null, false)
+    expect(await done(lib)).toEqual(['1:1'])
+    expect(await lib.resumePoint('s:t1')).toEqual([eps[1], 900_000])
+  })
+
+  it('takes off one season and keeps the other', async () => {
+    const { lib } = await make(two())
+    const s = (await lib.watchedSeasons('s:t1'))!
+    await s.set(1, true)
+    await wait()
+    await s.set(2, true)
+    await wait()
+    await s.set(2, false)
+    expect(await done(lib)).toEqual(['1:1', '1:2', '1:3'])
+    expect((await lib.rawContinue(10)).map((p) => p.contentId)).toEqual(['e:s:t1:2:1'])
+  })
+
+  it('takes off what was seen before this was opened', async () => {
+    const eps = two()
+    const { lib } = await make(eps)
+    await lib.markWatched(eps)
+    await wait()
+    const s = (await lib.watchedSeasons('s:t1'))!
+    await s.set(null, false)
+    expect(await done(lib)).toEqual([])
+    expect((await lib.hidden()).has('s:t1')).toBe(false)
+  })
+
+  it('asks again for a show from long ago when something came in', () => {
+    const asked = 1000 * DAY
+    expect(mayHaveMore((asked + DAY) / 1000, asked, asked + 2 * DAY)).toBe(true)
+    expect(mayHaveMore((asked - DAY) / 1000, asked, asked + 30 * DAY)).toBe(false)
+    expect(mayHaveMore(0, asked, asked + 3 * DAY)).toBe(false)
+    expect(mayHaveMore(0, asked, asked + 8 * DAY)).toBe(true)
   })
 })

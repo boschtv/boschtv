@@ -7,6 +7,7 @@
  *  - [Library.favoriteChannelIds] is a StateFlow that follows the active profile and its favourites (Kotlin
  *    builds a cold Flow for each collector). One is made on the first call and kept.
  *  - [Library.toggleFavorite] takes a channel or its copies (Kotlin has two functions of that name).
+ *  - [Library.markWatched] and [Library.markNotWatched] take an episode or a list of them, for the same reason.
  *  - `Card.kindLabel` is the function [kindLabel].
  *  - [Library.taste] goes over its titles in the order a JVM `HashMap` of their keys would (see [javaHashOrder]):
  *    sums of Float are not the same in another order, and equal scores keep the order they come in.
@@ -25,9 +26,11 @@ import type { ChannelDao } from './db/Daos'
 import { KIND_MOVIE, type ChannelEntity, type EpisodeEntity, type TitleEntity } from './db/Entities'
 import {
   ContentIds, isEpisode, SUGGESTED, type FavoriteEntity, type ProgressEntity, type RemovedKind, type UserDatabase,
+  LIVE, type WatchedEntity,
 } from './db/UserDatabase'
 import { Card, backdrop, type Catalog } from './Catalog'
 import type { Profiles } from './Profiles'
+import { WatchedSeasons } from './WatchedSeasons'
 import { DAYPARTS, daypart, engagement, genreAffinity } from './Ranking'
 
 /** A title the profile liked, to suggest more like it: how much, and whether with a thumbs up. */
@@ -105,6 +108,11 @@ export function kindLabel(card: Card): string {
   return t(SeriesList.idOf(card.key) !== null ? 'kind_film_series' : card.kind === KIND_MOVIE ? 'kind_movie' : 'kind_series')
 }
 
+const MINUTE_MS = 60_000
+/** One line of the stats is never longer than this, and never has a longer break in it. */
+const EVENING_MS = 12 * 60 * MINUTE_MS
+const BREAK_MS = 2 * 60 * MINUTE_MS
+
 export class Library {
   readonly version = new MutableStateFlow(0)
   /** Progress is read and then written: one at a time, or a late save would undo the checkmark of the one before it. */
@@ -137,8 +145,10 @@ export class Library {
     return this.dao.progress(await this.pid(), contentId)
   }
 
+  /** What was done with the episodes of a series (or with a film); nothing when none of it was watched. */
   async progressOf(titleKey: string): Promise<ProgressEntity[]> {
-    return this.dao.progressOf(await this.pid(), titleKey)
+    const rows = await this.dao.progressOf(await this.pid(), titleKey)
+    return rows.some(begun) ? rows.filter((p) => p.updatedAt > 0) : []
   }
 
   async saveMovie(t: TitleEntity, streamId: number, container: string | null, positionMs: number, durationMs: number): Promise<void> {
@@ -184,6 +194,37 @@ export class Library {
     await this.dao.saveProgress({ ...p, durationMs: dur, finished: seen || end, updatedAt: now, changedAt: now, markedAt: end ? now : before?.markedAt ?? 0 })
     if (end && episode !== null) await this.queueNext(p.profileId, episode, rewatch)
     this.changed()
+    if (end && !(before !== null && atEnd(before.positionMs, before.durationMs))) await this.note(p.profileId, p.titleKey, 0, 1)
+  }
+
+  /** [ms] of a title was played, for the stats. Where somebody is in it is saved apart (saveMovie, saveEpisode), which also passes this on. */
+  played(titleKey: string, ms: number): Promise<void> {
+    return this.writing.withLock(async () => this.note(await this.pid(), titleKey, ms, 0))
+  }
+
+  /** The same for a live channel. */
+  playedLive(channel: string, ms: number): Promise<void> {
+    return this.played(LIVE + channel, ms)
+  }
+
+  /** Goes on with what was just being watched here, or else begins a new line: see [WatchedEntity]. */
+  private async note(profile: number, key: string, ms: number, done: number): Promise<void> {
+    const dao = this.user.watched()
+    const now = Clock.now()
+    const going = await dao.going(profile, key, Math.floor((now - EVENING_MS) / MINUTE_MS))
+    if (going !== null && now - ms - going.start * MINUTE_MS - going.ms < BREAK_MS) return dao.save({ ...going, ms: going.ms + ms, done: going.done + done })
+    // Zapped past.
+    if (ms < MINUTE_MS && done === 0) return
+    // Not before the history was last cleared: that would be cleared as well. And what another device began in the same minute stays its own.
+    const cleared = (await this.dao.removed(profile)).find((r) => r.kind === 'history')?.at ?? 0
+    let start = Math.max(Math.floor((now - ms) / MINUTE_MS), Math.floor(cleared / MINUTE_MS) + 1)
+    while ((await dao.at(profile, key, start)) !== null) start++
+    await dao.save({ profileId: profile, titleKey: key, start, ms, done, here: true })
+  }
+
+  /** What the active profile watched from [from] on, oldest first. */
+  async watchedSince(from: number): Promise<WatchedEntity[]> {
+    return this.user.watched().since(await this.pid(), Math.floor(from / MINUTE_MS))
   }
 
   /**
@@ -207,36 +248,83 @@ export class Library {
   /**
    * Ticks an episode off without playing it. The furthest one moves the series on to the episode after it;
    * an earlier one only gets its checkmark, and where the viewer is stays as it was.
+   * The same for several episodes of one series at once: a season, or all of it.
    */
-  markWatched(e: EpisodeEntity): Promise<void> {
+  markWatched(e: EpisodeEntity | readonly EpisodeEntity[]): Promise<void> {
+    const eps = listOf(e)
     return this.writing.withLock(async () => {
+      const key = eps[0]?.titleKey
+      if (key === undefined) return
       const profile = await this.pid()
-      const rows = await this.dao.progressOf(profile, e.titleKey)
-      const before = firstOrNull(rows, (p) => p.contentId === ContentIds.of(e))
-      if (before?.finished === true) return
-      const now = Clock.after(before?.changedAt)
-      const later = rows.filter((p) => rowAt(p) > episodeAt(e.season, e.number) && (p.finished || p.positionMs > 0))
-      const dur = before !== null && before.durationMs > 0 ? before.durationMs : e.durationSecs * 1000
-      await this.dao.saveProgress({
-        ...(before ?? this.episodeRow(profile, e, 0, 0)),
-        positionMs: dur, durationMs: dur, finished: true,
-        updatedAt: later.length > 0 ? Math.min(before?.updatedAt ?? now, ...later.map((p) => p.updatedAt)) : now,
-        changedAt: now, markedAt: now,
-      })
-      if (later.length === 0) await this.queueNext(profile, e)
+      const rows = await this.dao.progressOf(profile, key)
+      const had = new Map(rows.map((p) => [p.contentId, p]))
+      const todo = eps.filter((it) => had.get(ContentIds.of(it))?.finished !== true)
+      const last = maxByOrNull(todo, (it) => episodeAt(it.season, it.number))
+      if (last === null) return
+      const now = Clock.after(todo.reduce((at, it) => Math.max(at, had.get(ContentIds.of(it))?.changedAt ?? 0), 0))
+      const later = rows.filter((p) => rowAt(p) > episodeAt(last.season, last.number) && begun(p))
+      const laterAt = later.reduce((at, p) => Math.min(at, p.updatedAt), Infinity)
+      await this.dao.saveAllProgress(todo.map((it) => {
+        const before = had.get(ContentIds.of(it)) ?? null
+        const dur = before !== null && before.durationMs > 0 ? before.durationMs : it.durationSecs * 1000
+        return {
+          ...(before ?? this.episodeRow(profile, it, 0, 0)),
+          positionMs: dur, durationMs: dur, finished: true,
+          updatedAt: later.length > 0 ? Math.min(before?.updatedAt ?? now, laterAt) : now,
+          changedAt: now, markedAt: now,
+        }
+      }))
+      if (later.length === 0) await this.queueNext(profile, last)
       this.changed()
     })
   }
 
-  /** Takes the checkmark off: the episode is to be watched again, from its start. */
-  markNotWatched(e: EpisodeEntity): Promise<void> {
+  /** Takes the checkmark off: the episode (or several of one series) is to be watched again, from its start. */
+  markNotWatched(e: EpisodeEntity | readonly EpisodeEntity[]): Promise<void> {
+    const eps = listOf(e)
     return this.writing.withLock(async () => {
-      const before = await this.dao.progress(await this.pid(), ContentIds.of(e))
-      if (before === null || !before.finished) return
-      const now = Clock.after(before.changedAt)
-      await this.dao.saveProgress({ ...before, positionMs: 0, finished: false, changedAt: now, markedAt: now })
+      const key = eps[0]?.titleKey
+      if (key === undefined) return
+      const ids = new Set(eps.map((it) => ContentIds.of(it)))
+      const marked = (await this.dao.progressOf(await this.pid(), key)).filter((p) => p.finished && ids.has(p.contentId))
+      if (marked.length === 0) return
+      const now = Clock.after(marked.reduce((at, p) => Math.max(at, p.changedAt), 0))
+      await this.dao.saveAllProgress(marked.map((p) => ({ ...p, positionMs: 0, finished: false, changedAt: now, markedAt: now })))
       this.changed()
     })
+  }
+
+  /**
+   * Takes back what [markWatched] did to [eps]: they are again as in [before], all rows of their series from
+   * before that, and so is the episode that comes next.
+   */
+  putBack(eps: readonly EpisodeEntity[], before: readonly ProgressEntity[]): Promise<void> {
+    return this.writing.withLock(async () => {
+      const key = eps[0]?.titleKey
+      if (key === undefined) return
+      const profile = await this.pid()
+      const rows = putBackRows(await this.dao.progressOf(profile, key), before, new Set(eps.map((it) => ContentIds.of(it))))
+      if (rows.length === 0) return
+      await this.dao.saveAllProgress(rows)
+      // Still further than at first, by what else was ticked off: the episode after that is next again.
+      const after = await this.dao.progressOf(profile, key)
+      const far = furthestSeen(after)
+      if (far !== null && !before.some((p) => p.contentId === far.contentId && p.finished) && !after.some((p) => rowAt(p) > rowAt(far) && begun(p))) {
+        const e = firstOrNull(await this.catalog.episodes(key), (it) => ContentIds.of(it) === far.contentId)
+        if (e !== null) await this.queueNext(profile, e)
+      }
+      this.changed()
+    })
+  }
+
+  /** The seasons of series [key], to tick off; null when its episodes could not be loaded. */
+  async watchedSeasons(key: string): Promise<WatchedSeasons | null> {
+    let eps = await this.catalog.episodes(key)
+    if (eps.length === 0) {
+      await this.catalog.detail(key, 0)
+      eps = await this.catalog.episodes(key)
+    }
+    return eps.length === 0 ? null : new WatchedSeasons(this, eps, await this.dao.progressOf(await this.pid(), key))
   }
 
   /**
@@ -256,7 +344,8 @@ export class Library {
   /**
    * After a catalog refresh: every series we are fully caught up on gets its episode list re-checked,
    * so a newly released episode shows up in "Continue watching" by itself, also when an older episode was
-   * opened again since. Done for every profile.
+   * opened again since. Done for every profile. A series watched longer ago is only asked for when the provider
+   * says something came in since: a show somebody finished years ago still tells about its new season.
    */
   async refreshNextUp(): Promise<void> {
     await this.catalog.refreshWhatsNew()
@@ -291,15 +380,22 @@ export class Library {
 
   /** [only]: just these series, as a next episode and not as a new one. */
   private async refreshNextUpOf(profile: number, only: readonly string[] | null = null): Promise<boolean> {
-    const bySeries = groupBy((await this.dao.recentProgress(profile, 400)).filter((p) => isEpisode(p)), (p) => p.titleKey)
+    const keys = only ?? (await this.dao.begun(profile)).map((b) => b.titleKey).filter((k) => k.startsWith('s:')).slice(0, FOLLOWED)
     let added = false
-    for (const key of only ?? Array.from(bySeries.keys()).slice(0, 40)) {
+    let asked = 0
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i] as string
       const rows = await this.dao.progressOf(profile, key)
       const last = furthestSeen(rows)
       if (last === null) continue
       const lastAt = rowAt(last)
       if (rows.some((p) => !p.finished && rowAt(p) > lastAt)) continue
-      if ((await this.catalog.detail(key, 3600_000)) === null) continue
+      const title = await this.catalog.title(key)
+      if (title === null) continue
+      if (only !== null || i < ALWAYS_ASKED || (asked < ALWAYS_ASKED && mayHaveMore(title.addedTs, title.detailAt, Date.now()))) {
+        if (i >= ALWAYS_ASKED) asked++
+        await this.catalog.detail(key, 3600_000)
+      }
       const eps = await this.catalog.episodes(key)
       const next = firstOrNull(eps, (e) => episodeAt(e.season, e.number) > lastAt)
       if (next === null) continue
@@ -320,7 +416,7 @@ export class Library {
   async calendarSeries(profile: number | null = null): Promise<string[]> {
     const of = profile ?? (await this.pid())
     const since = Date.now() - 183 * 86_400_000
-    const watched = (await this.dao.recentProgress(of, 400)).filter((p) => isEpisode(p) && p.updatedAt > since).map((p) => p.titleKey)
+    const watched = (await this.dao.begun(of)).filter((b) => b.titleKey.startsWith('s:') && b.lastAt > since).map((b) => b.titleKey)
     const keys = distinct([...watched, ...(await this.dao.myList(of)).filter((k) => k.startsWith('s:'))]).slice(0, 60)
     const out: string[] = []
     for (const k of keys) if ((await this.dao.rating(of, k))?.liked !== false) out.push(k)
@@ -370,12 +466,11 @@ export class Library {
 
   private async current(limit: number): Promise<ProgressEntity[]> {
     const profile = await this.pid()
-    const open = (await this.dao.recentProgress(profile, 300)).filter((p) => !p.finished || rewatching(p))
     const rows: ProgressEntity[] = []
-    for (const p of distinctBy(open, (x) => x.titleKey)) {
-      const at = inProgress(await this.dao.progressOf(profile, p.titleKey))
+    groupBy(await this.dao.recentProgress(profile, 200), (p) => p.titleKey).forEach((of) => {
+      const at = inProgress(of)
       if (at !== null) rows.push(at)
-    }
+    })
     return sortedByDescending(await this.shown(rows), (p) => p.updatedAt).slice(0, limit)
   }
 
@@ -433,6 +528,7 @@ export class Library {
       await this.noteRemoved(profile, 'history')
       await this.dao.clearAllProgress(profile)
       await this.dao.clearHidden(profile)
+      await this.user.watched().clear(profile)
       this.changed()
     })
   }
@@ -582,7 +678,7 @@ export class Library {
   /** Titles never to suggest: anything this profile started or finished, and every thumbs down. */
   async hidden(): Promise<Set<string>> {
     const profile = await this.pid()
-    const keys = new Set((await this.dao.recentProgress(profile, 400)).map((p) => p.titleKey))
+    const keys = new Set((await this.dao.begun(profile)).map((b) => b.titleKey))
     for (const r of await this.dao.ratings(profile)) if (!r.liked) keys.add(r.titleKey)
     return keys
   }
@@ -592,7 +688,9 @@ export class Library {
     const profile = await this.pid()
     // Per title: how much it was liked ([engagement]), when it was last watched, and whether it was finished.
     const byTitle = new Map<string, ProgressEntity[]>()
-    for (const p of await this.dao.recentProgress(profile, 600)) {
+    const seen = new Set((await this.dao.begun(profile)).map((b) => b.titleKey))
+    for (const p of await this.dao.recentProgress(profile, 300)) {
+      if (!seen.has(p.titleKey)) continue
       const list = byTitle.get(p.titleKey)
       if (list) list.push(p)
       else byTitle.set(p.titleKey, [p])
@@ -680,7 +778,7 @@ export class Library {
     })
     return new Taste(
       genreAffinity(pos, neg, base), s,
-      new Set(byTitle.keys()),
+      seen,
       new Set(dislikedKeys),
       // Best first: how much it was liked, with what was watched in the last weeks ahead of older favourites.
       sortedByDescending(seedList, (sd) => f32(sd.weight + (now - (lastAt.get(sd.card.key) ?? 0) < 21 * 86_400_000 ? f32(0.5) : 0))),
@@ -771,6 +869,49 @@ function rowAt(p: ProgressEntity): number {
   return episodeAt(p.season ?? 0, p.number ?? 0)
 }
 
+/** Watched, or a part of it; not one only put ready to go on with. */
+function begun(p: ProgressEntity): boolean {
+  return p.finished || p.positionMs > 0
+}
+
+function listOf(e: EpisodeEntity | readonly EpisodeEntity[]): readonly EpisodeEntity[] {
+  return Array.isArray(e) ? (e as readonly EpisodeEntity[]) : [e as EpisodeEntity]
+}
+
+/** This many series are asked for new episodes after every refresh, and as many of those watched longer ago. */
+const ALWAYS_ASKED = 40
+const FOLLOWED = 400
+
+/**
+ * Something may have come in for a series since its episodes were asked for at [detailAt] (ms): the provider says
+ * when that was ([addedTs], seconds), or says nothing (0), and then it is asked once a week.
+ */
+export function mayHaveMore(addedTs: number, detailAt: number, now: number): boolean {
+  return addedTs > 0 ? addedTs * 1000 > detailAt : now - detailAt > 7 * 86_400_000
+}
+
+/**
+ * What to save so that the episodes [ids] are again as in [before], given the [rows] there are now. One that had no
+ * row keeps an empty one: other devices know of the checkmark, and have to hear that it is gone. The next episode that
+ * was put ready meanwhile is no longer next.
+ */
+export function putBackRows(rows: readonly ProgressEntity[], before: readonly ProgressEntity[], ids: ReadonlySet<string>): ProgressEntity[] {
+  const had = new Map(before.map((p) => [p.contentId, p]))
+  const now = Clock.after(rows.reduce((at, p) => Math.max(at, p.changedAt), 0))
+  const out: ProgressEntity[] = []
+  for (const r of rows) {
+    const old = had.get(r.contentId)
+    if (!ids.has(r.contentId)) {
+      if (old === undefined && !begun(r) && r.updatedAt > 0) out.push({ ...r, updatedAt: 0 })
+    } else if (old === undefined) {
+      if (begun(r) || r.updatedAt > 0) out.push({ ...r, positionMs: 0, finished: false, updatedAt: 0, changedAt: now, markedAt: now })
+    } else if (r.finished !== old.finished || r.positionMs !== old.positionMs || r.durationMs !== old.durationMs || r.updatedAt !== old.updatedAt) {
+      out.push({ ...old, changedAt: now, markedAt: now })
+    }
+  }
+  return out
+}
+
 /** Of the [rows] of one series: the episode furthest in it that was seen to the end. */
 export function furthestSeen(rows: readonly ProgressEntity[]): ProgressEntity | null {
   return maxByOrNull(rows.filter((p) => p.finished), rowAt)
@@ -823,6 +964,8 @@ export function resumeMs(p: ProgressEntity): number {
  * since as well.
  */
 export function inProgress(rows: readonly ProgressEntity[]): ProgressEntity | null {
+  // Every checkmark taken off again: as if it was never watched.
+  if (!rows.some(begun)) return null
   const far = furthestSeen(rows)
   const ahead = (p: ProgressEntity) => far === null || rowAt(p) > rowAt(far)
   const open = rows.filter((p) =>

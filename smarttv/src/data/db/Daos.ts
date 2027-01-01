@@ -22,7 +22,7 @@ import { ProgrammeTable, asciiLower, globMatcher, likeMatch, likePattern, scan, 
 
 // ---- the title query that Catalog.kt builds as SQL -------------------------------------------------
 
-export type SortName = 'NEW' | 'RATING' | 'YEAR' | 'AZ' | 'TOP'
+export type SortName = 'NEW' | 'RATING' | 'YEAR' | 'AZ' | 'TOP' | 'MATCH'
 
 /**
  * What `TitleQuery.select()` and `count()` of Catalog.kt ask for: its fields, as they are there. In Kotlin
@@ -41,6 +41,8 @@ export interface TitleSelect {
   year?: number | null
   minYear?: number | null
   maxYear?: number | null
+  /** year BETWEEN ? AND ?, any of them. */
+  years?: ReadonlyArray<{ readonly from: number; readonly to: number }>
   minRating?: number
   text?: string | null
   /** name GLOB ? ([SearchText.glob]). */
@@ -156,6 +158,11 @@ export class CatalogDao {
   // UPDATE titles SET detailAt = 0 WHERE `key` IN (:keys)
   async expireDetail(keys: readonly string[]): Promise<void> {
     keys.forEach((k) => this.update(k, () => ({ detailAt: 0 })))
+  }
+
+  // UPDATE titles SET tmdbAt = 0 WHERE `key` IN (:keys)
+  async askTmdbAgain(keys: readonly string[]): Promise<void> {
+    keys.forEach((k) => this.update(k, () => ({ tmdbAt: 0 })))
   }
 
   // SELECT `key`, coreHash FROM titles
@@ -292,19 +299,18 @@ export class CatalogDao {
     const offset = q.offset ?? 0
     const slicer = new TimeSlicer()
     const text = q.text ?? null
-    if (text !== null) {
+    if (q.sort === 'MATCH' && text !== null) {
       // ORDER BY (search LIKE ?) DESC, lang, rating DESC   with ? = "text%": titles that start with it first.
       const prefix = likePattern(text, false, true)
       const first: TitleLite[] = []
       const rest: TitleLite[] = []
-      await scan(this.ordered('TEXT', false), (t) => {
+      await scan(this.ordered('MATCH', false), (t) => {
         if (!test(t)) return
         ;(likeMatch(asciiLower(t.search), prefix) ? first : rest).push(t)
       }, slicer)
       return (await this.db.texts.fill(first.concat(rest).slice(offset, offset + limit))).map(toRow)
     }
-    // A name asked for: ORDER BY lang, rating DESC.
-    const list = q.name !== null && q.name !== undefined ? this.ordered('TEXT', false) : this.ordered(q.sort ?? 'NEW', q.dutchFirst ?? true)
+    const list = this.ordered(q.sort ?? 'NEW', q.sort !== 'MATCH' && (q.dutchFirst ?? true))
     const out: TitleLite[] = []
     let skipped = 0
     for (let i = 0; i < list.length && out.length < limit; i++) {
@@ -328,15 +334,26 @@ export class CatalogDao {
     return n
   }
 
+  // @RawQuery suspend fun tally(query: SupportSQLiteQuery): List<Tally>
+  /** `TitleQuery.tally(column)`: how many titles there are of each value of [column]. */
+  async tally(q: TitleSelect, column: 'kind' | 'year' | 'genres'): Promise<Map<number | null, number>> {
+    const test = titleFilter(q)
+    const out = new Map<number | null, number>()
+    await scan(this.titlesTable.values(), (t) => {
+      if (test(t)) out.set(t[column], (out.get(t[column]) ?? 0) + 1)
+    })
+    return out
+  }
+
   /** All titles in the order of a query's ORDER BY, kept until the table changes. */
-  private ordered(sort: SortName | 'TEXT', dutchFirst: boolean): TitleLite[] {
+  private ordered(sort: SortName, dutchFirst: boolean): TitleLite[] {
     const id = sort + (dutchFirst ? ':lang' : '')
     const have = this.orders.get(id)
     if (have && have.at === this.titlesTable.version) return have.list
     const lead = dutchFirst ? [(t: TitleLite) => t.lang] : []
     let order: Comparator<TitleLite>
     switch (sort) {
-      case 'TEXT': order = thenByDescending(compareBy<TitleLite>((t) => t.lang), (t) => t.rating); break
+      case 'MATCH': order = thenByDescending(compareBy<TitleLite>((t) => t.lang), (t) => t.rating); break
       case 'NEW': order = thenByDescending(compareBy<TitleLite>(...lead), (t) => t.addedTs); break
       case 'RATING': order = thenByDescending(thenByDescending(compareBy<TitleLite>(...lead), (t) => t.rating), (t) => t.addedTs); break
       case 'YEAR': order = thenByDescending(compareByDescending<TitleLite>((t) => t.year), (t) => t.addedTs); break
@@ -458,6 +475,7 @@ function titleFilter(q: TitleSelect): (t: TitleLite) => boolean {
   const services = q.services ?? 0
   const flags = q.flags ?? 0
   const minRating = q.minRating ?? 0
+  const years = q.years ?? []
   const pattern = q.text !== null && q.text !== undefined ? likePattern(q.text) : null
   const named = q.name !== null && q.name !== undefined ? globMatcher(q.name) : null
   return (t) => {
@@ -471,6 +489,7 @@ function titleFilter(q: TitleSelect): (t: TitleLite) => boolean {
     if (q.year !== null && q.year !== undefined && t.year !== q.year) return false
     if (q.minYear !== null && q.minYear !== undefined && (t.year === null || t.year < q.minYear)) return false
     if (q.maxYear !== null && q.maxYear !== undefined && (t.year === null || t.year > q.maxYear)) return false
+    if (years.length > 0 && !(t.year !== null && years.some((y) => t.year! >= y.from && t.year! <= y.to))) return false
     if (minRating > 0 && t.rating < minRating) return false
     if (q.sort === 'TOP' && t.topRank <= 0) return false
     if (pattern !== null && !likeMatch(asciiLower(t.search), pattern)) return false

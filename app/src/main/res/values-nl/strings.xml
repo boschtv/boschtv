@@ -95,6 +95,8 @@
     <string name="watched">bekeken</string>
     <string name="mark_watched">Markeren als bekeken</string>
     <string name="mark_not_watched">Markeren als niet bekeken</string>
+    <string name="n_of_n_watched">%1$d van %2$d bekeken</string>
+    <string name="mark_watched_note">Komt er een nieuw seizoen of een nieuwe aflevering bij, dan zie je die in Verder kijken.</string>
     <string name="more_like_this">Meer zoals dit</string>
     <string name="version_english">Engels gesproken</string>
     <string name="version_dubbed">Nagesynchroniseerd</string>
@@ -117,9 +119,7 @@
     <string name="not_updated">Nog niet bijgewerkt</string>
     <string name="update_catalog">Nu bijwerken</string>
     <string name="auto_updates">Bijwerken gaat vanzelf, een paar keer per dag.</string>
-    <string name="gtv_home">Google TV-startscherm</string>
     <string name="continue_watching">Verder kijken</string>
-    <string name="gtv_note">De app biedt deze titels aan voor de rij Verder kijken. Of Google TV ze toont, bepaalt Google.</string>
     <string name="what_to_see">Wat wil je zien</string>
     <string name="data">Gegevens</string>
     <string name="clear_history">Kijkgeschiedenis wissen</string>
@@ -128,7 +128,7 @@
     <string name="log_out">Uitloggen</string>
     <string name="app_language">Taal van de app</string>
     <string name="app_language_device">Zelfde als dit apparaat</string>
-    <string name="app_language_hint">Alleen de menu\'s en teksten van de app. Films, series en ondertitels houden je eigen talen.</string>
+    <string name="app_language_hint">Alleen de menu\'s. Films en ondertitels houden je eigen talen.</string>
     <string name="app">App</string>
     <string name="version">Versie</string>
     <string name="open_source">Open source (MIT) · github.com/boschtv/boschtv · licenties van gebruikte software staan daar.</string>
@@ -262,9 +262,6 @@
     <string name="active">Actief</string>
     <string name="check_failed">Controleren lukte niet</string>
     <string name="download_failed">Downloaden lukte niet</string>
-    <string name="wn_not_tried">nog niet geprobeerd</string>
-    <string name="wn_published">%1$d titels gepubliceerd</string>
-    <string name="wn_failed">mislukt: %1$s</string>
     <string name="setup_sent">Verstuurd. Kijk op je tv.</string>
     <string name="setup_fill">Vul een link in, of server, gebruikersnaam en wachtwoord.</string>
     <string name="setup_title">BoschTV instellen</string>
@@ -336,6 +333,10 @@
     <string name="profile_name">Naam</string>
     <string name="avatar">Avatar</string>
     <string name="colour">Kleur</string>
+    <string name="reorder">Volgorde wijzigen</string>
+    <string name="reorder_pick">Kies een profiel om het te verplaatsen.</string>
+    <string name="reorder_move">Verplaats het met links en rechts en druk op OK om het neer te zetten.</string>
+    <string name="reorder_drag">Sleep een profiel naar zijn nieuwe plek.</string>
     <string name="kids_profile">Kinderprofiel</string>
     <string name="kids_profile_hint">Home, Films, Series en Genres tonen alleen titels voor kinderen.</string>
     <string name="save">Opslaan</string>
@@ -698,7 +699,6 @@
     <string name="subtitle_timing_hint">Links: eerder · Rechts: later</string>
     <string name="use_version">Speel de versie in het %1$s</string>
     <string name="your_language_title">Jouw talen en landen</string>
-    <string name="your_language_example">Kijk je Engelse films met ondertiteling? Zet dan de taal van de ondertiteling eerst.</string>
     <string name="language_continue">Verder</string>
     <string name="language_later">Je kunt dit later wijzigen in Instellingen.</string>
     <string name="os_section">Ondertiteling</string>
@@ -733,10 +733,10 @@
     <string name="sub_trusted">betrouwbaar</string>
     <string name="sub_hearing">voor doven en slechthorenden</string>
     <string name="online_failed">Downloaden mislukt. Probeer een andere.</string>
-    <string name="languages_title">Films en series</string>
-    <string name="languages_hint">Je eerste taal komt eerst, ook voor ondertiteling. De volgende vullen aan wat er niet in is. De audio blijft origineel.</string>
-    <string name="countries_title">Tv-zenders</string>
-    <string name="countries_hint">Live tv heeft een rij per land, in deze volgorde. Alleen sport: enkel de sportzenders.</string>
+    <string name="languages_title">Jouw talen</string>
+    <string name="languages_hint">Zet de taal waarin je ondertiteling wilt vooraan. Je hoort waar mogelijk het originele geluid. Wat er niet in je eerste taal is, krijg je in de volgende.</string>
+    <string name="countries_title">Landen voor tv-zenders</string>
+    <string name="countries_hint">Live-tv toont de zenders van deze landen, in deze volgorde.</string>
     <string name="sport_only">Alleen sport</string>
     <string name="add_choice">Toevoegen</string>
     <string name="remove_choice">Verwijderen</string>
@@ -799,4 +799,96 @@
     <string name="devices_same">Dezelfde persoon als “%1$s”</string>
     <string name="devices_someone_else">Iemand anders</string>
     <string name="devices_who_later">Er wordt niets gedeeld tot je kiest. Het kan ook later bij Instellingen, onder Je apparaten.</string>
+    <string name="sort_match">Beste resultaat</string>
+    <string name="search_field">Titel, zender of programma</string>
+    <string name="and_list">%1$s en %2$s</string>
+    <string name="text_in">“%1$s” in %2$s</string>
+    <string name="any">Alles</string>
+    <string name="any_year">Alle jaren</string>
+    <string name="only_years_with">Alleen jaren waar iets in zit staan in de lijst.</string>
+    <string name="clear_filters">Filters wissen</string>
+    <string name="nothing_all">Niets past bij dit alles samen.</string>
+    <string name="only_drop">Alleen %1$s weglaten</string>
+    <string name="without_filters">Zonder de filters</string>
+    <string name="years_range">%1$d t/m %2$d</string>
+    <string name="years_1900s">Jaren 1900</string>
+    <string name="years_1910s">Jaren 1910</string>
+    <string name="years_1920s">Jaren 1920</string>
+    <string name="years_1930s">Jaren 30</string>
+    <string name="years_1940s">Jaren 40</string>
+    <string name="years_1950s">Jaren 50</string>
+    <string name="years_1960s">Jaren 60</string>
+    <string name="years_1970s">Jaren 70</string>
+    <string name="years_1980s">Jaren 80</string>
+    <string name="years_2020s">Jaren 2020</string>
+    <plurals name="n_series"><item quantity="one">%d serie</item><item quantity="other">%d series</item></plurals>
+    <plurals name="choose_many"><item quantity="one">Kies er zoveel je wilt. Nu %d titel.</item><item quantity="other">Kies er zoveel je wilt. Nu %d titels.</item></plurals>
+    <plurals name="without_filters_n"><item quantity="one">Zonder de filters is er %1$d titel voor “%2$s”.</item><item quantity="other">Zonder de filters zijn er %1$d titels voor “%2$s”.</item></plurals>
+    <plurals name="show_those"><item quantity="one">Die ene tonen</item><item quantity="other">Die %d tonen</item></plurals>
+    <plurals name="show_n_titles"><item quantity="one">%d titel tonen</item><item quantity="other">%d titels tonen</item></plurals>
+    <string name="on_now_until">Nu bezig, tot %1$s</string>
+    <string name="popular_now">Nu populair</string>
+    <plurals name="n_on_now"><item quantity="one">%d nu bezig</item><item quantity="other">%d nu bezig</item></plurals>
+    <plurals name="show_all_n"><item quantity="one">Alle %d tonen</item><item quantity="other">Alle %d tonen</item></plurals>
+    <string name="move_this">Links en rechts verplaatsen %1$s. OK zet het neer, Terug zet het terug.</string>
+    <string name="move_pick">Kies welke je wilt verplaatsen en druk op OK.</string>
+    <string name="add_language">Taal toevoegen</string>
+    <string name="add_country">Land toevoegen</string>
+    <string name="add_at_end">Komt achteraan. Daarna kun je het verplaatsen.</string>
+    <string name="have_titles">Je abonnement heeft titels in deze talen</string>
+    <string name="have_channels">Je abonnement heeft zenders uit deze landen</string>
+    <string name="have_none">Hierin nog niets</string>
+    <string name="country_which">Welke zenders van dit land wil je zien?</string>
+    <string name="sport_only_hint">Voetbal, autosport en andere sportzenders.</string>
+    <string name="remove_named">%1$s verwijderen</string>
+    <string name="one_stays">Eén blijft er altijd. Voeg eerst een andere toe om deze te verwijderen.</string>
+    <string name="watching">Kijken</string>
+    <string name="frame_rate">Beeldsnelheid van de film volgen</string>
+    <string name="frame_rate_hint">De tv bepaalt dit. Opent waar je het vindt.</string>
+    <string name="os_account_short">5 downloads per dag zonder account, 20 met een gratis account.</string>
+    <string name="not_signed_in">Niet ingelogd</string>
+    <string name="your_subscriptions">Je abonnementen</string>
+    <string name="sub_user">Gebruiker %1$s</string>
+    <string name="sub_until">geldig tot %1$s</string>
+    <string name="sub_other">Overstappen of vergeten.</string>
+    <string name="sub_switch">Overstappen op dit abonnement</string>
+    <string name="sub_switch_hint">De app opent opnieuw. Profielen, geschiedenis en Mijn lijst gaan mee.</string>
+    <string name="sub_forget">Dit abonnement vergeten</string>
+    <string name="sub_forget_hint">De inloggegevens verdwijnen van dit apparaat.</string>
+    <string name="library">Films, series en zenders</string>
+    <string name="last_at">Laatst: %1$s</string>
+    <string name="what_found">Wat er gevonden is</string>
+    <string name="what_found_hint">Voor als er iets in je lijst ontbreekt.</string>
+    <string name="asks_first">Vraagt het eerst.</string>
+    <string name="log_out_sure">Uitloggen op dit apparaat?</string>
+    <string name="log_out_keeps">Profielen, geschiedenis en Mijn lijst blijven bewaard voor als je weer inlogt.</string>
+    <string name="clear_sure">Geschiedenis van %1$s wissen?</string>
+    <string name="clear_what">Verder kijken, wat gezien is en de cijfers van dit profiel verdwijnen, op elk apparaat. Mijn lijst blijft.</string>
+    <string name="share_same">Dezelfde profielen en geschiedenis</string>
+    <string name="more">Meer</string>
+    <string name="remove_device_hint">Het houdt zijn eigen profielen en geschiedenis, maar deelt ze niet meer.</string>
+    <string name="stop_syncing">Synchroniseren stoppen</string>
+    <string name="stop_syncing_hint">Op dit apparaat of op allemaal.</string>
+    <string name="this_app">Deze app</string>
+    <string name="history">Geschiedenis</string>
+    <string name="about">Over</string>
+    <string name="credits">Open source, bronnen en licenties</string>
+    <string name="your_stats">Jouw cijfers</string>
+    <string name="stats_since">Sinds %1$s</string>
+    <string name="stats_all_devices">%1$s, op al je apparaten samen</string>
+    <string name="stats_this_device">%1$s, op dit apparaat</string>
+    <string name="stats_empty">Nog niets te zien. Films, series en live-tv die je vanaf nu kijkt, tellen hier mee.</string>
+    <string name="stats_time">Gekeken</string>
+    <string name="stats_films">Films uitgekeken</string>
+    <string name="stats_episodes">Afleveringen uitgekeken</string>
+    <string name="stats_weekdays">Wanneer je kijkt</string>
+    <string name="stats_months">Per maand</string>
+    <string name="stats_most">Meest gekeken</string>
+    <string name="stats_channels">Zenders</string>
+    <string name="stats_longest">Langste dag</string>
+    <string name="stats_streak">Meeste dagen achter elkaar</string>
+    <string name="stats_binge">Meeste afleveringen achter elkaar</string>
+    <string name="duration_h">%1$d u</string>
+    <plurals name="screens_at_once"><item quantity="one">%d scherm tegelijk</item><item quantity="other">%d schermen tegelijk</item></plurals>
+    <plurals name="n_days"><item quantity="one">%d dag</item><item quantity="other">%d dagen</item></plurals>
 </resources>

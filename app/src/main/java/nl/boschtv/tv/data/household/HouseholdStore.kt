@@ -19,6 +19,8 @@ data class Me(
     /** Came into a household that was there already, and has not had everything of it yet. */
     val joining: Boolean,
     val linked: List<Linked>,
+    /** The newest format the app could read when it was last open: see Household.open. */
+    val reads: Int = READS,
 ) : Member {
     /** Holds keys: never in a log. */
     override fun toString() = "Me($device)"
@@ -70,7 +72,7 @@ class RoomHouseholdStore(private val db: HouseholdDatabase) : HouseholdStore {
         fun written(m: Me): String = json(
             mapOf(
                 "device" to m.device, "secret" to m.secret, "household" to m.household, "after" to m.after, "syncedAt" to m.syncedAt, "joining" to m.joining,
-                "linked" to m.linked.map { listOf(it.host, it.username, it.code, it.open) },
+                "linked" to m.linked.map { listOf(it.host, it.username, it.code, it.open) }, "reads" to m.reads,
             ),
         )
 
@@ -79,6 +81,7 @@ class RoomHouseholdStore(private val db: HouseholdDatabase) : HouseholdStore {
             return Me(
                 o["device"] as String, o["secret"] as String, o["household"] as String, o["after"] as String, (o["syncedAt"] as Double).toLong(), o["joining"] == true,
                 (o["linked"] as List<*>).map { it as List<*>; Linked(it[0] as String, it[1] as String, it[2] as String, it.getOrNull(3) == true) },
+                reads = (o["reads"] as? Double)?.toInt() ?: 1,
             )
         }
     }

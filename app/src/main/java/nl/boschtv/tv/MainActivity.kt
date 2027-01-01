@@ -54,7 +54,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.SyncState
@@ -138,7 +137,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(@androidx.annotation.StringRes val label: Int) { SEARCH(R.string.search), HOME(R.string.tab_home), MOVIES(R.string.tab_movies), SERIES(R.string.tab_series), GENRES(R.string.tab_genres), MYLIST(R.string.tab_my_list), LIVE(R.string.tab_live), SETTINGS(R.string.settings) }
+private enum class Tab(@androidx.annotation.StringRes val label: Int) { SEARCH(R.string.search), HOME(R.string.tab_home), MOVIES(R.string.tab_movies), SERIES(R.string.tab_series), MYLIST(R.string.tab_my_list), LIVE(R.string.tab_live), SETTINGS(R.string.settings) }
 
 /** Screens stacked on top of the current tab. */
 private const val LAYER_FADE_IN = 260
@@ -267,11 +266,16 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
     }
     LaunchedEffect(picker, notices, covered, asking) { if (!picker && !notices && !covered && !asking && layers.isEmpty()) { delay(60); runCatching { content.requestFocus() } } }
     // Coming back from a detail page lands on the tile you left from.
+    // Already while that page fades out: gone with the remote still on it, Android puts the remote somewhere itself.
     val depth = layers.size
-    LaunchedEffect(depth) { if (depth == 0) { delay(60); runCatching { content.requestFocus() } } }
+    val bare = layers.none { it !== leaving }
+    LaunchedEffect(bare) { if (bare) runCatching { content.requestFocus() } }
+    // Only when it is not on the page yet: asked for again, the remote goes to the first tile of a short row.
+    val onPage = remember { booleanArrayOf(false) }
+    LaunchedEffect(depth) { if (depth == 0) { delay(60); if (!onPage[0]) runCatching { content.requestFocus() } } }
     // Returning from the player or live TV: put the remote back where it was.
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-        if (layers.isEmpty() && !covered && !asking) runCatching { content.requestFocus() }
+        if (layers.isEmpty() && !covered && !asking && !onPage[0]) runCatching { content.requestFocus() }
     }
 
     // Down in the rows of a home page the menu bar steps aside (see HomeScreen); any other page shows it.
@@ -298,11 +302,11 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
         // The tab stays composed underneath so its scroll position and focus survive. Once a page has fully
         // come in over it, it is no longer drawn: a whole screen of pictures, fades (and a playing preview)
         // painted every frame under a page that hides it, on a TV's small graphics chip.
-        val front = layers.isEmpty() && !picker && !notices && !asking && !covered
+        val front = bare && !picker && !notices && !asking && !covered
         // The pages that have finished coming in (and are not going): everything under them is hidden.
         val opaque = remember { mutableStateListOf<Layer>() }
         fun hiddenBelow(i: Int) = opaque.any { o -> layers.indexOf(o) > i }
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hiddenBelow(-1)) 0f else 1f }.gate(front)) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (hiddenBelow(-1)) 0f else 1f }.onFocusChanged { onPage[0] = it.hasFocus }.gate(front)) {
             // Another tab comes in with a short fade, like a page opening, instead of a hard cut.
             androidx.compose.runtime.key(tab) {
             val seen = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -313,12 +317,9 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 Tab.HOME -> HomeScreen(null, scope, nav, content, kids = kids, active = front, onDeep = { barHidden = it })
                 Tab.MOVIES -> HomeScreen(KIND_MOVIE, scope, nav, content, kids = kids, active = front, onDeep = { barHidden = it })
                 Tab.SERIES -> HomeScreen(KIND_SERIES, scope, nav, content, kids = kids, active = front, onDeep = { barHidden = it })
-                Tab.GENRES -> BrowseScreen(BrowseArgs(stringResource(R.string.tab_genres), TitleQuery(services = scope?.bit ?: 0L,
-                    // Held apart from the genre filters, so choosing genres never brings the rest back.
-                    genresAny = if (kids) Genre.KIDS.bit else 0L), filters = true), nav, content)
                 Tab.MYLIST -> MyList(nav, content)
-                Tab.SEARCH -> SearchScreen(nav, content, scope, initial = searchFor)
-                Tab.SETTINGS -> SettingsScreen(content)
+                Tab.SEARCH -> SearchScreen(nav, content, scope, kids = kids, initial = searchFor, onDeep = { barHidden = it })
+                Tab.SETTINGS -> SettingsScreen(nav, content, onDeep = { barHidden = it })
                 Tab.LIVE -> nl.boschtv.tv.ui.LiveTvScreen(content, active = front, onDeep = { barHidden = it })
             }
             } }
@@ -358,7 +359,7 @@ private fun Main(deepLink: android.net.Uri?, onDeepLinkHandled: () -> Unit, prof
                 .onFocusChanged { holds = it.hasFocus }.gate(top)) {
                 when (layer) {
                     is Layer.Detail -> DetailScreen(layer.key, nav, own, back, atEpisode = layer.atEpisode)
-                    is Layer.Browse -> if (layer.args.person != null) PersonTitles(layer.args, nav, own, back) else if (layer.args.series != null) SeriesFilms(layer.args, nav, own, back)
+                    is Layer.Browse -> if (layer.args.person != null) PersonTitles(layer.args, nav, own, back) else if (layer.args.series != null) nl.boschtv.tv.ui.FilmSeriesScreen(layer.args.series, nav, own, back, active = top)
                         else if (layer.args.calendar) nl.boschtv.tv.ui.EpisodeCalendarScreen(nav, own, back) else BrowseScreen(layer.args, nav, own, back = back)
                     is Layer.Programme -> nl.boschtv.tv.ui.ProgrammePage(layer.ch, layer.airing, onDone = { if (leaving == null) leaving = layer },
                         onWatch = { och -> Playback.live(ctx, och.main.id) }, onReplay = { och, oa -> Playback.liveReplay(ctx, och.main.id, oa.start) })
@@ -406,7 +407,7 @@ private fun TopBar(selected: Tab, scope: Service?, profile: nl.boschtv.tv.data.d
         ScopeButton(scope, onScope, Modifier.focusRequester(firstItem).focusProperties { left = lastItem })
         Spacer(Modifier.width(8.dp))
         NavItem("", selected == Tab.SEARCH, Sym.Search, stringResource(R.string.search), at(Tab.SEARCH)) { onSelect(Tab.SEARCH) }
-        for (t in listOf(Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.GENRES, Tab.MYLIST)) {
+        for (t in listOf(Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.MYLIST)) {
             NavItem(stringResource(t.label), selected == t, modifier = at(t)) { onSelect(t) }
         }
         Spacer(Modifier.weight(1f))
@@ -548,15 +549,6 @@ private fun PersonTitles(args: BrowseArgs, nav: Nav, focus: FocusRequester, back
         cards = keys.mapNotNull { found[it] }
     }
     cards?.let { BrowseScreen(args, nav, focus, fixed = it, back = back) }
-}
-
-/** The films of one film series, in the order they came out. */
-@Composable
-private fun SeriesFilms(args: BrowseArgs, nav: Nav, focus: FocusRequester, back: FocusRequester) {
-    val c = rememberContainer()
-    var found by remember(args) { mutableStateOf<Pair<String, List<Card>>?>(null) }
-    LaunchedEffect(args) { found = c.recommender.seriesFilms(args.series ?: 0) }
-    found?.let { (name, films) -> BrowseScreen(remember(name) { args.copy(title = name) }, nav, focus, fixed = films, back = back) }
 }
 
 @Composable

@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nl.boschtv.tv.data.Clock
+import nl.boschtv.tv.data.Profiles
 import nl.boschtv.tv.data.db.ContentIds
 import nl.boschtv.tv.data.db.FavoriteEntity
 import nl.boschtv.tv.data.db.MyListEntity
@@ -18,6 +19,7 @@ import nl.boschtv.tv.data.db.ProfileEntity
 import nl.boschtv.tv.data.db.ProgressEntity
 import nl.boschtv.tv.data.db.RatingEntity
 import nl.boschtv.tv.data.db.RemovedEntity
+import nl.boschtv.tv.data.db.WatchedEntity
 import nl.boschtv.tv.data.household.Created
 import nl.boschtv.tv.data.household.Did
 import nl.boschtv.tv.data.household.Given
@@ -93,13 +95,13 @@ class HouseholdTest {
     /** What stays when the TV is turned off. */
     private class Disk : TablesStore, HouseholdStore {
         private val mutex = Mutex()
-        var rows = Tables(listOf(ProfileEntity(id = 1, name = "Me", avatar = "x", color = 0)), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), 1)
+        var rows = Tables(listOf(ProfileEntity(id = 1, name = "Me", avatar = "x", color = 0)), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), 1)
         private var me: Me? = null
         private val items = LinkedHashMap<String, Reconciler.Known>()
         private val logins = HashMap<String, LoginKeys>()
 
         override suspend fun <T> alone(block: (Tables) -> T): T = mutex.withLock {
-            val t = with(rows) { Tables(profiles.all, progress.all, list.all, ratings.all, favorites.all, hidden.all, removed.all, 50) }
+            val t = with(rows) { Tables(profiles.all, progress.all, list.all, ratings.all, favorites.all, hidden.all, removed.all, watched.all, 50) }
             block(t).also { rows = t }
         }
 
@@ -216,6 +218,24 @@ class HouseholdTest {
         val d = a.h.details()
         assertEquals(listOf("Living room" to true, "Bedroom" to false), d.devices.map { it.name to it.me })
         assertEquals(listOf("tv.example:8080"), d.logins.map { it.label })
+    }
+
+    @Test fun `the profiles are in the same order everywhere`() = test {
+        val login = provider()
+        val a = tv("Living room", logins = listOf(login))
+        a.rename("Floris")
+        a.profile(ProfileEntity(name = "Kid", avatar = "x", color = 2))
+        a.h.create(login)
+        val b = tv("Bedroom", logins = listOf(login))
+        letIn(b, login)
+        b.disk.alone { t ->
+            val list = t.profiles.all
+            Profiles.moved(list, list.first { it.name == "Kid" }.id, 1).forEachIndexed { i, p -> t.profiles.put(p.copy(place = i + 1, placedAt = Clock.now())) }
+        }
+        // A new name there has nothing to do with the order.
+        a.rename("Floor")
+        for (x in listOf(b, a, b)) x.h.sync()
+        for (x in listOf(a, b)) assertEquals(mapOf("Kid" to 1, "Floor" to 2), x.disk.rows.profiles.all.associate { it.name to it.place })
     }
 
     /** A TV somebody used already, let into the household of Floris and Kid: it has to ask who that was. */
@@ -428,6 +448,27 @@ class HouseholdTest {
             assertEquals(0, x.minutes("m:t1"))
             assertEquals(25, x.minutes("m:t2"))
         }
+    }
+
+    @Test fun `what was watched on both TVs adds up for the stats, until the history is cleared`() = test {
+        val (a, b) = pair()
+        val start = Clock.now() / 60_000 - 90
+        suspend fun Tv.played(key: String, minutes: Long) = disk.alone { t -> t.watched.put(WatchedEntity(first(), key, start, minutes * 60_000, 0, true)) }
+        fun Tv.seen() = disk.rows.watched.all.map { it.titleKey to it.minutes }.sortedBy { it.first }
+        a.played("m:t1", 42); a.played("l:NPO 1", 30); a.played("l:Zapped past", 0)
+        b.played("s:t2", 12)
+        for (x in listOf(a, b, a)) x.h.sync()
+        assertEquals(listOf("l:NPO 1" to 30L, "m:t1" to 42L, "s:t2" to 12L), b.seen())
+        assertEquals(b.seen(), a.seen().filter { it.second > 0 })
+        a.played("m:t1", 47)
+        for (x in listOf(a, b)) x.h.sync()
+        assertEquals(47L, b.seen().toMap()["m:t1"])
+        calls.clear()
+        for (x in listOf(a, b)) x.h.sync()
+        assertFalse("push" in calls)
+        b.disk.alone { t -> t.removed.put(RemovedEntity(b.first(), RemovedEntity.HISTORY, "", Clock.now())) }
+        for (x in listOf(b, a, b)) x.h.sync()
+        for (x in listOf(a, b)) assertEquals(emptyList<Any>(), x.seen())
     }
 
     @Test fun `a profile is removed everywhere, and never the last one`() = test {

@@ -32,6 +32,10 @@ data class ProfileEntity(
     @androidx.room.ColumnInfo(defaultValue = "") val syncId: String = newSyncId(),
     /** When the name, avatar, colour or kids switch was last changed. */
     @androidx.room.ColumnInfo(defaultValue = "0") val changedAt: Long = createdAt,
+    /** Where it stands among the others, from 1; 0: never put anywhere, so after those that were, in the order they were made. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val place: Int = 0,
+    /** When it was put there: a time of its own, so that a new name does not undo it. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val placedAt: Long = 0,
 ) {
     companion object {
         /** 32 hexadecimal characters, as the migration to version 5 makes them. */
@@ -131,13 +135,26 @@ object ContentIds {
     }
 }
 
+/** A title something was watched of, and when it was last changed. */
+data class BegunTitle(val titleKey: String, val lastAt: Long)
+
 /** Everything here belongs to one profile: every query takes its id. */
 @Dao
 interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveProgress(p: ProgressEntity)
     @Query("SELECT * FROM progress WHERE profileId = :profile AND contentId = :id") suspend fun progress(profile: Long, id: String): ProgressEntity?
     @Query("SELECT * FROM progress WHERE profileId = :profile AND titleKey = :key") suspend fun progressOf(profile: Long, key: String): List<ProgressEntity>
-    @Query("SELECT * FROM progress WHERE profileId = :profile ORDER BY updatedAt DESC LIMIT :limit") suspend fun recentProgress(profile: Long, limit: Int): List<ProgressEntity>
+    /** All at once: a series can have hundreds of episodes. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveAllProgress(rows: List<ProgressEntity>)
+    /** Everything of the [titles] titles watched last, so that a long series does not push the others out. */
+    @Query(
+        "SELECT * FROM progress WHERE profileId = :profile AND titleKey IN " +
+            "(SELECT titleKey FROM progress WHERE profileId = :profile GROUP BY titleKey ORDER BY MAX(updatedAt) DESC LIMIT :titles) ORDER BY updatedAt DESC"
+    )
+    suspend fun recentProgress(profile: Long, titles: Int): List<ProgressEntity>
+    /** Every title with something of it watched, the one watched last first. One with only a next episode put ready is not among them. */
+    @Query("SELECT titleKey, MAX(updatedAt) AS lastAt FROM progress WHERE profileId = :profile GROUP BY titleKey HAVING MAX(finished = 1 OR positionMs > 0) = 1 ORDER BY lastAt DESC")
+    suspend fun begun(profile: Long): List<BegunTitle>
     @Query("DELETE FROM progress WHERE profileId = :profile AND titleKey = :key") suspend fun clearProgress(profile: Long, key: String)
     @Query("DELETE FROM progress WHERE profileId = :profile") suspend fun clearAllProgress(profile: Long)
 
@@ -171,9 +188,40 @@ interface LibraryDao {
     @Query("DELETE FROM removed WHERE profileId = :profile") suspend fun clearRemoved(profile: Long)
 }
 
+/**
+ * One time a profile watched something, for its stats: of a series the whole evening. [titleKey] is a title's, or
+ * [LIVE] and the name of a channel. What was marked as watched without playing is not in here.
+ */
+@Entity(tableName = "watched", primaryKeys = ["profileId", "titleKey", "start"])
+data class WatchedEntity(
+    val profileId: Long,
+    val titleKey: String,
+    /** In minutes since 1970. */
+    val start: Long,
+    val ms: Long,
+    /** How many films or episodes were seen to their end. */
+    val done: Int,
+    /** Watched on this device: only then it can still grow here. */
+    val here: Boolean,
+) {
+    val minutes get() = ms / 60_000
+
+    companion object { const val LIVE = "l:" }
+}
+
+@Dao
+interface WatchedDao {
+    @Query("SELECT * FROM watched WHERE profileId = :profile AND start >= :from ORDER BY start") suspend fun since(profile: Long, from: Long): List<WatchedEntity>
+    @Query("SELECT * FROM watched WHERE profileId = :profile AND titleKey = :key AND here = 1 AND start >= :from ORDER BY start DESC LIMIT 1") suspend fun going(profile: Long, key: String, from: Long): WatchedEntity?
+    @Query("SELECT * FROM watched WHERE profileId = :profile AND titleKey = :key AND start = :start") suspend fun at(profile: Long, key: String, start: Long): WatchedEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(w: WatchedEntity)
+    @Query("DELETE FROM watched WHERE profileId = :profile") suspend fun clear(profile: Long)
+}
+
 @Dao
 interface ProfileDao {
-    @Query("SELECT * FROM profiles ORDER BY createdAt, id") fun observe(): Flow<List<ProfileEntity>>
+    @Query("SELECT * FROM profiles ORDER BY place = 0, place, createdAt, id") fun observe(): Flow<List<ProfileEntity>>
+    @Query("SELECT * FROM profiles ORDER BY place = 0, place, createdAt, id") suspend fun inOrder(): List<ProfileEntity>
     @Query("SELECT syncId FROM profiles WHERE id = :id") suspend fun syncId(id: Long): String?
     @Query("SELECT id FROM profiles") suspend fun ids(): List<Long>
     @Query("SELECT COUNT(*) FROM profiles") suspend fun count(): Int
@@ -192,9 +240,9 @@ interface ProfileDao {
 @Database(
     entities = [
         ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, HiddenEntity::class, RemovedEntity::class,
-        ChannelSettingEntity::class, LiveHistoryEntity::class, ReminderEntity::class, LiveSavedEntity::class,
+        ChannelSettingEntity::class, LiveHistoryEntity::class, ReminderEntity::class, LiveSavedEntity::class, WatchedEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -202,6 +250,7 @@ abstract class UserDatabase : RoomDatabase() {
     abstract fun profiles(): ProfileDao
     abstract fun live(): LiveUserDao
     abstract fun household(): HouseholdDao
+    abstract fun watched(): WatchedDao
 
     companion object {
         const val NAME = "user.db"
@@ -249,6 +298,13 @@ abstract class UserDatabase : RoomDatabase() {
                     override fun migrate(db: SupportSQLiteDatabase) {
                         db.execSQL("ALTER TABLE `progress` ADD COLUMN `markedAt` INTEGER NOT NULL DEFAULT 0")
                         db.execSQL("UPDATE `progress` SET `markedAt` = `changedAt` WHERE `changedAt` != 1 AND (`finished` = 1 OR `positionMs` = 0)")
+                    }
+                }, object : androidx.room.migration.Migration(6, 7) {
+                    // Profiles can be put in another order, and what is watched is counted for the stats.
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `place` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("ALTER TABLE `profiles` ADD COLUMN `placedAt` INTEGER NOT NULL DEFAULT 0")
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `watched` (`profileId` INTEGER NOT NULL, `titleKey` TEXT NOT NULL, `start` INTEGER NOT NULL, `ms` INTEGER NOT NULL, `done` INTEGER NOT NULL, `here` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `titleKey`, `start`))")
                     }
                 })
                 .build()

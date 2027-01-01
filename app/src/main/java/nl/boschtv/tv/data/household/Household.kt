@@ -50,7 +50,7 @@ enum class Created { DONE, USED, OFFLINE }
 enum class Recovering { DONE, UNKNOWN, MANY, OFFLINE }
 
 /** Something somebody did on this TV. FINISHED: a film or an episode was seen to its end. */
-enum class Did { PROGRESS, FINISHED, OTHER }
+enum class Did { PROGRESS, FINISHED, LIVE, OTHER }
 
 class HouseholdOptions(
     val tables: TablesStore,
@@ -116,7 +116,15 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         if (store == null) return@launch
         try {
             keys += store.logins()
-            store.me()?.let { begin(it, store.items()) }
+            store.me()?.let { me ->
+                val items = store.items()
+                if (me.reads >= READS) return@let begin(me, items)
+                // What an older version of this app had to leave alone can be read now: everything is fetched once more.
+                val left = items.filter { it.newer }
+                val now = me.copy(reads = READS, after = if (left.isEmpty()) me.after else "")
+                store.save(now, gone = left.map { it.id })
+                begin(now, items - left.toSet())
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -399,6 +407,7 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         if (me == null && opened.isCompleted) return
         later {
             // The place a film was left at is saved just after leaving it.
+            if (what == Did.LIVE) return@later soon(SELDOM)
             val playing = what == Did.PROGRESS && Clock.running() - restedAt > SOON
             soon(if (playing) WHILE_PLAYING else if (what == Did.PROGRESS) REST else SOON)
         }
@@ -591,6 +600,9 @@ class Household(private val api: HouseholdApi, private val store: HouseholdStore
         const val SOON = 5_000L
         const val REST = 1_000L
         const val WHILE_PLAYING = 15 * MINUTE
+
+        /** Watching live TV is only for the stats: no hurry. */
+        const val SELDOM = 60 * MINUTE
 
         /** Pausing again and again is passed on once in this time: the server's free requests are for everybody. */
         const val PAUSES = MINUTE

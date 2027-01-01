@@ -92,7 +92,7 @@ function fingerprint(): string {
   return fnvHex(out)
 }
 
-const FORMAT = 6
+const FORMAT = 7
 const FINGERPRINT = 'b5024bac4fc44a1b'
 const SAMPLES: string[] = [
   "(NL) Kids",

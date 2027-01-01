@@ -1,7 +1,5 @@
 package nl.boschtv.tv.system
 
-import nl.boschtv.tv.R
-import nl.boschtv.tv.ui.Texts
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
@@ -17,12 +15,9 @@ import nl.boschtv.tv.data.Library
 /** Mirrors "Continue watching" into the Continue Watching row of the Google TV home screen. */
 class WatchNext(private val context: Context, private val catalog: Catalog, private val library: Library) {
 
-    /** What the last publish did, shown in Settings so it can be checked on the TV itself. */
-    val status = kotlinx.coroutines.flow.MutableStateFlow(Texts.get(R.string.wn_not_tried))
-
     @SuppressLint("RestrictedApi")
-    suspend fun publish() = withContext(Dispatchers.IO) {
-        val result = runCatching {
+    suspend fun publish(): Unit = withContext(Dispatchers.IO) {
+        runCatching {
             val rows = library.rawContinue(15)
             val cards = catalog.byKeys(rows.map { it.titleKey })
             val helper = PreviewChannelHelper(context)
@@ -60,11 +55,7 @@ class WatchNext(private val context: Context, private val catalog: Catalog, priv
                 val id = existing[p.titleKey]
                 if (id != null) helper.updateWatchNextProgram(b.build(), id) else helper.publishWatchNextProgram(b.build())
             }
-            // Read our own entries back: this is what the home screen can draw from.
-            var stored = 0
-            context.contentResolver.query(WatchNextPrograms.CONTENT_URI, arrayOf(WatchNextPrograms._ID), null, null, null)?.use { stored = it.count }
-            Texts.get(R.string.wn_published, stored)
-        }
-        status.value = result.getOrElse { Texts.get(R.string.wn_failed, "${it.javaClass.simpleName} ${it.message.orEmpty().take(60)}") }
+        }.onFailure { android.util.Log.w("WatchNext", "Continue watching was not handed to Google TV", it) }
+        Unit
     }
 }

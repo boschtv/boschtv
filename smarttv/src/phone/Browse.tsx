@@ -101,7 +101,7 @@ function Browse(p: { args: BrowseArgs; photo?: string }): JSX.Element {
             <Chip label={t('tab_series')} on={query.kind === KIND_SERIES} onTap={() => choose({ kind: KIND_SERIES })} />
           </div>
           <div className={css.chips}>
-            {Sort.entries.map((s) => (
+            {Sort.entries.filter((s) => s !== Sort.MATCH).map((s) => (
               <Chip key={s.name} label={sortTitle(s.name)} on={query.sort === s} onTap={() => choose({ sort: s })} />
             ))}
           </div>

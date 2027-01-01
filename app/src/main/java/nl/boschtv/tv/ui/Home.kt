@@ -66,7 +66,7 @@ import nl.boschtv.tv.data.inProgress
 import nl.boschtv.tv.data.kindLabel
 
 @Immutable
-data class BrowseArgs(val title: String, val query: TitleQuery, val filters: Boolean = false, /** TMDB's number of an actor: the page shows what the catalog has with them. */ val person: Long? = null,
+data class BrowseArgs(val title: String, val query: TitleQuery, /** TMDB's number of an actor: the page shows what the catalog has with them. */ val person: Long? = null,
                       /** TMDB's number of a film series: the page shows its films. */ val series: Long? = null,
                       /** The episode calendar: a page by day. */ val calendar: Boolean = false)
 
@@ -219,7 +219,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         if (loaded) { delay(60); runCatching { first.requestFocus() } }
     }
 
-    val heroAhead = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    val heroAhead = rememberHeroAhead()
     // The rows below and above the one you are on: their pictures are fetched before they come on screen, not
     // as they do. Above too: those were shown before, but memory lets go of them while you are further down.
     val widen = LocalLook.current.wideFocus
@@ -254,24 +254,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                 row = row,
                                 onFocus = { card ->
                                     if (card != null) { focused.value = card; rowAt[row.id] = row.cards.indexOf(card).coerceAtLeast(0) }
-                                    // Its description and picture, and those of the next few, just before they show.
-                                    if (card != null) {
-                                        val next = row.cards.dropWhile { it.key != card.key }.take(4)
-                                        c.prefetch.want(next.map { it.key }.filter { SeriesList.idOf(it) == null })
-                                        // Their big picture and logo into the image cache, so they are there when you stop.
-                                        // Not while the ring is still running along the row: these are the largest
-                                        // pictures there are, and decoding one for every tile passed kept the tiles'
-                                        // own pictures waiting.
-                                        heroAhead[0]?.cancel()
-                                        heroAhead[0] = scope.launch {
-                                            delay(120)
-                                            next.forEach { n ->
-                                                (n.backdrop ?: n.poster)?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(it).build()) }
-                                                // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
-                                                n.logo?.takeIf { it.isNotBlank() }?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(sized(it, "original")).allowHardware(false).build()) }
-                                            }
-                                        }
-                                    }
+                                    if (card != null) heroAhead(row, card)
                                 },
                                 // "Continue watching" carries on right away; every other tile opens its page.
                                 onClick = { if (row.id == "continue") nav.resumeTitle(it.key) else nav.openTitle(it.key) },
@@ -292,6 +275,33 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     }
 }
 
+/** What the big area needs for the tile the remote is on and the next few in its row, asked for just before they show. */
+@Composable
+internal fun rememberHeroAhead(): (HomeRow, Card) -> Unit {
+    val c = rememberContainer()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val waiting = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    return remember(c, ctx, scope) { { row, card ->
+        // Its description and picture, and those of the next few, just before they show.
+        val next = row.cards.dropWhile { it.key != card.key }.take(4)
+        c.prefetch.want(next.map { it.key }.filter { SeriesList.idOf(it) == null })
+        // Their big picture and logo into the image cache, so they are there when you stop.
+        // Not while the ring is still running along the row: these are the largest
+        // pictures there are, and decoding one for every tile passed kept the tiles'
+        // own pictures waiting.
+        waiting[0]?.cancel()
+        waiting[0] = scope.launch {
+            delay(120)
+            next.forEach { n ->
+                (n.backdrop ?: n.poster)?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(it).build()) }
+                // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
+                n.logo?.takeIf { it.isNotBlank() }?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(sized(it, "original")).allowHardware(false).build()) }
+            }
+        }
+    } }
+}
+
 /** The name a page's rows are kept under: per subscription, profile, films or series, streaming service. */
 internal fun pageName(c: nl.boschtv.tv.AppContainer, profile: Long?, kind: Int?, service: Service?, kids: Boolean) =
     "s${c.subscription}-p$profile-${kind ?: "all"}-${service?.name ?: "any"}-${if (kids) "kids" else "main"}"
@@ -303,7 +313,7 @@ private fun holds(rows: List<HomeRow>, id: String?): Boolean = id != null && row
 
 /** The big area for the tile the remote is on ([fallback] before it has been on any). */
 @Composable
-private fun FocusedHero(focused: androidx.compose.runtime.State<Card?>, fallback: Card?, preview: Boolean, showService: Boolean, compact: Boolean, textShown: Boolean, tintOut: androidx.compose.runtime.MutableState<Color>) {
+internal fun FocusedHero(focused: androidx.compose.runtime.State<Card?>, fallback: Card?, preview: Boolean, showService: Boolean, compact: Boolean, textShown: Boolean, tintOut: androidx.compose.runtime.MutableState<Color>) {
     Hero(focused.value ?: fallback, preview = preview, showService = showService, compact = compact, textShown = textShown, tintOut = tintOut)
 }
 

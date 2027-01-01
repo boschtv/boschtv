@@ -24,7 +24,7 @@ class SharperVersionTest {
     @Test fun aFilmIn4kFromAListingForTheSameLanguageIsMarked() {
         val out = filmAlts(main, listOf(Listing(2, Language.DUTCH, true, "4K", container = "mkv"), Listing(3, Language.ENGLISH, true, null, lang = 1, container = "mp4"),
             Listing(4, Language.ENGLISH, true, "Dolby Vision", lang = 1, container = "mkv")), 4)
-        assertEquals(listOf("2;mkv;4K;same", "3;mp4;en", "4;mkv;copy;en Dolby Vision"), out)
+        assertEquals(listOf("2;mkv;4K;same", "3;mp4;copy;en", "4;mkv;copy;en Dolby Vision"), out)
     }
 
     @Test fun aMultiOrOtherLanguage4kIsNotMarked() {
@@ -48,6 +48,20 @@ class SharperVersionTest {
 
     @Test fun nothingIsMarkedWhenThePlayingListingNamesNoLanguage() {
         assertEquals(listOf("2;;4K"), filmAlts(main.copy(labelled = false), listOf(Listing(2, Language.DUTCH, true, "4K")), 4))
+    }
+
+    /** A Dutch copy of a film is in English as well: the English one is no button, but stays in the player's list. */
+    @Test fun anotherLanguageIsAChoiceOnlyWhereItSoundsDifferent() {
+        val en = Listing(2, Language.ENGLISH, true, null, lang = 1)
+        assertEquals(listOf("2;;copy;en"), filmAlts(main, listOf(en), 4))
+        assertEquals(listOf("2;;copy;nl"), filmAlts(main.copy(language = Language.ENGLISH), listOf(en.copy(language = Language.DUTCH)), 4))
+        // Dubbed without saying so: German, and children's films.
+        assertEquals(listOf("2;;en"), filmAlts(main.copy(language = Language.GERMAN), listOf(en), 4))
+        assertEquals(listOf("2;;de"), filmAlts(main, listOf(en.copy(language = Language.GERMAN)), 4))
+        assertEquals(listOf("2;;en"), filmAlts(main, listOf(en), 4, children = true))
+        // The Dutch copy says it is dubbed, or says nothing at all.
+        assertEquals(listOf("2;;en"), filmAlts(main.copy(dubbed = true), listOf(en), 4))
+        assertEquals(listOf("2;;en"), filmAlts(main.copy(labelled = false), listOf(en), 4))
     }
 
     /** "2026 Movies (Sub)" and "(Dub)" of one film: both can be chosen, and each says what it is. */

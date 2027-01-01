@@ -102,13 +102,6 @@
   color: var(--ink-soft);
 }
 
-.example {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.45;
-  color: var(--ink-accent-soft);
-}
-
 .choices {
   display: flex;
   flex-wrap: wrap;

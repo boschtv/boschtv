@@ -1,5 +1,8 @@
 package nl.boschtv.tv.data
 
+import nl.boschtv.tv.data.db.ContentIds
+import nl.boschtv.tv.data.db.ProgressEntity
+
 /** A film series the app knows by itself: TMDB's number, its English name, and its films, oldest first. */
 class KnownSeries(val id: Long, val name: String, val keys: List<String>)
 
@@ -31,5 +34,22 @@ object SeriesList {
     fun whole(all: List<KnownSeries>, id: Long, keys: List<String>): Pair<Long, List<String>> {
         val ours = all.firstOrNull { it.id == id } ?: all.firstOrNull { s -> keys.any { it in s.keys } } ?: return id to keys
         return ours.id to (ours.keys + keys).distinct()
+    }
+
+    /** What TMDB puts behind the name of every film series; the page of one says it already. */
+    private val SUFFIX = Regex("""[\s:–-]+(collection|collectie|filmreihe|colección|saga|koleksiyonu|\[seri])$""", RegexOption.IGNORE_CASE)
+
+    /** TMDB's name of a film series without "Collection" behind it, in every language of the app. */
+    fun shortName(name: String): String = name.replace(SUFFIX, "").ifEmpty { name }
+
+    /**
+     * The film of a series you are at, as its place in [keys]: the one being watched, else the first not seen yet,
+     * else (all seen) the first again. [progress] is what the profile has of these films.
+     */
+    fun at(keys: List<String>, progress: List<ProgressEntity>): Int {
+        val of = progress.associateBy { it.contentId }
+        val mine = keys.map { of[ContentIds.movie(it)] }
+        val half = mine.indexOfFirst { it != null && !it.finished && it.positionMs > 0 }
+        return if (half >= 0) half else mine.indexOfFirst { it?.finished != true }.coerceAtLeast(0)
     }
 }

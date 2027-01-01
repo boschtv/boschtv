@@ -86,7 +86,14 @@ enum class Language(
     /** What is spoken: Flemish is Dutch, so both make one step in the viewer's order. */
     val spoken: Language get() = if (this == FLEMISH) DUTCH else this
 
+    /**
+     * Where films keep the sound they were made with and get subtitles. A provider's Dutch and English copy of a film
+     * then sound the same, while its German one is usually dubbed without saying so.
+     */
+    val keepsSound: Boolean get() = this in SUBTITLED
+
     companion object {
+        private val SUBTITLED by lazy { setOf(DUTCH, FLEMISH, ENGLISH, SWEDISH, NORWEGIAN, DANISH, FINNISH, GREEK, ROMANIAN, BALKAN, SLOVENIAN) }
         private val byCode: Map<String, Language> = entries.flatMap { l -> l.codes.map { it to l } }.toMap()
         val allCodes: Set<String> get() = byCode.keys
         val choices: List<Language> = entries.filter { it.selectable }

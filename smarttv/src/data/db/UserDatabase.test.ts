@@ -53,6 +53,25 @@ describe('UserDatabase', () => {
     expect((await lib.recentProgress(2, 10)).length).toBe(1)
   })
 
+  it('counts titles, not rows: a series ticked off as a whole does not push the others out', async () => {
+    newFactory()
+    const lib = (await UserDatabase.create()).library()
+    await lib.saveProgress(progress(1, 'm:a', 'a', 10))
+    await lib.saveAllProgress(Array.from({ length: 50 }, (_, i) => progress(1, 'e:s:' + i, 's', 20)))
+    expect((await lib.recentProgress(1, 2)).length).toBe(51)
+    expect((await lib.recentProgress(1, 1)).every((p) => p.titleKey === 's')).toBe(true)
+  })
+
+  it('knows what was begun: not what was only put ready', async () => {
+    newFactory()
+    const lib = (await UserDatabase.create()).library()
+    await lib.saveProgress(progress(1, 'm:a', 'a', 10))
+    await lib.saveProgress({ ...progress(1, 'e:s:1', 's', 20), finished: true })
+    await lib.saveProgress({ ...progress(1, 'e:s:2', 's', 30), positionMs: 0 })
+    await lib.saveProgress({ ...progress(1, 'e:x:1', 'x', 40), positionMs: 0 })
+    expect(await lib.begun(1)).toEqual([{ titleKey: 's', lastAt: 30 }, { titleKey: 'a', lastAt: 10 }])
+  })
+
   it('keeps My List, hidden, thumbs and favourites', async () => {
     newFactory()
     const db = await UserDatabase.create()
@@ -156,7 +175,7 @@ describe('UserDatabase', () => {
     const a = await UserDatabase.create()
     expect(a.persistent).toBe(true)
     const me = a.profiles().observe().value[0]
-    expect([me.name, me.changedAt]).toEqual(['Me', 100])
+    expect([me.name, me.changedAt, me.place, me.placedAt]).toEqual(['Me', 100, 0, 0])
     expect(me.syncId).toMatch(/^[0-9a-f]{32}$/)
     expect(await a.library().progress(1, 'm:a')).toEqual({ ...seen, changedAt: 50, markedAt: 0 })
     expect((await a.library().progress(1, 'e:s:1:2'))!.changedAt).toBe(SUGGESTED)

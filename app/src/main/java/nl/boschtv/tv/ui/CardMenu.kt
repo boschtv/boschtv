@@ -21,7 +21,7 @@ import nl.boschtv.tv.data.db.KIND_SERIES
 
 /**
  * Holding OK on a film or series: what can be done with it without opening its page (play it, put it on
- * My List, say whether you like it; in Continue watching, take it out of there). The tile gets the remote
+ * My List, say whether you like it, tick off a series seen before; in Continue watching, take it out of there). The tile gets the remote
  * back when the menu closes.
  */
 object CardMenu {
@@ -49,6 +49,8 @@ fun CardMenuHost(nav: Nav) {
         CardMenu.shown.value = null
         if (back) s.tile?.let { t -> scope.launch { delay(60); runCatching { t.requestFocus() } } }
     }
+    var marking by remember(card.key) { mutableStateOf(false) }
+    if (marking) { WatchedPanel(card.key, card.title) { close() }; return }
     val inContinue = s.row == "continue" || card.progress != null
     class Line(val label: String, val icon: Sym, val toggle: Boolean? = null, val detail: String? = null, val run: () -> Unit)
     val lines = buildList {
@@ -57,6 +59,7 @@ fun CardMenuHost(nav: Nav) {
         add(Line(Texts.get(R.string.tab_my_list), Sym.BookmarkAdd, inList == true) { scope.launch { inList = c.library.toggleList(card.key) } })
         add(Line(Texts.get(R.string.like), Sym.ThumbUp, liked == true) { scope.launch { liked = if (liked == true) null else true; c.library.rate(card.key, liked) } })
         add(Line(Texts.get(R.string.dislike), Sym.ThumbDown, liked == false) { scope.launch { liked = if (liked == false) null else false; c.library.rate(card.key, liked) } })
+        if (card.kind == KIND_SERIES) add(Line(Texts.get(R.string.mark_watched), Sym.Check) { marking = true })
         if (inContinue) add(Line(Texts.get(R.string.remove_from_continue), Sym.Delete) {
             // The remote goes back to the tile first; Home moves it on when the tile is gone.
             close(); c.scope.launch { c.library.removeFromContinue(card.key) }

@@ -96,6 +96,8 @@
     <string name="watched">watched</string>
     <string name="mark_watched">Mark as watched</string>
     <string name="mark_not_watched">Mark as not watched</string>
+    <string name="n_of_n_watched">%1$d of %2$d watched</string>
+    <string name="mark_watched_note">When a new season or episode comes in, you see it in Continue watching.</string>
     <string name="more_like_this">More like this</string>
     <string name="version_english">English audio</string>
     <string name="version_dubbed">Dubbed</string>
@@ -118,9 +120,7 @@
     <string name="not_updated">Not updated yet</string>
     <string name="update_catalog">Update now</string>
     <string name="auto_updates">Updates happen by themselves, a few times a day.</string>
-    <string name="gtv_home">Google TV home screen</string>
     <string name="continue_watching">Continue watching</string>
-    <string name="gtv_note">The app offers these titles for the Continue watching row. Whether Google TV shows them is up to Google.</string>
     <string name="what_to_see">What you want to see</string>
     <string name="data">Data</string>
     <string name="clear_history">Clear watch history</string>
@@ -129,7 +129,7 @@
     <string name="log_out">Log out</string>
     <string name="app_language">App language</string>
     <string name="app_language_device">Same as this device</string>
-    <string name="app_language_hint">Only the menus and texts of the app. Films, series and subtitles keep your own languages.</string>
+    <string name="app_language_hint">Only the menus. Films and subtitles keep your own languages.</string>
     <string name="app">App</string>
     <string name="version">Version</string>
     <string name="open_source">Open source (MIT) · github.com/boschtv/boschtv · licenses of the software used are listed there.</string>
@@ -263,9 +263,6 @@
     <string name="active">Active</string>
     <string name="check_failed">Checking failed</string>
     <string name="download_failed">Download failed</string>
-    <string name="wn_not_tried">not tried yet</string>
-    <string name="wn_published">%1$d titles published</string>
-    <string name="wn_failed">failed: %1$s</string>
     <string name="setup_sent">Sent. Look at your TV.</string>
     <string name="setup_fill">Enter a link, or server, username and password.</string>
     <string name="setup_title">Set up BoschTV</string>
@@ -337,6 +334,10 @@
     <string name="profile_name">Name</string>
     <string name="avatar">Avatar</string>
     <string name="colour">Colour</string>
+    <string name="reorder">Reorder</string>
+    <string name="reorder_pick">Choose a profile to move it.</string>
+    <string name="reorder_move">Move it with left and right, and press OK to put it down.</string>
+    <string name="reorder_drag">Drag a profile to its new place.</string>
     <string name="kids_profile">Kids profile</string>
     <string name="kids_profile_hint">Home, Movies, Series and Genres only show children\'s titles.</string>
     <string name="save">Save</string>
@@ -699,7 +700,6 @@
     <string name="subtitle_timing_hint">Left: earlier · Right: later</string>
     <string name="use_version">Play the %1$s version</string>
     <string name="your_language_title">Your languages and countries</string>
-    <string name="your_language_example">Watching English films with subtitles? Then put the language of the subtitles first.</string>
     <string name="language_continue">Continue</string>
     <string name="language_later">You can change this later in Settings.</string>
     <string name="os_section">Subtitles</string>
@@ -734,10 +734,10 @@
     <string name="sub_trusted">trusted</string>
     <string name="sub_hearing">for the hard of hearing</string>
     <string name="online_failed">Downloading failed. Try another one.</string>
-    <string name="languages_title">Movies and series</string>
-    <string name="languages_hint">Your first language comes first, for subtitles too. The next ones add what does not exist in it. The audio stays original.</string>
-    <string name="countries_title">TV channels</string>
-    <string name="countries_hint">Live TV has a row for each country, in this order. Sport only: just its sport channels.</string>
+    <string name="languages_title">Your languages</string>
+    <string name="languages_hint">Put the language you want subtitles in first. You hear the original audio where possible. What isn\'t available in your first language, you get in the next one.</string>
+    <string name="countries_title">Countries for TV channels</string>
+    <string name="countries_hint">Live TV shows the channels of these countries, in this order.</string>
     <string name="sport_only">Sport only</string>
     <string name="add_choice">Add</string>
     <string name="remove_choice">Remove</string>
@@ -800,4 +800,96 @@
     <string name="devices_same">The same person as “%1$s”</string>
     <string name="devices_someone_else">Someone else</string>
     <string name="devices_who_later">Nothing is shared until you choose. You can do this later in Settings, under Your devices.</string>
+    <string name="sort_match">Best match</string>
+    <string name="search_field">Title, channel or show</string>
+    <string name="and_list">%1$s and %2$s</string>
+    <string name="text_in">“%1$s” in %2$s</string>
+    <string name="any">Any</string>
+    <string name="any_year">Any year</string>
+    <string name="only_years_with">Only years with something in them are listed.</string>
+    <string name="clear_filters">Clear filters</string>
+    <string name="nothing_all">Nothing matches all of this.</string>
+    <string name="only_drop">Only drop %1$s</string>
+    <string name="without_filters">Without the filters</string>
+    <string name="years_range">%1$d to %2$d</string>
+    <string name="years_1900s">1900s</string>
+    <string name="years_1910s">1910s</string>
+    <string name="years_1920s">1920s</string>
+    <string name="years_1930s">1930s</string>
+    <string name="years_1940s">1940s</string>
+    <string name="years_1950s">1950s</string>
+    <string name="years_1960s">1960s</string>
+    <string name="years_1970s">1970s</string>
+    <string name="years_1980s">1980s</string>
+    <string name="years_2020s">2020s</string>
+    <plurals name="n_series"><item quantity="one">%d series</item><item quantity="other">%d series</item></plurals>
+    <plurals name="choose_many"><item quantity="one">Choose as many as you like. %d title now.</item><item quantity="other">Choose as many as you like. %d titles now.</item></plurals>
+    <plurals name="without_filters_n"><item quantity="one">Without the filters there is %1$d title for “%2$s”.</item><item quantity="other">Without the filters there are %1$d titles for “%2$s”.</item></plurals>
+    <plurals name="show_those"><item quantity="one">Show that one</item><item quantity="other">Show those %d</item></plurals>
+    <plurals name="show_n_titles"><item quantity="one">Show %d title</item><item quantity="other">Show %d titles</item></plurals>
+    <string name="on_now_until">On now, until %1$s</string>
+    <string name="popular_now">Popular now</string>
+    <plurals name="n_on_now"><item quantity="one">%d on now</item><item quantity="other">%d on now</item></plurals>
+    <plurals name="show_all_n"><item quantity="one">Show all %d</item><item quantity="other">Show all %d</item></plurals>
+    <string name="move_this">Left and right move %1$s. OK puts it down, Back puts it back.</string>
+    <string name="move_pick">Choose the one to move, and press OK.</string>
+    <string name="add_language">Add a language</string>
+    <string name="add_country">Add a country</string>
+    <string name="add_at_end">It goes at the end. You can move it after that.</string>
+    <string name="have_titles">Your subscription has titles in these</string>
+    <string name="have_channels">Your subscription has channels from these</string>
+    <string name="have_none">Nothing in these yet</string>
+    <string name="country_which">Which channels of this country do you want to see?</string>
+    <string name="sport_only_hint">Football, motorsport and other sport channels.</string>
+    <string name="remove_named">Remove %1$s</string>
+    <string name="one_stays">One always stays. Add another one first to remove this one.</string>
+    <string name="watching">Watching</string>
+    <string name="frame_rate">Match the film’s frame rate</string>
+    <string name="frame_rate_hint">The TV decides this. Opens where to find it.</string>
+    <string name="os_account_short">5 downloads a day without one, 20 with a free one.</string>
+    <string name="not_signed_in">Not signed in</string>
+    <string name="your_subscriptions">Your subscriptions</string>
+    <string name="sub_user">User %1$s</string>
+    <string name="sub_until">valid until %1$s</string>
+    <string name="sub_other">Switch to it, or forget it.</string>
+    <string name="sub_switch">Switch to this subscription</string>
+    <string name="sub_switch_hint">The app opens again. Profiles, history and My List go along.</string>
+    <string name="sub_forget">Forget this subscription</string>
+    <string name="sub_forget_hint">Its login is removed from this device.</string>
+    <string name="library">Films, series and channels</string>
+    <string name="last_at">Last: %1$s</string>
+    <string name="what_found">What was found</string>
+    <string name="what_found_hint">For when something is missing from your list.</string>
+    <string name="asks_first">Asks you first.</string>
+    <string name="log_out_sure">Log out on this device?</string>
+    <string name="log_out_keeps">Profiles, history and My List stay, for the next time you log in.</string>
+    <string name="clear_sure">Clear the history of %1$s?</string>
+    <string name="clear_what">Continue watching, what was seen and the stats of this profile go, on every device. My List stays.</string>
+    <string name="share_same">Share the same profiles and history</string>
+    <string name="more">More</string>
+    <string name="remove_device_hint">It keeps its own profiles and history, but no longer shares them.</string>
+    <string name="stop_syncing">Stop syncing</string>
+    <string name="stop_syncing_hint">On this device, or on all of them.</string>
+    <string name="this_app">This app</string>
+    <string name="history">History</string>
+    <string name="about">About</string>
+    <string name="credits">Open source, credits and licences</string>
+    <string name="your_stats">Your stats</string>
+    <string name="stats_since">Since %1$s</string>
+    <string name="stats_all_devices">%1$s, on all your devices together</string>
+    <string name="stats_this_device">%1$s, on this device</string>
+    <string name="stats_empty">Nothing to show yet. Films, series and live TV you watch from now on are counted here.</string>
+    <string name="stats_time">Watched</string>
+    <string name="stats_films">Films finished</string>
+    <string name="stats_episodes">Episodes finished</string>
+    <string name="stats_weekdays">When you watch</string>
+    <string name="stats_months">Per month</string>
+    <string name="stats_most">Most watched</string>
+    <string name="stats_channels">Channels</string>
+    <string name="stats_longest">Longest day</string>
+    <string name="stats_streak">Most days in a row</string>
+    <string name="stats_binge">Most episodes in one go</string>
+    <string name="duration_h">%1$d h</string>
+    <plurals name="screens_at_once"><item quantity="one">%d screen at once</item><item quantity="other">%d screens at once</item></plurals>
+    <plurals name="n_days"><item quantity="one">%d day</item><item quantity="other">%d days</item></plurals>
 </resources>

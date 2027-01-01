@@ -9,6 +9,7 @@ import nl.boschtv.tv.data.db.ProgressEntity
 import nl.boschtv.tv.data.db.RatingEntity
 import nl.boschtv.tv.data.db.RemovedEntity
 import nl.boschtv.tv.data.db.UserDatabase
+import nl.boschtv.tv.data.db.WatchedEntity
 
 /** The rows of one table in memory, which knows what was changed about them. */
 class Table<K : Any, R : Any>(rows: List<R>, private val key: (R) -> K, private val group: ((R) -> Any)? = null) {
@@ -55,12 +56,13 @@ class Table<K : Any, R : Any>(rows: List<R>, private val key: (R) -> K, private 
 }
 
 data class TitleAt(val profile: Long, val key: String)
+data class SatAt(val profile: Long, val key: String, val start: Long)
 data class NotedAt(val profile: Long, val kind: String, val what: String)
 
 /** Everything the people on this TV made that a household shares, of all profiles. */
 class Tables(
     profiles: List<ProfileEntity>, progress: List<ProgressEntity>, list: List<MyListEntity>, ratings: List<RatingEntity>,
-    favorites: List<FavoriteEntity>, hidden: List<HiddenEntity>, removed: List<RemovedEntity>, lastProfileId: Long,
+    favorites: List<FavoriteEntity>, hidden: List<HiddenEntity>, removed: List<RemovedEntity>, watched: List<WatchedEntity>, lastProfileId: Long,
 ) {
     val profiles = Table(profiles, ProfileEntity::id)
 
@@ -73,6 +75,7 @@ class Tables(
     val favorites = Table(favorites, { TitleAt(it.profileId, it.channel) }, { it.profileId })
     val hidden = Table(hidden, { TitleAt(it.profileId, it.titleKey) })
     val removed = Table(removed, { NotedAt(it.profileId, it.kind, it.what) }, { it.profileId to it.kind })
+    val watched = Table(watched, { SatAt(it.profileId, it.titleKey, it.start) }, { it.profileId })
 
     private var lastId = maxOf(lastProfileId, profiles.maxOfOrNull { it.id } ?: 0)
 
@@ -80,7 +83,7 @@ class Tables(
     fun nextProfileId(): Long = ++lastId
 
     /** Nothing in it but profiles. */
-    val nothing get() = progress.size + list.size + ratings.size + favorites.size + hidden.size + removed.size == 0
+    val nothing get() = progress.size + list.size + ratings.size + favorites.size + hidden.size + removed.size + watched.size == 0
 }
 
 interface TablesStore {
@@ -99,7 +102,7 @@ class RoomTables(private val db: UserDatabase, private val locked: suspend (susp
     private suspend fun <T> change(block: (Tables) -> T): T {
         val dao = db.household()
         val t = Tables(
-            dao.profiles(), dao.progress(), dao.list(), dao.ratings(), dao.favorites(), dao.hidden(), dao.removed(), dao.lastProfileId() ?: 0,
+            dao.profiles(), dao.progress(), dao.list(), dao.ratings(), dao.favorites(), dao.hidden(), dao.removed(), dao.watched(), dao.lastProfileId() ?: 0,
         )
         val result = block(t)
         dao.removeProfiles(t.profiles.gone); dao.saveProfiles(t.profiles.saved)
@@ -109,6 +112,7 @@ class RoomTables(private val db: UserDatabase, private val locked: suspend (susp
         dao.removeFavorites(t.favorites.gone); dao.saveFavorites(t.favorites.saved)
         dao.removeHidden(t.hidden.gone); dao.saveHidden(t.hidden.saved)
         dao.removeRemoved(t.removed.gone); dao.saveRemoved(t.removed.saved)
+        dao.removeWatched(t.watched.gone); dao.saveWatched(t.watched.saved)
         return result
     }
 }

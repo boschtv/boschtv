@@ -11,6 +11,7 @@ import { Alphabet } from '../core/Alphabet'
 import type { Service } from '../core/Taxonomy'
 import type { Card } from '../data/Catalog'
 import { Hit } from '../data/LiveSearch'
+import { Wanted } from '../data/Wanted'
 import { MutableStateFlow } from '../kit/flow'
 import { chunked } from '../kit/collections'
 import { focusEngine, FocusRequester, type FocusNode, type FocusProps } from '../kit/focus/engine'
@@ -77,7 +78,8 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
       return
     }
     await s.delay(180)
-    setTitles(await s.guard(c.catalog.search(text, 60, service?.bit ?? 0)))
+    const wanted = new Wanted({ text, services: service?.bit ?? 0 })
+    setTitles(wanted.typed ? await s.guard(c.catalog.find(wanted)) : [])
   }, [text])
   useLaunched(async (s) => {
     await s.delay(120)

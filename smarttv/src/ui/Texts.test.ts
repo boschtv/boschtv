@@ -105,7 +105,7 @@ describe('format, one of every kind in every language', () => {
         expect(out, `${lang} ${key}`).not.toMatch(/%\d*\$?[sd]/)
       }
       for (const forms of Object.values(strings[lang].p)) {
-        for (const text of Object.values(forms)) expect(format(lang, text, [5])).not.toContain('%')
+        for (const text of Object.values(forms)) expect(format(lang, text, [5, 'Bat'])).not.toContain('%')
       }
     }
   })

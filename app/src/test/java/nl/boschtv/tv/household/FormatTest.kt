@@ -53,7 +53,7 @@ class FormatTest {
 
     @Test fun `items`() {
         val all = root.list("items").map { it.asObj()!! }
-        assertEquals(4, all.size)
+        assertEquals(6, all.size)
         for (e in all) {
             val item = item(e.obj("item")!!)
             val id = e.raw("id")
@@ -64,7 +64,7 @@ class FormatTest {
             assertEquals("another item's", Opened.Damaged, decode(lock, "x$id", mine))
             mine[mine.size / 2] = (mine[mine.size / 2] + 1).toByte()
             assertEquals("changed", Opened.Damaged, decode(lock, id, mine))
-            mine[0] = 2
+            mine[0] = (READS + 1).toByte()
             assertEquals(Opened.Newer, decode(lock, id, mine))
         }
         assertEquals(Opened.Damaged, decode(lock, "", ByteArray(0)))
@@ -73,7 +73,7 @@ class FormatTest {
 
     @Test fun `merging`() {
         val all = root.list("merges").map { it.asObj()!! }
-        assertEquals(120, all.size)
+        assertEquals(160, all.size)
         for (e in all) {
             val a = item(e.obj("a")!!)
             val b = item(e.obj("b")!!)
@@ -99,11 +99,15 @@ class FormatTest {
     private fun item(o: JsonObj): Item = when (o.raw("kind")) {
         "profile" -> ProfileItem(
             o.raw("profile"), o.raw("name"), o.raw("avatar"), o.int("color")!!, o.bool("kids"), o.long("createdAt")!!,
-            o.long("changed")!!, o.bool("deleted"), o.long("cleared")!!,
+            o.long("changed")!!, o.bool("deleted"), o.long("cleared")!!, o.int("place")!!, o.long("placed")!!,
         )
         "channels" -> ChannelsItem(
             o.raw("profile"),
             o.list("channels").map { it.asObj()!! }.map { Channel(it.raw("channel"), it.map["epgId"] as String?, it.bool("on"), it.long("at")!!, it.long("changed")!!) },
+        )
+        "watched" -> WatchedItem(
+            o.raw("profile"), o.int("month")!!,
+            o.list("sittings").map { it.asObj()!! }.map { Sitting(it.raw("key"), it.long("start")!!, it.long("minutes")!!, it.int("done")!!) },
         )
         else -> TitleItem(
             o.raw("profile"), o.raw("key"), o.raw("name"), o.int("year"), o.long("tmdb"),

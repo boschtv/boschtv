@@ -15,6 +15,7 @@ import type { AppContainer } from '../App'
 import { ISO3, LOCALES } from '../core/LocaleData'
 import { defaultLocale } from '../core/Language'
 import { KEnum } from '../core/Kt'
+import { PlayTime } from '../core/PlayTime'
 import { TrackInfo, TrackList } from '../core/TrackList'
 import type { ChannelVersion, LiveChannel } from '../data/LiveChannels'
 import type { ProgrammeEntity } from '../data/db/Entities'
@@ -22,6 +23,7 @@ import { Watching } from '../data/Watching'
 import type { Given, Room } from '../data/household/Room'
 import { coerceAtLeast, coerceIn, distinct, distinctBy, firstOrNull, maxByOrNull } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
+import { now as running } from '../kit/keys'
 import { Scope } from '../kit/scope'
 import { substringAfter } from '../kit/strings'
 import { t, Texts, type StringKey } from '../ui/Texts'
@@ -952,6 +954,9 @@ export class LiveSession {
     if (this.state.replay.value === null) this.state.problem.value = null
   }
 
+  /** What plays counts for the stats. */
+  private readonly played = new PlayTime(running, (channel, ms) => this.c.scope.launch(() => this.c.library.playedLive(channel, ms)))
+
   private lastSaved = 0
   private watchedSince = 0
 
@@ -962,6 +967,8 @@ export class LiveSession {
     // A clip that has played to its end goes back to live.
     const clip = state.clip.value
     if (clip !== null && !state.paused.value && !state.buffering.value && this.position() >= clip.to) this.goLive()
+    // What is watched later than it was on counts too.
+    this.played.tick(state.current.value?.name ?? null, this.shown && this.counted && this.made !== null && this.made.isPlaying.value)
     if (!this.shown || this.made === null) {
       this.watchedSince = 0
       this.stuckFor = 0

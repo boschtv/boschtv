@@ -77,6 +77,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.App
 import nl.boschtv.tv.data.backdrop
+import nl.boschtv.tv.core.PlayTime
 import nl.boschtv.tv.data.db.ContentIds
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
@@ -436,6 +437,7 @@ class PlayerActivity : ComponentActivity() {
             while (isActive) {
                 delay(500)
                 if (released || !onScreen) continue
+                played.tick(title?.key, ui.playing && !handed)
                 // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
                 if (c.sleep.due()) { save(); finishAffinity(); continue }
                 if (ui.stillWatching || ui.switching) continue
@@ -1490,6 +1492,9 @@ class PlayerActivity : ComponentActivity() {
         c.household.paused()
     }
 
+    /** What plays counts for the stats. */
+    private val played = PlayTime(android.os.SystemClock::elapsedRealtime) { key, ms -> c.scope.launch { c.library.played(key, ms) } }
+
     private fun save(ended: Boolean = false) {
         if (released || handed || ui.elsewhere != null && !playedHere) return
         val t = title ?: return
@@ -1710,6 +1715,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun releasePlayer() {
         if (released) return
+        played.stop()
         save()
         released = true
         elsewhere?.leave()
@@ -1748,6 +1754,7 @@ class PlayerActivity : ComponentActivity() {
         super.onStop()
         onScreen = false
         if (Replays.holder === replayHolder) Replays.holder = null
+        played.stop()
         if (!released) { wasPlaying = player.playWhenReady; save(); player.stop(); elsewhere?.leave() }   // stop, not pause: pause keeps the connection open
         c.scope.launch { delay(600); c.watchNext.publish() }
     }

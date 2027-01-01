@@ -214,8 +214,6 @@ object Titles {
      * logo and pictures would then show a different film.
      */
     fun sameTitle(provider: String, names: List<String?>): Boolean {
-        // "Frozen 2" and "Frozen II", "Part One" and "Part 1", "Fast & Furious" and "Fast and Furious".
-        fun words(s: String) = fold(s).split(' ').filter { it.isNotEmpty() && it !in littleWords }.map { numbers[it] ?: it }
         val p = words(provider)
         if (p.isEmpty()) return true
         val known = names.filterNot { it.isNullOrBlank() }.map { words(it!!) }.filter { it.isNotEmpty() }
@@ -224,6 +222,9 @@ object Titles {
             p.containsAll(n) || n.containsAll(p) || p.joinToString("").let { pj -> n.joinToString("").let { nj -> pj.contains(nj) || nj.contains(pj) } }
         }
     }
+
+    /** What a name is compared by: "Frozen 2" and "Frozen II", "Part One" and "Part 1", "Fast & Furious" and "Fast and Furious" are alike. */
+    fun words(s: String): List<String> = fold(s).split(' ').filter { it.isNotEmpty() && it !in littleWords }.map { numbers[it] ?: it }
 
     private val littleWords = setOf("a", "an", "the", "and", "of", "de", "het", "een", "en", "der", "die", "das", "und", "la", "le", "les", "el", "los", "et", "y")
     private val numbers = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten").withIndex().associate { it.value to "${it.index + 1}" } +

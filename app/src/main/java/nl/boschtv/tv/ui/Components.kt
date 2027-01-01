@@ -533,7 +533,8 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
               /** What is set now ("Original"), as a chip at the end of the line. */ value: String? = null,
               /** An on/off setting: a switch instead of a tick. */ toggle: Boolean? = null,
               /** Goes somewhere or opens a list: a chevron at the end. */ opens: Boolean = false,
-              /** In place of [icon]: a picture of its own (a club crest). */ leading: (@Composable () -> Unit)? = null) {
+              /** In place of [icon]: a picture of its own (a club crest). */ leading: (@Composable () -> Unit)? = null,
+              /** How wide [value] may get before it is cut off. */ valueMax: Dp = 150.dp) {
     val h = if (detail.isNullOrBlank()) 34.dp else 42.dp
     var focused by remember { mutableStateOf(false) }
     val on = toggle ?: selected
@@ -562,7 +563,7 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
                     modifier = Modifier.graphicsLayer { alpha = 0.7f })
             }
             if (!value.isNullOrBlank()) Text(value, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 0.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 10.dp).widthIn(max = 150.dp).clip(RoundedCornerShape(6.dp))
+                modifier = Modifier.padding(start = 10.dp).widthIn(max = valueMax).clip(RoundedCornerShape(6.dp))
                     .background(if (focused) Ink.Bg.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 3.dp))
             when {
                 toggle != null -> PanelSwitch(toggle, focused, Modifier.padding(start = 10.dp))
@@ -642,7 +643,8 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
     /** Told the tile's width while it is selected (the row's ring follows it). */
     onWidth: ((Dp) -> Unit)? = null,
     /** Holding OK: this, or else the film/series menu ([CardMenu]), told the row it is in ([menuRow]). */
-    onLongClick: (() -> Unit)? = null, menuRow: String? = null) {
+    onLongClick: (() -> Unit)? = null, menuRow: String? = null,
+    /** Smaller than usual: where something stands beside the posters. */ small: Dp = POSTER_W) {
     val me = remember { FocusRequester() }
     // No poster from the provider and none from TMDB yet: asked for now, shown as soon as it comes in.
     var poster = card.poster
@@ -659,9 +661,9 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
     // The wide look: the selected tile is wide at once, and so is the ring around it. Its wide picture is
     // decoded in memory ahead by the row (FetchAhead), so it shows at once.
     val wide = wideOnFocus && selected
-    val width = if (wide) FOCUS_WIDE_W else POSTER_W
+    val width = if (wide) FOCUS_WIDE_W else small
     if (selected && onWidth != null) androidx.compose.runtime.SideEffect { onWidth(width) }
-    Tile(onClick, modifier.size(width, POSTER_H).focusRing(!framed).focusRequester(me).onFocusChanged {
+    Tile(onClick, modifier.size(width, if (small == POSTER_W) POSTER_H else small * 1.5f).focusRing(!framed).focusRequester(me).onFocusChanged {
             val now = it.isFocused || it.hasFocus
             if (now && !selected) GlowTint.select(ctx, poster)
             selected = now
@@ -1157,8 +1159,8 @@ class RingRowState {
 @Composable
 fun RingRow(count: Int, loops: Boolean, tileW: Dp, tileH: Dp, top: Dp, framed: Boolean = true, /** Part of the tile left of what the ring goes round (a Top 10 numeral). */ inset: Dp = 0.dp,
     /** Width of the selected tile when it is wider than the rest ([FOCUS_WIDE_W]); the tiles before it are all [tileW]. */
-    ringW: Dp = tileW, content: @Composable (RingRowState) -> Unit) {
-    val s = androidx.compose.runtime.saveable.rememberSaveable(saver = RingRowState.Saver) { RingRowState() }
+    ringW: Dp = tileW, /** The tile the ring starts on. */ start: Int = 0, content: @Composable (RingRowState) -> Unit) {
+    val s = androidx.compose.runtime.saveable.rememberSaveable(saver = RingRowState.Saver) { RingRowState().apply { pos = start } }
     val density = LocalDensity.current
     // A row whose selected tile can turn wide: the ring is as wide as that tile is now (it stays a poster
     // until its wide picture is ready).
@@ -1244,6 +1246,10 @@ fun CardRow(
     /** Set on the row the remote was last in: the tile it was on there answers to it. */
     restore: FocusRequester? = null,
     onFocusId: ((String) -> Unit)? = null,
+    /** The tile [firstFocus] is on, and the row starts at: where you are in a film series. */
+    start: Int = 0,
+    /** Keeps its two ends however long it is: an order with a first and a last (a film series). */
+    ends: Boolean = false,
 ) {
     // A row that is already called "new" does not need a NIEUW label on every tile.
     val showNew = !(row.id.startsWith("new") || row.id.startsWith("svc"))
@@ -1259,7 +1265,7 @@ fun CardRow(
         // Plain poster rows can show all-wide tiles instead (Settings › Look, a try-out).
         val allWide = look.allWide && row.style == RowStyle.POSTER
         val (awW, awH) = allWideSize(look.wideSize)
-        val loops = row.style != RowStyle.SERVICES && row.style != RowStyle.TOP &&
+        val loops = !ends && row.style != RowStyle.SERVICES && row.style != RowStyle.TOP &&
             row.cards.size >= if (row.style == RowStyle.WIDE || allWide) 5 else 8
         // The row of new episodes ends in the calendar however short it is: there is no other way in.
         val hasMore = onMore != null && (row.cards.size >= 12 || row.id == CALENDAR_ROW)
@@ -1272,7 +1278,7 @@ fun CardRow(
         val tileW = when { wide -> WIDE_W; top -> RANK_W; allWide -> awW; else -> POSTER_W }
         val tileH = when { wide -> WIDE_H; allWide -> awH; else -> POSTER_H }
         RingRow(cycle, loops, tileW, tileH, ROW_PAD_TOP.dp, framed, inset = if (top) RANK_INSET else 0.dp,
-            ringW = if (widen) FOCUS_WIDE_W else tileW) { ring ->
+            ringW = if (widen) FOCUS_WIDE_W else tileW, start = start) { ring ->
         // The posters of the next tiles are fetched ahead, so a held button does not run past blank tiles
         // whose pictures are only asked for when they come on screen.
         FetchAhead(ring, row, wide, widen || allWide, loops)
@@ -1281,7 +1287,7 @@ fun CardRow(
             androidx.compose.runtime.key(loops, cycle) {
             LazyRow(
                 // Three tiles ahead and two behind are ready before they are needed.
-                state = rememberAheadListState(ahead = if (wide) 520.dp else 400.dp, behind = 270.dp),
+                state = rememberAheadListState(ahead = if (wide) 520.dp else 400.dp, behind = 270.dp, index = start),
                 contentPadding = PaddingValues(start = EDGE, end = EDGE, top = ROW_PAD_TOP.dp, bottom = ROW_PAD_BOTTOM.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -1326,12 +1332,12 @@ fun CardRow(
                         // Endless to the right: the cards repeat; the very first card is the row's only end.
                         items(n * LOOP_ROUNDS, key = { idx -> idx },   // the place itself: no text is put together for every tile on every pass
                             contentType = { idx -> if (idx % n == row.cards.size) "more" else row.style }) { idx ->
-                            Slot(idx % n, (if (idx == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
+                            Slot(idx % n, (if (idx == start && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
                                 .then(if (idx == 0) Modifier.railEdge(0, 2) else Modifier), pos = idx)
                         }
                     } else {
                         items(n, key = { i -> if (i == row.cards.size) "more" else row.cards[i].key }, contentType = { i -> if (i == row.cards.size) "more" else row.style }) { i ->
-                            Slot(i, (if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier).railEdge(i, n))
+                            Slot(i, (if (i == start && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier).railEdge(i, n))
                         }
                     }
                 }
@@ -1482,11 +1488,12 @@ fun Modifier.pictureFades(width: Float, height: Float, across: Array<Pair<Float,
 /** How much of the floating panels is tint; the rest is the picture behind them. */
 private const val PANEL_ALPHA = 0.74f
 
-fun Modifier.floatingPanel(width: androidx.compose.ui.unit.Dp): Modifier = this
+fun Modifier.floatingPanel(width: androidx.compose.ui.unit.Dp, /** Over a page full of words, not a picture: nothing shows through. */ solid: Boolean = false): Modifier = this
     .padding(28.dp)
     .width(width)
     // No drop shadow: under see-through glass it would show as a dark smudge.
     .clip(RoundedCornerShape(22.dp))
+    .then(if (solid) Modifier.background(Ink.Bg) else Modifier)
     // Tinted glass: the picture shows through, the words stay easy to read. No real blur: the video plays on
     // its own layer (SurfaceView) that a blur cannot reach, and the Chromecast's GPU could not afford it.
     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF15153C).copy(alpha = PANEL_ALPHA), Color(0xFF0A0A22).copy(alpha = PANEL_ALPHA + 0.08f))))

@@ -7,7 +7,7 @@ import { concat, fromBase64, text, toBase64, utf8 } from '../../../../sync/forma
 import {
   householdKeys, login as slowLogin, LOGIN_ROUNDS, loginInput, loginKeys, newRecoveryCode, open, random, recovery, seal, serverName, showCode, unwrapLogin, wrapForLogin,
 } from '../../../../sync/format/crypto'
-import { decode, encode, withMarks } from '../../../../sync/format/items'
+import { decode, encode, READS, withMarks } from '../../../../sync/format/items'
 import { hash } from '@stablelib/sha256'
 import { Clock } from '../../kit/clock'
 import { MutableStateFlow, type StateFlow } from '../../kit/flow'
@@ -65,6 +65,8 @@ interface Me extends Member {
   joining: boolean
   /** The logins this device linked, to follow a changed password. [open]: with the key others come in with. */
   linked: Array<{ host: string; username: string; code: string; open?: boolean }>
+  /** The newest format the app could read when it was last open; missing: 1. See [Household.open]. */
+  reads?: number
 }
 
 /** What a login is found by, and what opens the household key kept with it (never sent). */
@@ -75,6 +77,8 @@ const MINUTE = 60_000
 const SOON = 5_000
 const REST = 1_000
 const WHILE_PLAYING = 15 * MINUTE
+/** Watching live TV is only for the stats: no hurry. */
+const SELDOM = 60 * MINUTE
 /** Pausing again and again is passed on once in this time: the server's free requests are for everybody. */
 const PAUSES = MINUTE
 /** What was fetched this short ago is new enough. */
@@ -130,7 +134,15 @@ export class Household {
       for (const c of await idb.getAll<{ key: string; code?: string; opens?: string }>('meta')) if (c.code && c.opens) h.keys.set(c.key, { code: c.code, opens: c.opens })
       const me = await idb.get<Me>('meta', 'me')
       if (me) {
-        const items = await idb.getAll<Known>('items')
+        let items = await idb.getAll<Known>('items')
+        if ((me.reads ?? 1) < READS) {
+          // What an older version of this app had to leave alone can be read now: everything is fetched once more.
+          const left = items.filter((it) => it.newer)
+          me.reads = READS
+          if (left.length > 0) me.after = ''
+          await idb.batch([{ op: 'delete', store: 'items', keys: left.map((it) => it.id) }, { op: 'put', store: 'meta', values: [me] }])
+          items = items.filter((it) => !it.newer)
+        }
         h.begin(me, items)
       }
     } catch (e) {
@@ -225,7 +237,7 @@ export class Household {
   private async enter(m: Member, key: Uint8Array, linked: Me['linked'], joined: boolean): Promise<void> {
     if (this.me) await this.leave(false)
     this.unsureLater.value = false
-    const me: Me = { key: 'me', device: m.device, secret: m.secret, household: toBase64(key), after: '', syncedAt: 0, joining: joined, linked }
+    const me: Me = { key: 'me', device: m.device, secret: m.secret, household: toBase64(key), after: '', syncedAt: 0, joining: joined, linked, reads: READS }
     // First of all kept: without its key this device would be a stranger again after a restart.
     await this.idb.batch([{ op: 'clear', store: 'items' }, { op: 'put', store: 'meta', values: [me] }])
     this.begin(me, [])
@@ -240,6 +252,7 @@ export class Household {
     this.me = me
     this.lock = keys.lock
     this.rec = new Reconciler(this.o.user, this.o.titles, keys.ids, (what) => {
+      if (what === 'live') return this.soon(SELDOM)
       // The place a film was left at is saved just after leaving it.
       const playing = what === 'progress' && running() - this.restedAt > SOON
       this.soon(playing ? WHILE_PLAYING : what === 'progress' ? REST : SOON)

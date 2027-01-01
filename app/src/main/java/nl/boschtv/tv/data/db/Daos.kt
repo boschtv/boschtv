@@ -29,6 +29,7 @@ interface CatalogDao {
     suspend fun movedTitles(keys: List<String>, now: List<String>): List<String>
     @Query("DELETE FROM episodes WHERE titleKey IN (:keys)") suspend fun deleteEpisodesOf(keys: List<String>)
     @Query("UPDATE titles SET detailAt = 0 WHERE `key` IN (:keys)") suspend fun expireDetail(keys: List<String>)
+    @Query("UPDATE titles SET tmdbAt = 0 WHERE `key` IN (:keys)") suspend fun askTmdbAgain(keys: List<String>)
     /** What is stored, by fingerprint: what a catalog update compares against. */
     @Query("SELECT `key`, coreHash FROM titles") suspend fun hashes(): List<KeyHash>
     @Query("DELETE FROM titles WHERE `key` IN (:keys)") suspend fun deleteTitles(keys: List<String>)
@@ -85,6 +86,7 @@ interface CatalogDao {
 
     @RawQuery suspend fun rows(query: SupportSQLiteQuery): List<TitleRow>
     @RawQuery suspend fun count(query: SupportSQLiteQuery): Int
+    @RawQuery suspend fun tally(query: SupportSQLiteQuery): List<Tally>
 
     @Query("SELECT * FROM titles WHERE `key` = :key") suspend fun title(key: String): TitleEntity?
     @Query("SELECT $ROW_COLUMNS FROM titles WHERE `key` IN (:keys)") suspend fun rowsByKeys(keys: List<String>): List<TitleRow>

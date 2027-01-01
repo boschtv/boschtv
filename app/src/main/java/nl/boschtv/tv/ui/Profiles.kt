@@ -3,6 +3,9 @@
 package nl.boschtv.tv.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +16,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -38,13 +45,20 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -151,10 +165,15 @@ fun Avatar(avatar: String, color: Int, size: Dp, modifier: Modifier = Modifier, 
 
 private val TILE = 112.dp
 
+/** What OK on a profile does in the picker: watch with it, change it, or pick it up to give it another place. */
+private enum class Picker { WATCH, MANAGE, ORDER }
+
+/** From one tile to the next, in the row of the picker. */
+private val STEP = TILE + 20.dp
+
 /**
- * "Who's watching?": pick a profile, add one, or switch to managing them. Shown when the app opens and
- * more than one person uses it, and from the avatar in the top bar. With [onClose] Back closes it;
- * without (when the app opens) Back leaves the app.
+ * "Who's watching?": pick a profile, add one, or switch to managing or reordering them. Shown from the avatar in
+ * the top bar. With [onClose] Back closes it; without, Back leaves the app.
  */
 @Composable
 fun ProfilesScreen(onClose: (() -> Unit)?, onPicked: () -> Unit) {
@@ -162,16 +181,37 @@ fun ProfilesScreen(onClose: (() -> Unit)?, onPicked: () -> Unit) {
     val scope = rememberCoroutineScope()
     val all by c.profiles.all.collectAsState()
     val active by c.profiles.active.collectAsState()
-    var managing by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf(Picker.WATCH) }
     var editing by remember { mutableStateOf<ProfileEntity?>(null) }
-    // The tile the remote lands on: the one watching, or the one just made or changed.
+    // The tile the remote lands on: the one watching, or the one just made, changed or moved.
     var focusId by remember { mutableStateOf(active?.id) }
+    // While reordering: the profiles as they stand on the screen, the one picked up, and how they stood before that.
+    var order by remember { mutableStateOf(emptyList<Long>()) }
+    var held by remember { mutableStateOf<Long?>(null) }
+    var before by remember { mutableStateOf(emptyList<Long>()) }
     val list = all ?: return
+    val shown = if (mode == Picker.ORDER) Profiles.arranged(list, order) else list
 
-    BackHandler(editing != null || managing || onClose != null) {
+    fun carry(id: Long, to: Int) {
+        if (to in shown.indices) order = Profiles.moved(shown, id, to + 1).map { it.id }
+    }
+    fun press(p: ProfileEntity) {
+        when (held) {
+            null -> { before = shown.map { it.id }; held = p.id; focusId = p.id }
+            p.id -> {
+                held = null
+                val at = shown.indexOfFirst { it.id == p.id }
+                if (at != before.indexOf(p.id)) scope.launch { c.profiles.move(p.id, at + 1) }
+            }
+            else -> carry(held!!, shown.indexOfFirst { it.id == p.id })
+        }
+    }
+
+    BackHandler(editing != null || mode != Picker.WATCH || onClose != null) {
         when {
             editing != null -> editing = null
-            managing -> managing = false
+            held != null -> { order = before; held = null }
+            mode != Picker.WATCH -> mode = Picker.WATCH
             else -> onClose?.invoke()
         }
     }
@@ -179,56 +219,101 @@ fun ProfilesScreen(onClose: (() -> Unit)?, onPicked: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Ink.Bg)) {
         val e = editing
         if (e != null) {
-            ProfileEditor(e, canDelete = e.id != 0L && list.size > 1) { saved ->
+            ProfileEditor(e, list.size > 1) { saved ->
                 if (saved != null) focusId = saved
                 editing = null
             }
             return@Box
         }
         val first = remember { FocusRequester() }
-        LaunchedEffect(managing, list.size) { delay(80); runCatching { first.requestFocus() } }
+        LaunchedEffect(mode, list.size) { delay(80); runCatching { first.requestFocus() } }
         val target = list.firstOrNull { it.id == focusId }?.id ?: list.first().id
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(stringResource(if (managing) R.string.manage_profiles else R.string.whos_watching), style = MaterialTheme.typography.displayMedium, color = Ink.Text)
+            Text(stringResource(when (mode) { Picker.WATCH -> R.string.whos_watching; Picker.MANAGE -> R.string.manage_profiles; Picker.ORDER -> R.string.reorder }),
+                style = MaterialTheme.typography.displayMedium, color = Ink.Text)
             Spacer(Modifier.height(44.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                for (p in list) {
-                    ProfileTile(p, managing, if (p.id == target) Modifier.focusRequester(first) else Modifier) {
-                        if (managing) editing = p
-                        else scope.launch { c.profiles.select(p.id); onPicked() }
+            val adds = mode != Picker.ORDER && list.size < Profiles.MAX
+            Box(Modifier.requiredWidth(STEP * (list.size + if (adds) 1 else 0) - (STEP - TILE))) {
+                // Always in the order they were made, each put at its place: a tile that moves keeps the remote, and slides there.
+                for (p in list.sortedBy { it.id }) key(p.id) {
+                    val at = shown.indexOfFirst { it.id == p.id }
+                    val x by animateDpAsState(STEP * at, tween(200), label = "place")
+                    ProfileTile(
+                        p, managing = mode == Picker.MANAGE, held = held == p.id, dimmed = held != null && held != p.id,
+                        back = at > 0, forward = at < shown.lastIndex,
+                        place = Modifier.offset { IntOffset(x.roundToPx(), 0) },
+                        modifier = (if (p.id == target) Modifier.focusRequester(first) else Modifier).onPreviewKeyEvent { k ->
+                            if (held != p.id || k.type != KeyEventType.KeyDown) false
+                            else when (k.key) {
+                                Key.DirectionLeft -> { carry(p.id, at - 1); true }
+                                Key.DirectionRight -> { carry(p.id, at + 1); true }
+                                // In the hand it does not leave the row.
+                                Key.DirectionUp, Key.DirectionDown -> true
+                                else -> false
+                            }
+                        },
+                    ) {
+                        when (mode) {
+                            Picker.WATCH -> scope.launch { c.profiles.select(p.id); onPicked() }
+                            Picker.MANAGE -> editing = p
+                            Picker.ORDER -> press(p)
+                        }
                     }
                 }
-                if (list.size < Profiles.MAX) AddTile { editing = Avatars.fresh(list) }
+                if (adds) Box(Modifier.offset(x = STEP * list.size)) { AddTile { editing = Avatars.fresh(list) } }
             }
             Spacer(Modifier.height(44.dp))
-            Pill(
-                stringResource(if (managing) R.string.done else R.string.manage_profiles), { managing = !managing },
-                selected = true, icon = if (managing) Sym.Check else Sym.Edit,
-            )
-            Text(stringResource(R.string.profile_own), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 16.dp))
+            if (mode == Picker.WATCH) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Pill(stringResource(R.string.manage_profiles), { mode = Picker.MANAGE }, selected = true, icon = Sym.Edit)
+                if (list.size > 1) Pill(stringResource(R.string.reorder), { order = list.map { it.id }; held = null; mode = Picker.ORDER }, selected = true, icon = Sym.SwapHoriz)
+            } else Pill(stringResource(R.string.done), { mode = Picker.WATCH }, selected = true, icon = Sym.Check)
+            Text(stringResource(when { mode != Picker.ORDER -> R.string.profile_own; held == null -> R.string.reorder_pick; else -> R.string.reorder_move }),
+                style = MaterialTheme.typography.bodyMedium, color = if (held == null) Ink.Muted else Ink.Text, modifier = Modifier.padding(top = 16.dp))
         }
     }
 }
 
+/** A profile in the picker. [held]: picked up, so larger than the others ([dimmed]) and with an arrow to each side it can go to. */
 @Composable
-private fun ProfileTile(p: ProfileEntity, managing: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ProfileTile(
+    p: ProfileEntity, managing: Boolean, held: Boolean, dimmed: Boolean, back: Boolean, forward: Boolean,
+    place: Modifier, modifier: Modifier, onClick: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
-    Column(Modifier.width(TILE), horizontalAlignment = Alignment.CenterHorizontally) {
-        Tile(onClick, modifier.size(TILE).onFocusChanged { focused = it.isFocused },
-            shape = RoundedCornerShape(TILE * 0.28f), scale = 1.1f, color = Color.Transparent, focusedColor = Color.Transparent) {
-            Box(contentAlignment = Alignment.Center) {
-                Avatar(p.avatar, p.color, TILE, name = p.name)
-                if (managing) {
-                    Box(Modifier.size(TILE).background(Color(0x8C0A0A24)), contentAlignment = Alignment.Center) {
-                        Icon(Sym.Edit.vector(), stringResource(R.string.edit_profile), tint = Color.White, modifier = Modifier.size(36.dp))
+    val alpha by animateFloatAsState(if (dimmed) 0.4f else 1f, tween(200), label = "dimmed")
+    Column(place.zIndex(if (held) 1f else 0f).width(TILE).graphicsLayer { this.alpha = alpha }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box {
+            Tile(onClick, modifier.size(TILE).onFocusChanged { focused = it.isFocused },
+                shape = RoundedCornerShape(TILE * 0.28f), scale = if (held) HELD else 1.1f, color = Color.Transparent, focusedColor = Color.Transparent) {
+                Box(contentAlignment = Alignment.Center) {
+                    Avatar(p.avatar, p.color, TILE, name = p.name)
+                    if (managing) {
+                        Box(Modifier.size(TILE).background(Color(0x8C0A0A24)), contentAlignment = Alignment.Center) {
+                            Icon(Sym.Edit.vector(), stringResource(R.string.edit_profile), tint = Color.White, modifier = Modifier.size(36.dp))
+                        }
                     }
                 }
             }
+            if (held && back) MoveArrow(90f, Modifier.align(Alignment.CenterStart).offset(x = -ARROW_OUT))
+            if (held && forward) MoveArrow(-90f, Modifier.align(Alignment.CenterEnd).offset(x = ARROW_OUT))
         }
         Text(p.name, style = MaterialTheme.typography.titleMedium, color = if (focused) Ink.Text else Ink.Muted, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp))
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp).offset(y = if (held) 8.dp else 0.dp))
     }
 }
+
+/** How much larger a profile is while it is picked up. */
+private const val HELD = 1.22f
+private val ARROW = 30.dp
+/** The arrows lie halfway over the edge of the picked up tile, which is larger than its place. */
+private val ARROW_OUT = TILE * ((HELD - 1f) / 2) + ARROW / 2
+
+@Composable
+private fun MoveArrow(turn: Float, modifier: Modifier) =
+    // Above the tile, which the TV's Surface raises while the remote is on it.
+    Box(modifier.zIndex(2f).size(ARROW).background(Ink.Text, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Sym.ExpandMore.vector(), null, tint = Ink.Bg, modifier = Modifier.size(24.dp).rotate(turn))
+    }
 
 @Composable
 private fun AddTile(onClick: () -> Unit) {
@@ -246,10 +331,11 @@ private fun AddTile(onClick: () -> Unit) {
 
 /** Name, emoji and colour of a profile; a new one when its id is 0. [onDone] gets the saved id, or null. */
 @Composable
-private fun ProfileEditor(start: ProfileEntity, canDelete: Boolean, onDone: (Long?) -> Unit) {
+private fun ProfileEditor(start: ProfileEntity, others: Boolean, onDone: (Long?) -> Unit) {
     val c = rememberContainer()
     val scope = rememberCoroutineScope()
     val isNew = start.id == 0L
+    val canDelete = !isNew && others
     var name by remember { mutableStateOf(start.name) }
     var emoji by remember { mutableStateOf(start.avatar) }
     var color by remember { androidx.compose.runtime.mutableIntStateOf(start.color) }
@@ -273,7 +359,9 @@ private fun ProfileEditor(start: ProfileEntity, canDelete: Boolean, onDone: (Lon
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Pill(stringResource(R.string.save), {
                     if (name.isBlank()) { note = needName; runCatching { nameField.requestFocus() } }
-                    else scope.launch { onDone(c.profiles.save(start.copy(name = name, avatar = emoji, color = color, kids = kids))) }
+                    else scope.launch {
+                        onDone(c.profiles.save(start.copy(name = name, avatar = emoji, color = color, kids = kids)))
+                    }
                 }, wide.focusRequester(save), primary = true, icon = Sym.Check)
                 Pill(stringResource(R.string.cancel), { onDone(null) }, wide, selected = true)
                 if (canDelete) {
