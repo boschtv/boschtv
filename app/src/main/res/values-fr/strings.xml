@@ -824,7 +824,7 @@
     <plurals name="n_series"><item quantity="one">%d série</item><item quantity="other">%d séries</item><item quantity="many">%d séries</item></plurals>
     <plurals name="choose_many"><item quantity="one">Choisissez-en autant que vous voulez. %d titre pour l\'instant.</item><item quantity="other">Choisissez-en autant que vous voulez. %d titres pour l\'instant.</item><item quantity="many">Choisissez-en autant que vous voulez. %d titres pour l\'instant.</item></plurals>
     <plurals name="without_filters_n"><item quantity="one">Sans les filtres, il y a %1$d titre pour « %2$s ».</item><item quantity="other">Sans les filtres, il y a %1$d titres pour « %2$s ».</item><item quantity="many">Sans les filtres, il y a %1$d titres pour « %2$s ».</item></plurals>
-    <plurals name="show_those"><item quantity="one">Afficher ce titre</item><item quantity="other">Afficher ces %d titres</item><item quantity="many">Afficher ces %d titres</item></plurals>
+    <plurals name="show_those"><item quantity="one">Afficher %d titre</item><item quantity="other">Afficher ces %d titres</item><item quantity="many">Afficher ces %d titres</item></plurals>
     <plurals name="show_n_titles"><item quantity="one">Afficher %d titre</item><item quantity="other">Afficher %d titres</item><item quantity="many">Afficher %d titres</item></plurals>
     <string name="on_now_until">En cours, jusqu\'à %1$s</string>
     <string name="popular_now">Populaire en ce moment</string>
