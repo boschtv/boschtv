@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 
 /** Height of the title logo: between one and two lines of the title in text. */
 val LOGO_H = 64.dp
+private val LOGO_W = 460.dp
 /** How long a title waits for word on its logo before it shows its name in text. */
 private const val LOGO_WAIT_MS = 900L
 
@@ -59,20 +60,44 @@ fun TitleOrLogo(title: String, logo: String?, style: TextStyle, color: Color, ma
     if (url != null && useLogo) {
         LaunchedEffect(url) { onLines(0) }
         val ctx = LocalContext.current
-        // At full size: a wide logo is shown up to 920 pixels wide, sharper than TMDB's 500-pixel copy. Never
-        // scaled up beyond its own size (Inside): a small logo stays small and sharp rather than blurry.
-        val request = remember(url) { ImageRequest.Builder(ctx).data(sized(url, "original")).allowHardware(false).crossfade(200).build() }
-        Box(Modifier.height(LOGO_H).widthIn(max = 460.dp), contentAlignment = Alignment.BottomStart) {
+        // Never scaled up beyond its own size (Inside): a small logo stays small and sharp rather than blurry.
+        val request = remember(url) { logoRequest(ctx, url).crossfade(200).build() }
+        Box(Modifier.height(LOGO_H).widthIn(max = LOGO_W), contentAlignment = Alignment.BottomStart) {
             AsyncImage(request, contentDescription = title, contentScale = ContentScale.Inside, alignment = Alignment.BottomStart,
                 onSuccess = { s ->
                     val bmp = (s.result.drawable as? BitmapDrawable)?.bitmap
                     if (bmp != null && tooDark(bmp)) useLogo = false else loaded = true
                 },
                 onError = { useLogo = false },
-                modifier = Modifier.height(LOGO_H).widthIn(max = 460.dp))
+                modifier = Modifier.height(LOGO_H).widthIn(max = LOGO_W))
         }
     } else {
         Text(title, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis, onTextLayout = { onLines(it.lineCount) })
+    }
+}
+
+/**
+ * Loads a title logo, smooth at the size it is shown. Android makes a PNG smaller while reading it by
+ * leaving pixels out, which gives the letters jagged edges (TMDB has logos of 3000 pixels wide and more). So
+ * it is read whole, from a copy just over the widest it is shown, and made smaller here.
+ */
+fun logoRequest(ctx: android.content.Context, url: String): ImageRequest.Builder {
+    val px = ctx.resources.displayMetrics.density
+    return ImageRequest.Builder(ctx).data(sized(url, "w780")).size(coil.size.Size.ORIGINAL).allowHardware(false)
+        .transformations(Smooth((LOGO_W.value * px).toInt(), (LOGO_H.value * px).toInt()))
+}
+
+/** Makes a picture fit in [w] by [h] by halving it until it is close: every pixel counts in the result. */
+private class Smooth(private val w: Int, private val h: Int) : coil.transform.Transformation {
+    override val cacheKey = "smooth-$w-$h"
+    override suspend fun transform(input: Bitmap, size: coil.size.Size): Bitmap {
+        val scale = minOf(w.toFloat() / input.width, h.toFloat() / input.height)
+        if (scale >= 1f) return input
+        val toW = maxOf(1, Math.round(input.width * scale))
+        val toH = maxOf(1, Math.round(input.height * scale))
+        var b = input
+        while (b.width >= toW * 2 && b.height >= toH * 2) b = Bitmap.createScaledBitmap(b, b.width / 2, b.height / 2, true)
+        return if (b.width == toW && b.height == toH) b else Bitmap.createScaledBitmap(b, toW, toH, true)
     }
 }
 

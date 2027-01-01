@@ -461,6 +461,7 @@ function Near(p: { f: Found; more: (f: Found) => void }): null {
 function SearchField(p: { text: string; typing: boolean; service: Service | null; speech: Speech; focus: FocusProps; onClick: () => void }): JSX.Element {
   const [focused, setFocused] = useState(false)
   // That it can be typed in is said where the remote is.
+  const caret = p.typing && !p.speech.on
   const hint = focused && !p.typing ? t('search_press_ok') : p.service !== null ? t('search_in', p.service.label) : t('search_field')
   return (
     <Tile
@@ -476,6 +477,8 @@ function SearchField(p: { text: string; typing: boolean; service: Service | null
     >
       <div className={css.fieldRow}>
         <SymIcon sym="Search" size={18} />
+        {/* Where the next letter comes: with nothing typed that is before the hint, not after it. */}
+        {caret && p.text === '' ? <div className={css.caret + ' ' + css.caretFirst} data-testid="search-caret" /> : null}
         {p.speech.on ? (
           <div className={css.fieldInput}>{p.speech.input('text-titleMedium ' + css.typedInput, hint)}</div>
         ) : p.text === '' ? (
@@ -485,7 +488,7 @@ function SearchField(p: { text: string; typing: boolean; service: Service | null
             <span>{p.text}</span>
           </div>
         )}
-        {p.typing && !p.speech.on ? <div className={css.caret} /> : null}
+        {caret && p.text !== '' ? <div className={css.caret} data-testid="search-caret" /> : null}
         {p.typing ? null : <SymIcon sym="Keyboard" size={20} className={css.fieldKeys} />}
       </div>
     </Tile>

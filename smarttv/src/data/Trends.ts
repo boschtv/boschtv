@@ -85,6 +85,8 @@ const notTheService = new Regex(`amazon channel|apple tv channel|roku|with ads|$
 const tmdbKey = new Regex('^([ms]):t(\\d+)')
 
 const TMDB_FRESH_MS = 30 * 24 * 3600_000
+/** One TMDB had nothing for, or whose answer was for another name than the provider's: both can be put right any day. */
+const TMDB_NOTHING_MS = 3600_000
 
 const TMDB = 'https://api.themoviedb.org/3/'
 
@@ -529,11 +531,16 @@ export class Trends {
     if (!t) return false
     // Asked before, in this language, and (for a film) with its running time: nothing new to get.
     // Asked again after a month: TMDB's best voted picture (and description, poster) can change.
-    const fresh = Math.max(await this.prefs.tmdbRulesAt(), Date.now() - TMDB_FRESH_MS)
+    const nothing = t.tmdbAt > 0 && tmdbKey.find(key) !== null && t.tBackdrop === null && t.lPlot === null && (t.tRuntime ?? 0) === 0 && !t.tCard
+    const fresh = Math.max(await this.prefs.tmdbRulesAt(), Date.now() - (nothing ? TMDB_NOTHING_MS : TMDB_FRESH_MS))
     if (t.tmdbAt >= fresh && t.lPlotLocale === (await this.prefs.contentNow()).home.locale && (t.kind !== KIND_MOVIE || t.tRuntime !== null) && t.tCard !== null) return false
     const got = await this.fetch(key)
     if (got === null) return false
-    return (await this.store([got])) > 0
+    const answered = got.backdrop !== null || got.plot !== null || got.runtime > 0
+    // It went by another film's name until now: what the provider's page said then is about that one. Also
+    // without a catalog update, which takes a provider that answers.
+    if (nothing && answered) await this.db.catalog().forgetDetail([key])
+    return (await this.store([got])) > 0 && (answered || !nothing)
   }
 
   /**

@@ -140,7 +140,11 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
         title = c.catalog.detail(key) ?: title          // then plot, cast and a fresh episode list
         // The provider's description is often English only: TMDB may have it in the viewer's language
         // (and the poster, genres and picture), when that was not looked up yet.
-        if (c.trends.lookUpOne(key)) title = c.catalog.title(key) ?: title
+        if (c.trends.lookUpOne(key)) {
+            title = c.catalog.title(key) ?: title
+            // Its page was read while it went by another film's name: read again ([nl.boschtv.tv.data.Trends.lookUpOne]).
+            if (title?.detailAt == 0L) title = c.catalog.detail(key) ?: title
+        }
         episodes = c.catalog.episodes(key)
         loading = false
         // What each of a film's versions is, so the player's list has their names at once. Not next to a stream.
