@@ -13,17 +13,17 @@ import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
 import nl.boschtv.tv.R
 
-/** Night blue as the canvas, royal blue as the single accent, white for whatever has focus. */
+/** Night blue as the canvas, blue as the accent, periwinkle as the soft second one, white for whatever has focus. */
 object Ink {
-    val Bg = Color(0xFF0A0A24)
-    val Surface = Color(0xFF15143F)
-    val SurfaceHi = Color(0xFF1F1E5A)
-    val Line = Color(0xFF2A2960)
-    val Accent = Color(0xFF2979FF)
-    val AccentSoft = Color(0xFF7FB0FF)
-    val Text = Color(0xFFF2F5FC)
-    val Soft = Color(0xFFC3C8E0)
-    val Muted = Color(0xFF9096B5)
+    val Bg = Color(0xFF0A0D22)
+    val Surface = Color(0xFF141A40)
+    val SurfaceHi = Color(0xFF1E275C)
+    val Line = Color(0xFF2A3468)
+    val Accent = Color(0xFF3B6CFF)
+    val AccentSoft = Color(0xFFB9BEFF)
+    val Text = Color(0xFFF1F0FF)
+    val Soft = Color(0xFFC4C8E6)
+    val Muted = Color(0xFF9098B8)
 }
 
 private fun geist(w: Int) = Font(R.font.geist, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))

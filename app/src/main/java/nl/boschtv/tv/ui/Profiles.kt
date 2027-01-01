@@ -92,7 +92,7 @@ object Avatars {
     val emoji: List<String> = groups.flatten()
 
     private val gradients = listOf(
-        Color(0xFF2979FF) to Color(0xFF7C4DFF),   // royal blue to violet, the app's own
+        Color(0xFF3B6CFF) to Color(0xFF7C4DFF),   // blue to violet, the app's own
         Color(0xFFFF4081) to Color(0xFFFF9100),   // pink to orange
         Color(0xFF00BFA5) to Color(0xFF00B0FF),   // teal to sky
         Color(0xFFFFC400) to Color(0xFFFF6D00),   // gold to orange
@@ -288,7 +288,7 @@ private fun ProfileTile(
                 Box(contentAlignment = Alignment.Center) {
                     Avatar(p.avatar, p.color, TILE, name = p.name)
                     if (managing) {
-                        Box(Modifier.size(TILE).background(Color(0x8C0A0A24)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(TILE).background(Color(0x8C0A0D22)), contentAlignment = Alignment.Center) {
                             Icon(Sym.Edit.vector(), stringResource(R.string.edit_profile), tint = Color.White, modifier = Modifier.size(36.dp))
                         }
                     }

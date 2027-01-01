@@ -37,7 +37,7 @@ describe('Avatars', () => {
     expect(Avatars.colors).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
     expect(Avatars.brush(10)).toBe(Avatars.brush(0))
     expect(Avatars.brush(-1)).toBe(Avatars.brush(9))
-    expect(Avatars.brush(0)).toBe('linear-gradient(to bottom right, #2979FF, #7C4DFF)')
+    expect(Avatars.brush(0)).toBe('linear-gradient(to bottom right, #3B6CFF, #7C4DFF)')
   })
 
   it('a new profile starts with an avatar and a colour nobody has yet', () => {

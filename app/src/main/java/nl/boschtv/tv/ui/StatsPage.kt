@@ -122,7 +122,7 @@ private fun Pair2(one: @Composable (Modifier) -> Unit, other: (@Composable (Modi
     other?.invoke(Modifier.weight(1f))
 }
 
-/** Standing bars, over time. */
+/** Standing bars, over time; the highest in periwinkle. */
 @Composable
 private fun Columns(title: String, bars: List<Pair<String, Long>>, modifier: Modifier, labels: Boolean = true) = Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Title(title)
@@ -132,21 +132,21 @@ private fun Columns(title: String, bars: List<Pair<String, Long>>, modifier: Mod
             // With many bars only the highest says how much it is.
             if (minutes > 0 && (labels || minutes == most)) Text(about(minutes), style = NoteStyle, color = Ink.Soft, maxLines = 1, softWrap = false)
             Box(Modifier.padding(top = 3.dp).width(20.dp).height(if (minutes == 0L) 1.dp else (BARS * (minutes.toFloat() / most)).coerceAtLeast(3.dp))
-                .background(if (minutes == 0L) Ink.Line else Ink.Accent, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
+                .background(when (minutes) { 0L -> Ink.Line; most -> Ink.AccentSoft; else -> Ink.Accent }, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Line))
             Text(name, style = NoteStyle, color = Ink.Muted, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
 
-/** Lying bars, from the most to the least. */
+/** Lying bars, from the most to the least; the most in periwinkle. */
 @Composable
 private fun Lines(title: String, rows: List<Pair<String, Long>>, modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Title(title)
     val most = rows.maxOf { it.second }.coerceAtLeast(1)
     for ((name, minutes) in rows) Row(verticalAlignment = Alignment.CenterVertically) {
         Text(name, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(104.dp).padding(end = 8.dp))
-        Box(Modifier.weight(1f)) { Box(Modifier.fillMaxWidth((minutes.toFloat() / most).coerceAtLeast(0.02f)).height(10.dp).background(Ink.Accent, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))) }
+        Box(Modifier.weight(1f)) { Box(Modifier.fillMaxWidth((minutes.toFloat() / most).coerceAtLeast(0.02f)).height(10.dp).background(if (minutes == most) Ink.AccentSoft else Ink.Accent, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))) }
         Text(howLong(minutes), style = NoteStyle, color = Ink.Muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
     }
 }

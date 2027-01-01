@@ -384,7 +384,7 @@ fun FanTile(name: String, line: String?, cards: Int, look: Brush, onClick: () ->
             }
             Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 11.dp).width(98.dp)) {
                 Text(name, style = MaterialTheme.typography.titleMedium.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto), color = Ink.Text)
-                if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Color(0xFFC3C8E0), modifier = Modifier.padding(top = 2.dp))
+                if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Color(0xFFC4C8E6), modifier = Modifier.padding(top = 2.dp))
             }
             TileEdge()
         }

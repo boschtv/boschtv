@@ -212,7 +212,7 @@ export function Gallery(): JSX.Element {
     [rows],
   )
   const rootFocus = useMemo(() => ({ onPreviewKey: (e: Parameters<HoldPacer['onPreviewKey']>[0]) => pacer.onPreviewKey(e) }), [pacer])
-  const pageStyle = { '--page-tint': '#0a0a24', '--page-tint-clear': 'rgba(10, 10, 36, 0)' } as CSSProperties
+  const pageStyle = { '--page-tint': '#0a0d22', '--page-tint-clear': 'rgba(10, 13, 34, 0)' } as CSSProperties
 
   const render = (i: number) => {
     const s = sections[i]

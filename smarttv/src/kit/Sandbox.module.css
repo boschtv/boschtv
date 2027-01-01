@@ -7,7 +7,7 @@
   width: 960dp;
   height: 540dp;
   padding: 32dp 48dp;
-  background: #0a0a24;
+  background: #0a0d22;
 }
 
 .title {
@@ -17,7 +17,7 @@
 }
 
 .hint {
-  color: #9096b5;
+  color: #9098b8;
   font-size: 13sp;
   margin-bottom: 20dp;
 }
@@ -34,8 +34,8 @@
   height: 100dp;
   margin-right: 12dp;
   border-radius: 14dp;
-  background: #15143f;
-  color: #c3c8e0;
+  background: #141a40;
+  color: #c4c8e6;
   font-size: 15sp;
   font-weight: 600;
   display: flex;
@@ -46,19 +46,19 @@
 
 .tile[data-focused] {
   transform: scale(1.07);
-  background: #1f1e5a;
-  color: #f2f5fc;
-  box-shadow: 0 0 0 3dp #2979ff;
+  background: #1e275c;
+  color: #f1f0ff;
+  box-shadow: 0 0 0 3dp #3b6cff;
 }
 
 .row[data-has-focus] .tile {
-  color: #f2f5fc;
+  color: #f1f0ff;
 }
 
 .log {
   position: absolute;
   left: 48dp;
   bottom: 28dp;
-  color: #7fb0ff;
+  color: #b9beff;
   font-size: 14sp;
 }

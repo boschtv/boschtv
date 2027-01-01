@@ -117,7 +117,7 @@ async function benchContainer(params: URLSearchParams): Promise<AppContainer> {
 function say(stage: HTMLElement, text: string): void {
   const note = document.createElement('pre')
   note.setAttribute('data-bench-note', '')
-  note.style.cssText = 'color:#C3C8E0;font:28px/1.4 monospace;padding:48px;white-space:pre-wrap;margin:0'
+  note.style.cssText = 'color:#C4C8E6;font:28px/1.4 monospace;padding:48px;white-space:pre-wrap;margin:0'
   note.textContent = text
   stage.innerHTML = ''
   stage.appendChild(note)

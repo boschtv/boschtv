@@ -117,11 +117,11 @@ export function page(form: PhoneForm, message: string): string {
   return `
 <!doctype html><html lang="${Texts.language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(form.title)}</title>
-<style>body{font-family:system-ui,sans-serif;background:#0A0A24;color:#F2F5FC;margin:0;padding:24px;max-width:480px;margin:auto}
-h1{font-size:24px}label{display:block;margin:16px 0 6px;color:#C3C8E0;font-size:14px}
-input,textarea{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #2A2960;background:#15143F;color:#F2F5FC;font-size:16px}
-button{margin-top:24px;width:100%;padding:16px;border:0;border-radius:28px;background:#2979FF;color:#fff;font-size:17px;font-weight:700}
-p{color:#9096B5;line-height:1.5}.msg{color:#7FB0FF;font-weight:600}</style>
+<style>body{font-family:system-ui,sans-serif;background:#0A0D22;color:#F1F0FF;margin:0;padding:24px;max-width:480px;margin:auto}
+h1{font-size:24px}label{display:block;margin:16px 0 6px;color:#C4C8E6;font-size:14px}
+input,textarea{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #2A3468;background:#141A40;color:#F1F0FF;font-size:16px}
+button{margin-top:24px;width:100%;padding:16px;border:0;border-radius:28px;background:#3B6CFF;color:#fff;font-size:17px;font-weight:700}
+p{color:#9098B8;line-height:1.5}.msg{color:#B9BEFF;font-weight:600}</style>
 <h1>${esc(form.title)}</h1><p class="msg">${esc(message)}</p>
 <form method="post" action="/">${form.fields()}
 <button type="submit">${esc(t('setup_send'))}</button></form></html>`

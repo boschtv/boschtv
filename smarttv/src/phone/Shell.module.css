@@ -87,7 +87,7 @@
   bottom: 0;
   z-index: 5;
   padding: 26px 18px max(12px, calc(var(--phone-bottom) - 12px));
-  background: linear-gradient(rgba(10, 10, 36, 0), rgba(10, 10, 36, 0.82) 70%);
+  background: linear-gradient(rgba(10, 13, 34, 0), rgba(10, 13, 34, 0.82) 70%);
   pointer-events: none;
 }
 

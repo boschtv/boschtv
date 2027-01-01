@@ -6,7 +6,7 @@ import { LiveSearchPanel } from './LiveSearch'
 function Panel(): JSX.Element {
   const nav = benchNav()
   return (
-    <div style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', background: '#0a0a24' }}>
+    <div style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', background: '#0a0d22' }}>
       <LiveSearchPanel
         onChannel={(ch) => window.__nav!.push({ name: 'channel', arg: ch.family })}
         onAiring={(ch, a) => nav.openProgramme(ch, a)}

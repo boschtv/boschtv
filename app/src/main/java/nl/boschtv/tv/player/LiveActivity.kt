@@ -1116,7 +1116,7 @@ private fun raceCamera(ch: LiveChannel, s: LiveState) = if (s.broadcast != null)
 @Composable
 private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null, race: nl.boschtv.tv.data.sport.RaceBoard? = null) {
     // At the bottom of the screen, as on (almost) every TV and TV box.
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF00A0A24)))).padding(start = 48.dp, end = 48.dp, top = 72.dp, bottom = 40.dp)) {
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF00A0D22)))).padding(start = 48.dp, end = 48.dp, top = 72.dp, bottom = 40.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             val camera = raceCamera(ch, s)
             // A camera of a race: the driver as on the timing tower, in the place of the channel number.

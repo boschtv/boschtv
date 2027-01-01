@@ -822,7 +822,7 @@ private fun matchOf(item: LiveItem?): LiveSport.Match? {
 @Composable
 private fun MatchBand(m: LiveSport.Match, modifier: Modifier) {
     val e = m.event
-    Row(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xCC0A0A24)).padding(horizontal = 10.dp, vertical = 6.dp),
+    Row(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xCC0A0D22)).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (e.teams) {
             Crest(e.home?.logo, 30)
@@ -1111,7 +1111,7 @@ private fun FilmPoster(item: ProgrammeTile, modifier: Modifier, onFocus: () -> U
                 val whenText = if (on) Texts.get(R.string.live_badge) else dayTime(a.start)
                 Text(whenText.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1,
                     modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(6.dp))
-                        .background(if (on) LiveRed else Color(0xD90A0A24)).padding(horizontal = 6.dp, vertical = 2.dp))
+                        .background(if (on) LiveRed else Color(0xD90A0D22)).padding(horizontal = 6.dp, vertical = 2.dp))
                 if (on) Progress(a, Modifier.align(Alignment.BottomStart))
             }
         }
@@ -1447,5 +1447,5 @@ private fun LiveSurface(player: androidx.media3.exoplayer.ExoPlayer, bind: Int, 
 @Composable
 private fun OverTag(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = Color.White,
-        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xD90A0A24)).padding(horizontal = 8.dp, vertical = 3.dp))
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xD90A0D22)).padding(horizontal = 8.dp, vertical = 3.dp))
 }

@@ -111,7 +111,7 @@ test.describe('phone titles', () => {
     await expect(page.locator('.phone-player-small')).toBeVisible()
     await expect.poll(() => page.evaluate(() => {
       const of = (what: string) => getComputedStyle(document.querySelector(what)!).backgroundColor
-      return of('.phone-player-small') === of('[data-page="detail"]') && of('[data-page="detail"]') !== 'rgb(10, 10, 36)'
+      return of('.phone-player-small') === of('[data-page="detail"]') && of('[data-page="detail"]') !== 'rgb(10, 13, 34)'
     })).toBe(true)
   })
 

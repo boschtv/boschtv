@@ -375,7 +375,7 @@
 - Preview: starts after 2500 ms of rest, plays 30 s, resumes 3 s before saved position or starts at 240 000 ms (INTRO_SKIP_MS Home.kt:288), volume 0.5, fades in 500 ms; letterbox probes at 1.5/3.5/5 s, max crop 20%
 - PAGE = 60 (Browse.kt:47): titles per page in a grid; next page when within the last 14 tiles
 - Search: min 2 characters, 180 ms title delay, 200 ms live delay, max 60 titles, 10 live rows per section, keyboard 38 dp keys, 300 dp keyboard column (Search.kt)
-- Colours (Theme.kt:18-26): Bg #0A0A24, Surface #15143F, SurfaceHi #1F1E5A, Line #2A2960, Accent #2979FF, AccentSoft #7FB0FF, Text #F2F5FC, Soft #C3C8E0, Muted #9096B5
+- Colours (Theme.kt:18-26): Bg #0A0D22, Surface #141A40, SurfaceHi #1E275C, Line #2A3468, Accent #3B6CFF, AccentSoft #B9BEFF, Text #F1F0FF, Soft #C4C8E6, Muted #9098B8
 - Font: Geist (weights 400-800). Sizes (Theme.kt:38-48): displayLarge 44/800 -1.2 spacing, displayMedium 34/800 -0.8, headlineLarge 28/700, headlineMedium 22/700, titleLarge 17/700, titleMedium 15/600, bodyLarge 15/400 (22 line), bodyMedium 13/400 (18 line), labelLarge 14/600, labelMedium 12/600 (0.8 spacing), labelSmall 11/700 (1.0 spacing)
 - Wash (non-primary button fill) = white 14% (Components.kt: Wash); focus glow = Accent 70%, 10 dp (6 dp pressed)
 - Wide tile progress: bar 4 dp, 10 dp side padding, 9 dp bottom, track white 35%, min fill 3%; finished: 35% black dim + 28 dp blue tick circle (Components.kt: WideCard)

@@ -70,7 +70,7 @@
   padding: 0 10dp;
   border-radius: 10dp;
   background: rgba(255, 255, 255, 0.05);
-  color: #f2f5fc;
+  color: #f1f0ff;
 }
 
 .camera.on {
@@ -78,8 +78,8 @@
 }
 
 .camera[data-focused] {
-  background: #f2f5fc;
-  color: #0a0a24;
+  background: #f1f0ff;
+  color: #0a0d22;
 }
 
 .logo {
@@ -152,7 +152,7 @@
   border-radius: 10dp;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.05);
-  color: #f2f5fc;
+  color: #f1f0ff;
 }
 
 .card.on {
@@ -160,8 +160,8 @@
 }
 
 .card[data-focused] {
-  background: #f2f5fc;
-  color: #0a0a24;
+  background: #f1f0ff;
+  color: #0a0d22;
 }
 
 .glow {
@@ -219,11 +219,11 @@
 
 .cardTick {
   margin-left: 5dp;
-  color: #7fb0ff;
+  color: #b9beff;
 }
 
 .card[data-focused] .cardTick {
-  color: #2979ff;
+  color: #3b6cff;
 }
 
 .driver,
@@ -287,9 +287,9 @@
 .tick {
   flex-shrink: 0;
   margin-left: 6dp;
-  color: #7fb0ff;
+  color: #b9beff;
 }
 
 .camera[data-focused] .tick {
-  color: #2979ff;
+  color: #3b6cff;
 }

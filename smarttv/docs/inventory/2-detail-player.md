@@ -304,7 +304,7 @@
 - Track panel = floatingPanel 360 dp wide, 14x18 dp padding, rows 3 dp apart; speed panel = 280 dp (PlayerActivity.kt:1386, 1430)
 - Panel focus delay = 80 ms (PlayerActivity.kt:1381)
 - Speeds = 1, 1.25, 1.5, 1.75, 2 (Playback.kt:186)
-- Skip pill = 34 dp high, 10 dp corners, fill 0xD90A0A24, outline 1 dp 0x73FFFFFF, focus scale 1.04, label inset 14 dp start / 10 dp end, arrow slot 22 dp (PlayerActivity.kt:1463-1488)
+- Skip pill = 34 dp high, 10 dp corners, fill 0xD90A0D22, outline 1 dp 0x73FFFFFF, focus scale 1.04, label inset 14 dp start / 10 dp end, arrow slot 22 dp (PlayerActivity.kt:1463-1488)
 - Skip pill countdown fill = 0x33FFFFFF (accent 28% when focused), linear 1000 ms (PlayerActivity.kt:1466, 1483)
 - Next card = 300 dp wide, 12 dp corners, still 169 dp high, countdown bar 4 dp, focused border 3 dp white (PlayerActivity.kt:1510-1527)
 - Episodes-left pill = 12x4 dp padding, 50% rounded, 0xB3000000 (PlayerActivity.kt:1310)

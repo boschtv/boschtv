@@ -139,7 +139,7 @@
 /* ---- ScopePicker ---- */
 
 .scrim {
-  background: rgba(10, 10, 36, 0.78);
+  background: rgba(10, 13, 34, 0.78);
 }
 
 /* Column(padding(start = 40, top = 76).width(668).background(Surface, 24 dp).padding(20)). */
@@ -213,7 +213,7 @@
   bottom: 20dp;
   padding: 8dp 14dp;
   border-radius: 999dp;
-  background: rgba(21, 20, 63, 0.9);
+  background: rgba(20, 26, 64, 0.9);
   color: var(--ink-soft);
 }
 
@@ -228,7 +228,7 @@
 .closing {
   padding: 10dp 18dp;
   border-radius: 14dp;
-  background: rgba(31, 30, 90, 0.96);
+  background: rgba(30, 39, 92, 0.96);
   color: var(--ink-text);
   white-space: nowrap;
 }
@@ -239,7 +239,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 10, 36, 0.8);
+  background: rgba(10, 13, 34, 0.8);
 }
 
 .updateCard {
