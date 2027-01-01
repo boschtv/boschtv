@@ -1,11 +1,11 @@
 /** ui/TournamentPanel.kt: a tournament or fight night, everything about it in one panel. */
 import { useState, type ReactNode } from 'react'
-import { Bout, Session, Side, Stage } from '../data/sport/Tournament'
+import { Bout, Session, Side, Stage, type Tournament } from '../data/sport/Tournament'
 import { EventState, SportKind } from '../data/sport/Model'
 import type { LiveSport } from '../data/sport/LiveSport'
 import { distinctBy, sortedBy } from '../kit/collections'
 import { useConst, useLaunched } from '../kit/hooks'
-import { FocusGroup, useFocusRequester } from '../kit/focus/react'
+import { Focusable, FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { Image } from '../kit/Image'
 import { Key, type KeyEvent } from '../kit/keys'
 import { LazyColumn } from '../kit/lazy/LazyList'
@@ -16,7 +16,9 @@ import { LiveBadge } from '../player/LiveActivity'
 import { dayTime, hm } from '../player/TimelineClock'
 import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
 import { useContainer } from './Components'
+import { DartsPanel } from './DartsPanel'
 import { languageName } from './LiveHome'
+import { oneDecimal } from './MatchParts'
 import { t } from './Texts'
 import css from './TournamentPanel.module.css'
 
@@ -50,8 +52,9 @@ export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; onPi
   const now = Date.now()
   const versions = p.channels ? match.versions : []
   const session = tour.sessions.find((it) => it.start === e.start) ?? tour.session(now)
+  if (tour.kind === SportKind.DARTS) return <DartsPanel match={match} tour={tour} session={session} channels={p.channels} onPick={p.onPick} />
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
-  const add = (key: string, size: number, node: ReactNode) => items.push({ key, size, node })
+  const add: Add = (key, size, node) => items.push({ key, size, node })
   const main = session?.bouts[session.bouts.length - 1]
   add(
     'head',
@@ -102,13 +105,13 @@ export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; onPi
   const bouts = card ? played.slice().reverse() : sortedBy(played, order)
   if (bouts.length > 0) {
     add('session', 20, <PanelSection text={t(card ? 'fight_card' : 'tournament_session')} />)
-    addBouts(add, 'b', bouts.slice(0, MOST), shown, card, session)
+    addBouts(add, 'b', bouts.slice(0, MOST), shown, card, session, tour)
   }
   const ahead: Bout[] = []
   tour.sessions.filter((it) => it.start > (session?.start ?? now)).forEach((it) => ahead.push(...it.bouts.filter((b) => b.sides.length === 2)))
   if (ahead.length > 0) {
     add('aheadTitle', 20, <PanelSection text={t('tournament_ahead')} />)
-    ahead.slice(0, 8).forEach((b, i) => add('ahead' + i, 24, <BoutLine b={b} />))
+    ahead.slice(0, 8).forEach((b, i) => add('ahead' + i, 24, <BoutLine b={b} tour={tour} />))
   }
   if (shown) {
     const averages = tour.averages.slice(0, 10)
@@ -155,14 +158,19 @@ export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; onPi
 /** A day of a Grand Slam has some sixty matches: the ones after these say little. */
 const MOST = 32
 
-/** [session]: what is played now; without it these are the matches of a round that is over, and the heading above them has said so. */
-function addBouts(
-  add: (key: string, size: number, node: ReactNode) => void,
+/** Puts a line in a panel's list: its key, about how high it is in dp, and what it shows. */
+export type Add = (key: string, size: number, node: ReactNode) => void
+
+/** [session]: what is played now; without it these are the matches of a round that is over, and the heading above them has said so. With [onOpen] a match can be selected. */
+export function addBouts(
+  add: Add,
   key: string,
   all: Bout[],
   shown: boolean,
   card: boolean,
   session: Session | null,
+  tour: Tournament | null = null,
+  onOpen?: (b: Bout) => void,
 ): void {
   const mixed = distinctBy(all, (it) => it.stage.ordinal + '/' + it.round).length > 1
   all.forEach((b, i) => {
@@ -170,17 +178,18 @@ function addBouts(
     // Only what the headings above do not say yet: a session of one round needs no "Round 3" on every match.
     const about = [main ? t('main_event') : null, b.group ?? (session !== null && mixed && b.stage !== Stage.CARD ? stageName(b) : null), b.court].filter((x) => x !== null)
     const time =
-      session === null || b.state === EventState.LIVE ? null : b.state === EventState.DONE ? t('race_done') : b.start !== session.start ? hm(b.start) : null
-    add(key + i, main ? 104 : 80, <BoutCard b={b} shown={shown} big={main} about={about.join(' · ')} time={time} />)
+      session === null || b.state === EventState.LIVE ? null : b.state === EventState.DONE ? t('race_done') : tour?.kind === SportKind.DARTS ? startText(tour, b) : b.start !== session.start ? hm(b.start) : null
+    add(key + i, main ? 104 : 80, <BoutCard b={b} shown={shown} big={main} about={about.join(' · ')} time={time} onOpen={b.sides.length === 2 ? onOpen : undefined} />)
   })
 }
 
 /** One match: both players under each other with their sets, and the legs or games of each set. [shown]: with the result. */
-function BoutCard(p: { b: Bout; shown: boolean; big: boolean; about: string; time: string | null }): JSX.Element {
-  const { b, about, time } = p
+function BoutCard(p: { b: Bout; shown: boolean; big: boolean; about: string; time: string | null; onOpen?: (b: Bout) => void }): JSX.Element {
+  const { b, about, time, onOpen } = p
   const result = p.shown && b.state !== EventState.PRE
-  return (
-    <div className={css.card + (p.big ? ' ' + css.bigCard : '')}>
+  const cls = css.card + (p.big ? ' ' + css.bigCard : '')
+  const lines = (
+    <>
       {b.state === EventState.LIVE || about.length > 0 || time !== null ? (
         <div className={css.about}>
           {b.state === EventState.LIVE ? <LiveBadge className={css.badge} /> : null}
@@ -190,8 +199,9 @@ function BoutCard(p: { b: Bout; shown: boolean; big: boolean; about: string; tim
       ) : null}
       <SideLine s={b.one} other={b.two} result={result} big={p.big} />
       <SideLine s={b.two} other={b.one} result={result} big={p.big} />
-    </div>
+    </>
   )
+  return onOpen ? <Focusable className={cls} onClick={() => onOpen(b)}>{lines}</Focusable> : <div className={cls}>{lines}</div>
 }
 
 function SideLine(p: { s: Side | null; other: Side | null; result: boolean; big: boolean }): JSX.Element {
@@ -223,18 +233,27 @@ function SideLine(p: { s: Side | null; other: Side | null; result: boolean; big:
   )
 }
 
+/** When [b] starts: a time, or for a match that waits for another one on the same stage that it comes after it. [full]: with the names of that one. */
+export function startText(tour: Tournament, b: Bout, full = false): string {
+  const before = tour.before(b)
+  if (before === null) return dayTime(b.start)
+  if (before.state === EventState.DONE) return t('bout_next')
+  if (full && before.one !== null && before.two !== null) return t('bout_after', `${before.one.last} – ${before.two.last}`)
+  return t('bout_after_that')
+}
+
 /** A match of a later session: when, and who. */
-function BoutLine({ b }: { b: Bout }): JSX.Element {
+export function BoutLine({ b, tour }: { b: Bout; tour: Tournament }): JSX.Element {
   return (
     <div className={css.line}>
       <span className={'text-bodyMedium ' + css.who}>{b.sides.map((it) => it.last).join(' – ')}</span>
-      <span className={'text-bodyMedium ' + css.time}>{dayTime(b.start)}</span>
+      <span className={'text-bodyMedium ' + css.time}>{startText(tour, b)}</span>
     </div>
   )
 }
 
 /** A player's average over the tournament, with a bar against the best one's; all are close, so the bar starts at 70. */
-function AverageLine(p: { place: number; name: string; average: number; best: number }): JSX.Element {
+export function AverageLine(p: { place: number; name: string; average: number; best: number }): JSX.Element {
   const width = Math.min(Math.max((p.average - 70) / Math.max(p.best - 70, 1), 0.04), 1)
   return (
     <div className={css.line}>
@@ -247,9 +266,6 @@ function AverageLine(p: { place: number; name: string; average: number; best: nu
     </div>
   )
 }
-
-/** Darts averages are written with a point everywhere, as on the scoreboard. */
-const oneDecimal = (v: number): string => v.toFixed(1)
 
 /** "Round 2", "Quarter-finals": how far the tournament is. */
 export function stageName(stage: Bout | Stage, round = 0): string {

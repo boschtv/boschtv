@@ -593,6 +593,44 @@
     <string name="results_show">Afficher les résultats</string>
     <string name="results_hidden">Masqués, pour ne rien dévoiler</string>
     <string name="tournament_source">Mis à jour dans la journée · %1$s</string>
+    <string name="bout_after_that">Ensuite</string>
+    <string name="bout_after">Après %1$s</string>
+    <string name="bout_next">À suivre</string>
+    <!-- The panel about a darts match -->
+    <string name="match_overview">Aperçu</string>
+    <string name="darts_sets">Sets</string>
+    <string name="darts_draw">Tableau</string>
+    <string name="darts_averages">Moyennes</string>
+    <string name="darts_average">Moyenne</string>
+    <string name="darts_legs">Legs</string>
+    <string name="darts_set">Set %1$d</string>
+    <string name="darts_set_by_set">Set par set</string>
+    <string name="darts_legs_won">Legs gagnés</string>
+    <string name="darts_whole_match">Tout le match</string>
+    <string name="darts_by_round">Moyenne par tour</string>
+    <string name="darts_three">Trois fléchettes</string>
+    <string name="darts_tournament">Ce tournoi</string>
+    <string name="best_of_sets">au meilleur des %1$d sets</string>
+    <string name="seed_n">Tête de série %1$s</string>
+    <string name="unseeded">Non classé</string>
+    <string name="to_come">À venir</string>
+    <string name="versus">vs</string>
+    <string name="stage_quarter_one">Quart de finale</string>
+    <string name="stage_semi_one">Demi-finale</string>
+    <string name="stage_last16">Huitièmes</string>
+    <string name="stage_quarter_short">Quart</string>
+    <string name="stage_semi_short">Demi</string>
+    <string name="stage_quarters_short">Quarts</string>
+    <string name="stage_semis_short">Demies</string>
+    <string name="until_day">jusqu\'au %1$s</string>
+    <string name="updated_at">Mis à jour %1$s</string>
+    <string name="photos_by">Photos : %1$s</string>
+    <string name="fact_high_lead">Un finish à 170.</string>
+    <string name="fact_high">%1$s a réussi le plus haut finish possible.</string>
+    <string name="fact_high_times_lead">170, %1$d fois.</string>
+    <string name="fact_high_times">%1$s a réussi le plus haut finish possible %2$d fois.</string>
+    <string name="fact_nine_lead">Un leg parfait.</string>
+    <string name="fact_nine">%1$s a gagné un leg en neuf fléchettes, le minimum possible.</string>
     <plurals name="n_wins"><item quantity="one">%d victoire</item><item quantity="other">%d victoires</item><item quantity="many">%d victoires</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d tour</item><item quantity="other">+%d tours</item><item quantity="many">+%d tours</item></plurals>
     <string name="match_moments">Revoir</string>

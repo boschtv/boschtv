@@ -33,7 +33,8 @@ const looks: Record<string, [string, string]> = {
   FOOTBALL: ['#1d5a3c', '#0f2a2a'],
   MOTORSPORT: ['#1a2340', '#34101c'],
   TENNIS: ['#4a5a1e', '#15302a'],
-  DARTS: ['#6a2430', '#1b1a2e'],
+  // The green of Paddy Power, whose name the worlds carry.
+  DARTS: ['#0d5a41', '#11202c'],
   SNOOKER: ['#14523f', '#1c1a2c'],
   CYCLING: ['#6b5418', '#1d2433'],
   GOLF: ['#2f5d34', '#14262b'],

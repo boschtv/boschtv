@@ -42,10 +42,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.boschtv.tv.R
@@ -74,6 +75,8 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, onPick: (LiveSport.Ve
     val e = match.event
     val t = e.tournament ?: return
     val now = System.currentTimeMillis()
+    val session = t.sessions.firstOrNull { it.start == e.start } ?: t.session(now)
+    if (t.kind == SportKind.DARTS) return DartsPanel(match, t, session, channels, onPick)
     var shown by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
@@ -81,7 +84,6 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, onPick: (LiveSport.Ve
     val scope = rememberCoroutineScope()
     var onSwitch by remember { mutableStateOf(false) }
     val versions = if (channels) match.versions else emptyList()
-    val session = t.sessions.firstOrNull { it.start == e.start } ?: t.session(now)
     LazyColumn(
         // The switch is the last line to select. From there Down reads on, and Up comes back before it moves.
         Modifier.floatingPanel(460.dp).onPreviewKeyEvent { k ->
@@ -120,12 +122,12 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, onPick: (LiveSport.Ve
         val bouts = session?.bouts.orEmpty().let { if (card) it.asReversed() else it.sortedBy { b -> if (b.state == EventState.LIVE) 0 else if (b.state == EventState.PRE) 1 else 2 } }
         if (bouts.isNotEmpty()) {
             item { PanelSection(stringResource(if (card) R.string.fight_card else R.string.tournament_session)) }
-            bouts(bouts.take(MOST), shown, card, session)
+            bouts(bouts.take(MOST), shown, card, session, t)
         }
         val ahead = t.sessions.filter { it.start > (session?.start ?: now) }.flatMap { it.bouts }.filter { it.sides.size == 2 }
         if (ahead.isNotEmpty()) {
             item { PanelSection(stringResource(R.string.tournament_ahead)) }
-            for (b in ahead.take(8)) item { BoutLine(b) }
+            for (b in ahead.take(8)) item { BoutLine(b, t) }
         }
         if (shown) {
             val averages = t.averages.take(10)
@@ -150,8 +152,8 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, onPick: (LiveSport.Ve
 /** A day of a Grand Slam has some sixty matches: the ones after these say little. */
 private const val MOST = 32
 
-/** [session]: what is played now; without it these are the matches of a round that is over, and the heading above them has said so. */
-private fun LazyListScope.bouts(all: List<Bout>, shown: Boolean, card: Boolean, session: Session?) {
+/** [onOpen]: a match can be selected. [session]: what is played now; without it these are the matches of a round that is over, and the heading above them has said so. */
+fun LazyListScope.bouts(all: List<Bout>, shown: Boolean, card: Boolean, session: Session?, t: Tournament? = null, onOpen: ((Bout) -> Unit)? = null) {
     val mixed = all.distinctBy { it.stage to it.round }.size > 1
     for ((i, b) in all.withIndex()) item {
         val main = card && i == 0
@@ -160,59 +162,83 @@ private fun LazyListScope.bouts(all: List<Bout>, shown: Boolean, card: Boolean, 
         val time = when {
             session == null || b.state == EventState.LIVE -> null
             b.state == EventState.DONE -> stringResource(R.string.race_done)
+            t?.kind == SportKind.DARTS -> startText(t, b)
             else -> hm(b.start).takeIf { b.start != session.start }
         }
-        BoutCard(b, shown, main, about.joinToString(" · "), time)
+        val text = about.joinToString(" · ")
+        if (onOpen == null || b.sides.size < 2) BoutCard(b, shown, main, text, time) else {
+            var focused by remember { mutableStateOf(false) }
+            Surface({ onOpen(b) }, Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }, shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)), scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text)) { BoutCard(b, shown, main, text, time, focused) }
+        }
     }
 }
 
 /** One match: both players under each other with their sets, and the legs or games of each set. [shown]: with the result. */
 @Composable
-private fun BoutCard(b: Bout, shown: Boolean, big: Boolean, about: String, time: String?) {
+private fun BoutCard(b: Bout, shown: Boolean, big: Boolean, about: String, time: String?, focused: Boolean = false) {
     val result = shown && b.state != EventState.PRE
+    val muted = if (focused) Ink.Bg.copy(alpha = 0.55f) else Ink.Muted
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = if (big) 0.09f else 0.05f)).padding(horizontal = 14.dp, vertical = if (big) 14.dp else 9.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (b.state == EventState.LIVE || about.isNotEmpty() || time != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (b.state == EventState.LIVE) LiveBadge()
-            Text(about, style = MaterialTheme.typography.labelMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (time != null) Text(time, style = MaterialTheme.typography.labelMedium, color = Ink.Muted, maxLines = 1)
+            Text(about, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (time != null) Text(time, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1)
         }
-        SideLine(b.one, b.two, result, big)
-        SideLine(b.two, b.one, result, big)
+        SideLine(b.one, b.two, result, big, focused)
+        SideLine(b.two, b.one, result, big, focused)
     }
 }
 
 @Composable
-private fun SideLine(s: Side?, other: Side?, result: Boolean, big: Boolean) {
+private fun SideLine(s: Side?, other: Side?, result: Boolean, big: Boolean, focused: Boolean) {
     val lost = result && other?.winner == true
+    // On the light line of what is selected the words are dark.
+    val strong = if (focused) Ink.Bg else Ink.Text
+    val soft = if (focused) Ink.Bg.copy(alpha = 0.8f) else Ink.Soft
+    val muted = if (focused) Ink.Bg.copy(alpha = 0.55f) else Ink.Muted
     Row(Modifier.height(if (big) 30.dp else 22.dp), verticalAlignment = Alignment.CenterVertically) {
         if (s?.flag != null) AsyncImage(s.flag, s.country, contentScale = ContentScale.Crop, modifier = Modifier.padding(end = 10.dp).size(if (big) 30.dp else 21.dp, if (big) 20.dp else 14.dp).clip(RoundedCornerShape(3.dp)))
         Text(s?.name ?: "–", style = (if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyMedium).let { if (result && s?.winner == true) it.copy(fontWeight = FontWeight.Bold) else it },
-            color = if (lost || s == null) Ink.Muted else Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        s?.record?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1) }
+            color = if (lost || s == null) muted else strong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        s?.record?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = muted, maxLines = 1) }
         if (result && s != null) {
-            s.average?.let { Text(oneDecimal(it), style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1, modifier = Modifier.padding(end = 10.dp)) }
+            s.average?.let { Text(oneDecimal(it), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, modifier = Modifier.padding(end = 10.dp)) }
             s.parts.forEachIndexed { i, n ->
                 val won = n > (other?.parts?.getOrNull(i) ?: 0)
-                Text("$n", style = MaterialTheme.typography.bodyMedium, color = if (won) Ink.Soft else Ink.Muted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(18.dp))
+                Text("$n", style = MaterialTheme.typography.bodyMedium, color = if (won) soft else muted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(18.dp))
             }
-            s.score?.let { Text("$it", style = MaterialTheme.typography.titleMedium, color = if (lost) Ink.Muted else Ink.Text, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(26.dp)) }
+            s.score?.let { Text("$it", style = MaterialTheme.typography.titleMedium, color = if (lost) muted else strong, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(26.dp)) }
         }
+    }
+}
+
+/** When [b] starts: a time, or for a match that waits for another one on the same stage that it comes after it. [full]: with the names of that one. */
+@Composable
+fun startText(t: Tournament, b: Bout, full: Boolean = false): String {
+    val before = t.before(b) ?: return dayTime(b.start)
+    val one = before.one
+    val two = before.two
+    return when {
+        before.state == EventState.DONE -> stringResource(R.string.bout_next)
+        full && one != null && two != null -> stringResource(R.string.bout_after, "${one.last} – ${two.last}")
+        else -> stringResource(R.string.bout_after_that)
     }
 }
 
 /** A match of a later session: when, and who. */
 @Composable
-private fun BoutLine(b: Bout) {
+fun BoutLine(b: Bout, t: Tournament) {
     Row(Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(b.sides.joinToString(" – ") { it.last }, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(dayTime(b.start), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1)
+        Text(startText(t, b), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1)
     }
 }
 
 /** A player's average over the tournament, with a bar against the best one's; all are close, so the bar starts at 70. */
 @Composable
-private fun AverageLine(place: Int, name: String, average: Double, best: Double) {
+fun AverageLine(place: Int, name: String, average: Double, best: Double) {
     Row(Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("$place", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(20.dp))
         Text(name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp))
@@ -222,9 +248,6 @@ private fun AverageLine(place: Int, name: String, average: Double, best: Double)
         Text(oneDecimal(average), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = Ink.Text, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(54.dp))
     }
 }
-
-/** Darts averages are written with a point everywhere, as on the scoreboard. */
-private fun oneDecimal(v: Double) = String.format(Locale.ROOT, "%.1f", v)
 
 fun stageName(b: Bout): String = stageName(b.stage, b.round)
 

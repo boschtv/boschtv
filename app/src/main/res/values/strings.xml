@@ -594,6 +594,44 @@
     <string name="results_show">Show results</string>
     <string name="results_hidden">Hidden, so nothing is given away</string>
     <string name="tournament_source">Updated during the day · %1$s</string>
+    <string name="bout_after_that">After that</string>
+    <string name="bout_after">After %1$s</string>
+    <string name="bout_next">Up next</string>
+    <!-- The panel about a darts match -->
+    <string name="match_overview">Overview</string>
+    <string name="darts_sets">Sets</string>
+    <string name="darts_draw">Draw</string>
+    <string name="darts_averages">Averages</string>
+    <string name="darts_average">Average</string>
+    <string name="darts_legs">Legs</string>
+    <string name="darts_set">Set %1$d</string>
+    <string name="darts_set_by_set">Set by set</string>
+    <string name="darts_legs_won">Legs won</string>
+    <string name="darts_whole_match">Whole match</string>
+    <string name="darts_by_round">Average, round by round</string>
+    <string name="darts_three">Three darts</string>
+    <string name="darts_tournament">This tournament</string>
+    <string name="best_of_sets">best of %1$d sets</string>
+    <string name="seed_n">%1$s seed</string>
+    <string name="unseeded">Unseeded</string>
+    <string name="to_come">To come</string>
+    <string name="versus">vs</string>
+    <string name="stage_quarter_one">Quarter-final</string>
+    <string name="stage_semi_one">Semi-final</string>
+    <string name="stage_last16">Last 16</string>
+    <string name="stage_quarter_short">Quarter</string>
+    <string name="stage_semi_short">Semi</string>
+    <string name="stage_quarters_short">Quarters</string>
+    <string name="stage_semis_short">Semis</string>
+    <string name="until_day">until %1$s</string>
+    <string name="updated_at">Updated %1$s</string>
+    <string name="photos_by">Photos: %1$s</string>
+    <string name="fact_high_lead">A 170 finish.</string>
+    <string name="fact_high">%1$s has hit the highest checkout there is.</string>
+    <string name="fact_high_times_lead">170, %1$d times.</string>
+    <string name="fact_high_times">%1$s has hit the highest checkout there is %2$d times.</string>
+    <string name="fact_nine_lead">A nine-darter.</string>
+    <string name="fact_nine">%1$s has won a leg in nine darts, the fewest possible.</string>
     <plurals name="n_wins"><item quantity="one">%d win</item><item quantity="other">%d wins</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d lap</item><item quantity="other">+%d laps</item></plurals>
     <string name="match_moments">Watch again</string>

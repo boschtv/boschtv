@@ -7,6 +7,7 @@ enum class Stage { QUALIFYING, ROUND, QUARTER_FINAL, SEMI_FINAL, FINAL, CARD }
  * One of the two in a [Bout]: a darts or tennis player, a fighter. [country] is a name ("Netherlands") and [flag]
  * its picture, both null for darts. [average] is a darts player's three-dart average in this match, [record] a
  * fighter's wins, losses and draws ("19-6-0"). [score] is in sets; [parts] the legs or games in each of them.
+ * [seed] is a darts player's place in the seeding, null for who has none.
  */
 data class Side(
     val name: String,
@@ -18,6 +19,7 @@ data class Side(
     val score: Int? = null,
     val parts: List<Int> = emptyList(),
     val winner: Boolean = false,
+    val seed: Int? = null,
 ) {
     /** The surname, for where there is little room: "van Gerwen", "Oliveira". */
     val last: String get() = name.split(' ').let { w -> w.drop(w.indexOfFirst { it.first().isLowerCase() }.takeIf { it > 0 } ?: (w.size - 1)).joinToString(" ") }
@@ -56,12 +58,30 @@ data class Session(val start: Long, val end: Long, val bouts: List<Bout>) {
     private companion object { const val OVERRUN = 3 * 3_600_000L }
 }
 
+/**
+ * A player's way through the tournament: the matches they finished, first to last, each with their side of it and the
+ * other's. [average] is over the matches that have one; [legs] is null when the legs of a match are not known.
+ */
+data class Run(val name: String, val played: List<Played>) {
+    data class Played(val bout: Bout, val own: Side, val other: Side)
+
+    val average: Double? get() = played.mapNotNull { it.own.average }.takeIf { it.isNotEmpty() }?.average()
+    val sets: Pair<Int, Int> get() = played.sumOf { it.own.score ?: 0 } to played.sumOf { it.other.score ?: 0 }
+    val legs: Pair<Int, Int>? get() = if (played.isEmpty() || played.any { it.own.parts.isEmpty() }) null else played.sumOf { it.own.parts.sum() } to played.sumOf { it.other.parts.sum() }
+}
+
+/** A photo that is free to use, for who names [by] and its [licence] with it. */
+data class Face(val url: String, val by: String, val licence: String)
+
 /** A player's tournament so far: the matches they [won] and their average over all of them. */
 data class PlayerForm(val name: String, val played: Int, val won: Int, val average: Double)
 
 /**
  * A darts or tennis tournament, or a fight night: one tile on the Live TV page, with everything in it. [words] are
- * what guides call it, folded; [credit] names the source where its licence asks for that.
+ * what guides call it, folded; [credit] names the source where its licence asks for that and [updated] when that was
+ * last changed. [bracket] has the last eight of a darts tournament in the order of the draw: four quarter-finals, two
+ * semi-finals and the final. [highest] is how often a player finished a leg from 170, the most there is, and [perfect]
+ * who threw a leg in nine darts.
  */
 data class Tournament(
     val id: String,
@@ -71,6 +91,10 @@ data class Tournament(
     val words: List<String>,
     val sessions: List<Session>,
     val credit: String? = null,
+    val updated: Long? = null,
+    val bracket: List<Bout> = emptyList(),
+    val highest: Map<String, Int> = emptyMap(),
+    val perfect: Set<String> = emptySet(),
 ) {
     /** False for a night only the guide knows: channels and a time, no card and no results. */
     val known: Boolean get() = averages.isNotEmpty() || sessions.any { it.bouts.isNotEmpty() }
@@ -86,14 +110,18 @@ data class Tournament(
      * The session the tile is for: one that just ended stays for as long as its result is news, unless the next
      * has begun or is close.
      */
-    fun event(now: Long): SportEvent? {
+    private fun tile(now: Long): Session? {
         val next = sessions.firstOrNull { state(it, now) != EventState.DONE }
         val last = sessions.lastOrNull { state(it, now) == EventState.DONE }
-        val s = when {
+        return when {
             next == null -> last
             last != null && state(next, now) == EventState.PRE && now - last.end < 2 * HOUR && next.start - now > 2 * HOUR -> last
             else -> next
-        } ?: return null
+        }
+    }
+
+    fun event(now: Long): SportEvent? {
+        val s = tile(now) ?: return null
         return SportEvent(id, Sport.TOURNAMENT, league = id, leagueName = name, start = s.start, end = s.end, state = state(s, now), clock = "", tournament = this)
     }
 
@@ -105,11 +133,47 @@ data class Tournament(
         return bouts.filter { it.state == EventState.LIVE } + bouts.drop(begun).filter { it.state == EventState.PRE && it.sides.size == 2 }
     }
 
-    /** The match to name on the tile: a night's main event, else what is played now or next. Says nothing about a result. */
-    fun featured(now: Long): Bout? = if (kind == SportKind.FIGHTING) session(now)?.bouts?.lastOrNull() else next(now).firstOrNull()
+    /** The match to name on the tile: a night's main event, else what is played now or next, else the last one of a session that is over. Says nothing about a result. */
+    fun featured(now: Long): Bout? {
+        val s = tile(now) ?: return null
+        return when {
+            kind == SportKind.FIGHTING -> s.bouts.lastOrNull()
+            state(s, now) == EventState.DONE -> s.bouts.lastOrNull { it.sides.size == 2 }
+            else -> next(now).firstOrNull()
+        }
+    }
+
+    /** What is played right before [b] on the same stage, so that [b] starts when it ends and not at the session's time. Darts has one stage; elsewhere null. */
+    fun before(b: Bout): Bout? {
+        if (kind != SportKind.DARTS) return null
+        val bouts = sessions.firstOrNull { s -> s.bouts.any { it.id == b.id } }?.bouts ?: return null
+        return bouts.getOrNull(bouts.indexOfFirst { it.id == b.id } - 1)
+    }
 
     /** Who meets in [featured], by their surnames: "Smith – Bunting". */
     fun pair(now: Long): String? = featured(now)?.let { b -> val one = b.one; val two = b.two; if (one != null && two != null) "${one.last} – ${two.last}" else null }
+
+    /** What [name] played up to and with [until], or everything so far. */
+    fun run(name: String, until: Bout? = null): Run {
+        val all = sessions.flatMap { it.bouts }.filter { b -> b.state == EventState.DONE && b.sides.size == 2 && b.sides.any { it.name == name } }
+            .sortedWith(compareBy({ it.stage }, { it.round }))
+            .map { b -> if (b.one!!.name == name) Run.Played(b, b.one, b.two!!) else Run.Played(b, b.two!!, b.one) }
+        return Run(name, if (until == null) all else all.filter { p -> compareValuesBy(p.bout, until, { it.stage }, { it.round }) <= 0 })
+    }
+
+    /**
+     * The match a panel about [s] opens with: what is played now, else what comes next in it, else the last that was
+     * played in it. Only then one of another session. Always with both players known.
+     */
+    fun opening(s: Session?): Bout? {
+        val bouts = s?.bouts.orEmpty()
+        val begun = bouts.indexOfLast { it.state != EventState.PRE } + 1
+        val two = { b: Bout -> b.sides.size == 2 }
+        return bouts.firstOrNull { it.state == EventState.LIVE && two(it) }
+            ?: bouts.drop(begun).firstOrNull(two)
+            ?: bouts.lastOrNull { it.state == EventState.DONE && two(it) }
+            ?: sessions.flatMap { it.bouts }.let { all -> all.firstOrNull { it.state == EventState.PRE && it.start > (s?.start ?: 0) && two(it) } ?: all.lastOrNull { it.state == EventState.DONE && two(it) } }
+    }
 
     /** The players by their average, best first: those still in it and those who are out alike. */
     val averages: List<PlayerForm> get() = sessions.flatMap { it.bouts }.filter { it.state == EventState.DONE }.flatMap { it.sides }

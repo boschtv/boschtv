@@ -85,6 +85,88 @@ class TournamentTest {
         assertEquals(EventState.LIVE to listOf(2, 1), under.sessions[0].bouts[0].let { b -> b.state to b.sides.map { it.score } })
     }
 
+    private val quarters = TournamentTest::class.java.getResourceAsStream("/darts/quarters.txt")!!.reader().readText()
+
+    /** New Year's Day, 15:50: one quarter-final in the schedule, the next only in the bracket, two to be played. */
+    @Test fun theLastEight() {
+        val now = at("2027-01-01T15:50:00Z")
+        val t = DartsParser.worlds(2027, quarters, now, updated = 7L)!!
+        assertEquals(7L, t.updated)
+        assertEquals(listOf("Littler" to "Cross", "Humphries" to "Gilding", "Anderson" to "Smith", "Soutar" to "Joyce", null to null, "Smith" to "Joyce", null to null), t.bracket.map { it.one?.last to it.two?.last })
+        assertEquals(List(4) { Stage.QUARTER_FINAL } + List(2) { Stage.SEMI_FINAL } + Stage.FINAL, t.bracket.map { it.stage })
+        assertEquals(listOf(1, 24, 4, 28, 18, 7, null, 27), t.bracket.take(4).flatMap { b -> b.sides.map { it.seed } })
+        assertEquals(EventState.DONE, t.bracket[2].state)
+        assertEquals(listOf(2, 5), t.bracket[2].sides.map { it.score })
+        assertEquals(EventState.PRE, t.bracket[5].state)
+        assertEquals(at("2027-01-02T19:30:00Z").let { it / 86_400_000 }, t.bracket[5].start / 86_400_000)
+        // The winner goes on, also when the page has not moved them there yet.
+        val early = DartsParser.worlds(2027, quarters.replace("| RD2-team3  = {{PDCFlag|Ross Smith|avg=}}", "| RD2-team3  = {{PDCFlag|flag=ENG|avg=}}"), now)!!
+        assertEquals("Ross Smith", early.bracket[5].one!!.name)
+        assertEquals(7, early.bracket[5].one!!.seed)
+        assertEquals(2, t.highest["Rob Cross"])
+        assertEquals(1, t.highest["Ross Smith"])
+        assertEquals(setOf("Martin Schindler"), t.perfect)
+        // Nothing to draw before anyone is known.
+        assertEquals(emptyList<Any>(), worlds("2026-12-27T10:00:00Z").bracket)
+    }
+
+    /** Between two sessions the tile names a match of the one it is about, not tonight's with "Full time" under it. */
+    @Test fun theTileBetweenSessions() {
+        fun tile(now: String) = DartsParser.worlds(2027, quarters, at(now))!!.let { it.event(at(now))!!.state to it.pair(at(now)) }
+        assertEquals(EventState.DONE to "Anderson – Smith", tile("2027-01-01T16:20:00Z"))
+        assertEquals(EventState.PRE to "Humphries – Gilding", tile("2027-01-01T18:00:00Z"))
+    }
+
+    /** One stage: the second match of an evening starts when the first is over, not at the time of the session. */
+    @Test fun oneAfterTheOther() {
+        val t = DartsParser.worlds(2027, quarters, at("2027-01-01T16:20:00Z"))!!
+        val evening = t.sessions.first { it.start == at("2027-01-01T19:00:00Z") }.bouts
+        assertEquals(listOf("Humphries", "Littler"), evening.map { it.one!!.last })
+        assertEquals(null, t.before(evening[0]))
+        assertEquals(evening[0], t.before(evening[1]))
+        // More courts than one: each has its own time.
+        assertEquals(null, t.copy(kind = SportKind.TENNIS).before(evening[1]))
+    }
+
+    @Test fun aPlayersWay() {
+        val t = DartsParser.worlds(2027, quarters, at("2027-01-01T15:50:00Z"))!!
+        val littler = t.run("Luke Littler")
+        assertEquals(listOf(1, 2, 3, 4), littler.played.map { it.bout.round })
+        assertEquals(100.945, littler.average!!, 0.001)
+        assertEquals(14 to 3, littler.sets)
+        assertEquals(46 to 24, littler.legs)
+        val quarter = t.bracket[3]
+        assertEquals(listOf(96.69, 89.35, 99.41, 91.04, 91.67), t.run("Alan Soutar", quarter).played.map { it.own.average })
+        assertEquals(4, t.run("Alan Soutar", t.run("Alan Soutar").played[3].bout).played.size)
+        // The legs of the match that is only in the bracket are not known: then not those of the tournament either.
+        assertNull(t.run("Ross Smith").legs)
+        assertEquals(emptyList<Any>(), t.run("Nobody").played)
+        // This evening's first match is next; of the afternoon's session, the last that was played.
+        assertEquals("Humphries", t.opening(t.sessions.first { it.start == at("2027-01-01T19:00:00Z") })!!.one!!.last)
+        assertEquals("Anderson", t.opening(t.sessions.first { it.start == at("2027-01-01T12:30:00Z") })!!.one!!.last)
+    }
+
+    /** During a match only the legs of each set are written down: 13:54 that day, five sets played. */
+    @Test fun setsDuringAMatch() {
+        val during = quarters.replace("{{PDCFlag|Alan Soutar|avg=91.67}} || {{dart score|1|5}}", "{{PDCFlag|Alan Soutar|avg=}} || ")
+            .replace("{{PDCFlag|Ryan Joyce|avg=95.55|b=1}}", "{{PDCFlag|Ryan Joyce|avg=}}").replace("{{dart score|1|3}} || {{dart score|2|3}}", "{{dart score|1|3}} || ").substringBefore("==Draw==")
+        val b = DartsParser.worlds(2027, during, at("2027-01-01T13:55:00Z"))!!.sessions.first { it.start == at("2027-01-01T12:30:00Z") }.bouts[0]
+        assertEquals(EventState.LIVE, b.state)
+        assertEquals(listOf(1, 4), b.sides.map { it.score })
+        assertEquals(listOf(2, 3, 1, 0, 1), b.one!!.parts)
+    }
+
+    @Test fun photosOfPlayers() {
+        fun json(s: String) = nl.boschtv.tv.core.JsonObj(com.squareup.moshi.Moshi.Builder().build().adapter(Any::class.java).fromJson(s) as Map<String, Any?>)
+        val found = DartsParser.photos(listOf("Ross Smith", "Ann Other", "Luke Littler"), json("""{"query":{"redirects":[{"from":"Luke Littler","to":"Luke J. Littler"}],"pages":[
+            {"title":"Ross Smith","description":"Topics referred to by the same term"},
+            {"title":"Ross Smith (darts player)","description":"English darts player","pageimage":"Ross_S.jpg","thumbnail":{"source":"r.jpg"}},
+            {"title":"Ann Other","description":"Painter","pageimage":"A.jpg","thumbnail":{"source":"a.jpg"}},
+            {"title":"Luke J. Littler","description":"English darts player (born 2007)","pageimage":"L.jpg","thumbnail":{"source":"l.jpg"}}]}}"""))
+        assertEquals(mapOf("Ross Smith" to ("r.jpg" to "Ross_S.jpg"), "Luke Littler" to ("l.jpg" to "L.jpg")), found)
+        assertEquals(mapOf("Ross S.jpg" to ("Sandro & Co" to "CC BY-SA 4.0")), DartsParser.credits(json("""{"query":{"pages":[{"title":"File:Ross S.jpg","imageinfo":[{"extmetadata":{"Artist":{"value":"<a href='x'>Sandro</a> &amp; Co"},"LicenseShortName":{"value":"CC BY-SA 4.0"}}}]},{"title":"File:B.jpg","missing":true}]}}""")))
+    }
+
     @Test fun aSessionThatRunsLate() {
         val hour = 3_600_000L
         val t = worlds("2027-01-01T13:00:00Z")

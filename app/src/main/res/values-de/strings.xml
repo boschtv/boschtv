@@ -593,6 +593,44 @@
     <string name="results_show">Ergebnisse zeigen</string>
     <string name="results_hidden">Verborgen, damit nichts verraten wird</string>
     <string name="tournament_source">Tagsüber aktualisiert · %1$s</string>
+    <string name="bout_after_that">Danach</string>
+    <string name="bout_after">Nach %1$s</string>
+    <string name="bout_next">Als Nächstes</string>
+    <!-- The panel about a darts match -->
+    <string name="match_overview">Übersicht</string>
+    <string name="darts_sets">Sätze</string>
+    <string name="darts_draw">Turnierbaum</string>
+    <string name="darts_averages">Averages</string>
+    <string name="darts_average">Average</string>
+    <string name="darts_legs">Legs</string>
+    <string name="darts_set">Satz %1$d</string>
+    <string name="darts_set_by_set">Satz für Satz</string>
+    <string name="darts_legs_won">Gewonnene Legs</string>
+    <string name="darts_whole_match">Ganzes Spiel</string>
+    <string name="darts_by_round">Average pro Runde</string>
+    <string name="darts_three">Drei Darts</string>
+    <string name="darts_tournament">Dieses Turnier</string>
+    <string name="best_of_sets">Best of %1$d Sätze</string>
+    <string name="seed_n">Nr. %1$s der Setzliste</string>
+    <string name="unseeded">Ungesetzt</string>
+    <string name="to_come">Noch offen</string>
+    <string name="versus">vs</string>
+    <string name="stage_quarter_one">Viertelfinale</string>
+    <string name="stage_semi_one">Halbfinale</string>
+    <string name="stage_last16">Letzte 16</string>
+    <string name="stage_quarter_short">Viertel</string>
+    <string name="stage_semi_short">Halb</string>
+    <string name="stage_quarters_short">Viertel</string>
+    <string name="stage_semis_short">Halb</string>
+    <string name="until_day">bis %1$s</string>
+    <string name="updated_at">Aktualisiert %1$s</string>
+    <string name="photos_by">Fotos: %1$s</string>
+    <string name="fact_high_lead">Ein 170er-Finish.</string>
+    <string name="fact_high">%1$s hat das höchste Finish geworfen, das es gibt.</string>
+    <string name="fact_high_times_lead">%1$d-mal 170.</string>
+    <string name="fact_high_times">%1$s hat das höchste Finish, das es gibt, %2$d-mal geworfen.</string>
+    <string name="fact_nine_lead">Ein Neun-Darter.</string>
+    <string name="fact_nine">%1$s hat ein Leg mit neun Darts gewonnen, weniger geht nicht.</string>
     <plurals name="n_wins"><item quantity="one">%d Sieg</item><item quantity="other">%d Siege</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d Runde</item><item quantity="other">+%d Runden</item></plurals>
     <string name="match_moments">Nochmal ansehen</string>

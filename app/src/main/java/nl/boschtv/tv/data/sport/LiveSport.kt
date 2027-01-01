@@ -139,6 +139,9 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     suspend fun timeOf(mm: MatchMoment): Long? = mm.moment.at ?: stats(mm.match)?.moments
         ?.firstOrNull { it.kind == mm.moment.kind && it.minute == mm.moment.minute && (mm.moment.player.isBlank() || it.player == mm.moment.player) }?.at
 
+    /** Photos of darts players, by name. */
+    suspend fun faces(names: Collection<String>): Map<String, Face> = runCatching { darts.faces(names) }.getOrDefault(emptyMap())
+
     /** The match again with its latest score and clock (today's list is refreshed once a minute). */
     suspend fun fresh(m: Match): Match = today().firstOrNull { it.event.id == m.event.id } ?: m
 

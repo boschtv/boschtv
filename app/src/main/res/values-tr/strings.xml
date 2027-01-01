@@ -593,6 +593,44 @@
     <string name="results_show">Sonuçları göster</string>
     <string name="results_hidden">Sürprizi bozmamak için gizli</string>
     <string name="tournament_source">Gün içinde güncellenir · %1$s</string>
+    <string name="bout_after_that">Ardından</string>
+    <string name="bout_after">%1$s maçından sonra</string>
+    <string name="bout_next">Sırada</string>
+    <!-- The panel about a darts match -->
+    <string name="match_overview">Genel bakış</string>
+    <string name="darts_sets">Setler</string>
+    <string name="darts_draw">Tablo</string>
+    <string name="darts_averages">Ortalamalar</string>
+    <string name="darts_average">Ortalama</string>
+    <string name="darts_legs">Legler</string>
+    <string name="darts_set">%1$d. set</string>
+    <string name="darts_set_by_set">Set set</string>
+    <string name="darts_legs_won">Kazanılan legler</string>
+    <string name="darts_whole_match">Tüm maç</string>
+    <string name="darts_by_round">Tur tur ortalama</string>
+    <string name="darts_three">Üç ok</string>
+    <string name="darts_tournament">Bu turnuva</string>
+    <string name="best_of_sets">%1$d set üzerinden</string>
+    <string name="seed_n">%1$s numaralı seribaşı</string>
+    <string name="unseeded">Seribaşı değil</string>
+    <string name="to_come">Belli değil</string>
+    <string name="versus">vs</string>
+    <string name="stage_quarter_one">Çeyrek final</string>
+    <string name="stage_semi_one">Yarı final</string>
+    <string name="stage_last16">Son 16</string>
+    <string name="stage_quarter_short">Çeyrek</string>
+    <string name="stage_semi_short">Yarı</string>
+    <string name="stage_quarters_short">Çeyrek</string>
+    <string name="stage_semis_short">Yarı</string>
+    <string name="until_day">%1$s tarihine kadar</string>
+    <string name="updated_at">Güncellendi: %1$s</string>
+    <string name="photos_by">Fotoğraflar: %1$s</string>
+    <string name="fact_high_lead">170\'lik bitiriş.</string>
+    <string name="fact_high">%1$s mümkün olan en yüksek bitirişi yaptı.</string>
+    <string name="fact_high_times_lead">%1$d kez 170.</string>
+    <string name="fact_high_times">%1$s mümkün olan en yüksek bitirişi %2$d kez yaptı.</string>
+    <string name="fact_nine_lead">Dokuz okluk leg.</string>
+    <string name="fact_nine">%1$s bir legi dokuz okla kazandı, daha azı mümkün değil.</string>
     <plurals name="n_wins"><item quantity="one">%d galibiyet</item><item quantity="other">%d galibiyet</item></plurals>
     <plurals name="n_laps_down"><item quantity="one">+%d tur</item><item quantity="other">+%d tur</item></plurals>
     <string name="match_moments">Tekrar izle</string>
