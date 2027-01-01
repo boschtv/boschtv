@@ -1,6 +1,7 @@
+import { useId } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import { alwaysSolid, drawables, symTable } from '../gen/icons'
-import type { DrawableName, IconData, IconNode, IconPath, SymName } from '../gen/icons'
+import type { DrawableName, IconData, IconGradient, IconNode, IconPath, SymName } from '../gen/icons'
 import { px } from '../kit/stage'
 
 /**
@@ -20,26 +21,46 @@ export function vector(sym: SymName, filled = false): IconData {
   return drawables[filled || solid.has(sym) ? t.filled : t.outline]
 }
 
-function node(n: IconNode, key: number): ReactElement {
-  if ('children' in n) return <g key={key} transform={n.transform}>{n.children.map(node)}</g>
+/** [paint]: names a colour that changes over the drawing, and keeps it for [Drawing] to say what it is. */
+function node(n: IconNode, key: number, paint: (c: string | IconGradient | undefined) => string | undefined): ReactElement {
+  if ('children' in n) return <g key={key} transform={n.transform}>{n.children.map((c, i) => node(c, i, paint))}</g>
   const p: IconPath = n
   return (
-    <path key={key} d={p.d} fill={p.fill} fillOpacity={p.fillOpacity} fillRule={p.fillRule}
-      stroke={p.stroke} strokeWidth={p.strokeWidth} strokeOpacity={p.strokeOpacity}
+    <path key={key} d={p.d} fill={paint(p.fill)} fillOpacity={p.fillOpacity} fillRule={p.fillRule}
+      stroke={paint(p.stroke)} strokeWidth={p.strokeWidth} strokeOpacity={p.strokeOpacity}
       strokeLinecap={p.strokeLinecap as 'butt' | 'round' | 'square' | undefined}
       strokeLinejoin={p.strokeLinejoin as 'miter' | 'round' | 'bevel' | undefined}
       strokeMiterlimit={p.strokeMiterlimit} />
   )
 }
 
-function Drawing({ icon, size, style, className }: { icon: IconData; size?: number; style?: CSSProperties; className?: string }) {
+function Gradient({ id, g }: { id: string; g: IconGradient }) {
+  const stops = g.stops.map((s, i) => <stop key={i} offset={s.offset} stopColor={s.colour} stopOpacity={s.opacity} />)
+  return g.r !== undefined
+    ? <radialGradient id={id} gradientUnits="userSpaceOnUse" cx={g.x} cy={g.y} r={g.r}>{stops}</radialGradient>
+    : <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={g.x} y1={g.y} x2={g.x2} y2={g.y2}>{stops}</linearGradient>
+}
+
+/** [crop]: fills the box its class gives it, like ContentScale.Crop, instead of taking a size. */
+function Drawing({ icon, size, style, className, crop }: { icon: IconData; size?: number; style?: CSSProperties; className?: string; crop?: boolean }) {
+  const own = useId().replace(/:/g, '')
+  const gradients = new Map<string, { id: string; g: IconGradient }>()
+  const paint = (c: string | IconGradient | undefined): string | undefined => {
+    if (c === undefined || typeof c === 'string') return c
+    const key = JSON.stringify(c)
+    const known = gradients.get(key) ?? { id: `g${own}-${gradients.size}`, g: c }
+    gradients.set(key, known)
+    return `url(#${known.id})`
+  }
+  const paths = icon.children.map((c, i) => node(c, i, paint))
   const w = size ?? icon.width
   const h = size === undefined ? icon.height : (size * icon.height) / icon.width
   return (
-    <svg className={className} viewBox={`0 0 ${icon.viewportWidth} ${icon.viewportHeight}`} width={px(w)} height={px(h)}
-      aria-hidden="true" focusable="false"
+    <svg className={className} viewBox={`0 0 ${icon.viewportWidth} ${icon.viewportHeight}`} width={crop ? '100%' : px(w)} height={crop ? '100%' : px(h)}
+      preserveAspectRatio={crop ? 'xMidYMid slice' : undefined} aria-hidden="true" focusable="false"
       style={{ display: 'block', flexShrink: 0, ...style }}>
-      {icon.children.map(node)}
+      {gradients.size > 0 ? <defs>{Array.from(gradients.values()).map((x) => <Gradient key={x.id} {...x} />)}</defs> : null}
+      {paths}
     </svg>
   )
 }
@@ -49,7 +70,7 @@ export function SymIcon({ sym, filled = false, size = 24, style, className }: { 
   return <Drawing icon={vector(sym, filled)} size={size} style={style} className={className} />
 }
 
-/** A drawable by its resource name, such as the logo (`R.drawable.ic_logo`); its own colours stay. `size` in dp. */
-export function DrawableIcon({ name, size, style, className }: { name: DrawableName; size?: number; style?: CSSProperties; className?: string }) {
-  return <Drawing icon={drawables[name]} size={size} style={style} className={className} />
+/** A drawable by its resource name, such as the logo (`R.drawable.ic_logo`); its own colours stay. `size` in dp, or `crop` to fill its box. */
+export function DrawableIcon({ name, size, style, className, crop }: { name: DrawableName; size?: number; style?: CSSProperties; className?: string; crop?: boolean }) {
+  return <Drawing icon={drawables[name]} size={size} style={style} className={className} crop={crop} />
 }

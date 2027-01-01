@@ -35,6 +35,7 @@ const dpNum = (v, file) => {
 
 const PATH_ATTRS = new Set(['pathData', 'fillColor', 'fillAlpha', 'fillType', 'strokeColor', 'strokeWidth', 'strokeAlpha', 'strokeLineCap', 'strokeLineJoin', 'strokeMiterLimit', 'name'])
 const GROUP_ATTRS = new Set(['translateX', 'translateY', 'scaleX', 'scaleY', 'rotation', 'pivotX', 'pivotY', 'name'])
+const GRADIENT_ATTRS = new Set(['type', 'centerX', 'centerY', 'gradientRadius', 'startX', 'startY', 'endX', 'endY'])
 const VECTOR_ATTRS = new Set(['width', 'height', 'viewportWidth', 'viewportHeight', 'autoMirrored', 'tint', 'name', 'alpha'])
 
 function attrs(node, allowed, file, what) {
@@ -60,6 +61,29 @@ function groupTransform(a) {
   return parts.join(' ') || undefined
 }
 
+/** `<aapt:attr name="android:fillColor"><gradient …>`: a colour that changes over the drawing. */
+function gradients(nodes, file) {
+  const found = {}
+  for (const n of nodes) {
+    if (!n['aapt:attr']) continue
+    const key = (n[':@']?.name ?? '').replace(/^android:/, '')
+    const g = n['aapt:attr'].find((c) => c.gradient)
+    if (!g || !['fillColor', 'strokeColor'].includes(key)) throw new GenError(file, 0, '<aapt:attr> without a gradient for a fill or a stroke')
+    const a = attrs(g, GRADIENT_ATTRS, file, 'gradient')
+    const at = (k) => Number(a[k])
+    const stops = g.gradient.filter((c) => c.item).map((c) => {
+      const s = attrs(c, new Set(['offset', 'color']), file, 'item')
+      const m = /^#([0-9A-Fa-f]{2})([0-9A-Fa-f]{6})$/.exec(s.color)
+      if (!m) throw new GenError(file, 0, `a gradient's colour is #AARRGGBB, not ${s.color}`)
+      return { offset: Number(s.offset), colour: `#${m[2].toUpperCase()}`, opacity: Number(num(parseInt(m[1], 16) / 255)) }
+    })
+    if (a.type === 'radial') found[key] = { r: at('gradientRadius'), x: at('centerX'), y: at('centerY'), stops }
+    else if (a.type === 'linear') found[key] = { x: at('startX'), y: at('startY'), x2: at('endX'), y2: at('endY'), stops }
+    else throw new GenError(file, 0, `gradient ${a.type} is not supported`)
+  }
+  return found
+}
+
 function convertChildren(nodes, file) {
   const out = []
   for (const n of nodes) {
@@ -80,6 +104,9 @@ function convertChildren(nodes, file) {
       if (a.strokeMiterLimit !== undefined) p.strokeMiterlimit = Number(a.strokeMiterLimit)
       // Android draws no fill unless one is given; SVG fills black. Say it.
       if (p.fill === undefined) p.fill = 'none'
+      const g = gradients(n.path, file)
+      if (g.fillColor) p.fill = g.fillColor
+      if (g.strokeColor) p.stroke = g.strokeColor
       out.push(p)
     } else if (tag === 'group') {
       const a = attrs(n, GROUP_ATTRS, file, 'group')
@@ -150,7 +177,9 @@ export function generateIcons() {
   const symNames = entries.map((e) => e.name)
   const ts = HEADER +
     `export type DrawableName = ${[...names].sort().map((n) => JSON.stringify(n)).join(' | ')}\n` +
-    `export interface IconPath { d: string; fill: string; fillOpacity?: number; fillRule?: 'evenodd'; stroke?: string; strokeWidth?: number; strokeOpacity?: number; strokeLinecap?: string; strokeLinejoin?: string; strokeMiterlimit?: number }\n` +
+    `/** A colour that changes along a line (x2, y2) or outwards from a point (r), in the drawing's own measure. */\n` +
+    `export interface IconGradient { x: number; y: number; r?: number; x2?: number; y2?: number; stops: { offset: number; colour: string; opacity: number }[] }\n` +
+    `export interface IconPath { d: string; fill: string | IconGradient; fillOpacity?: number; fillRule?: 'evenodd'; stroke?: string | IconGradient; strokeWidth?: number; strokeOpacity?: number; strokeLinecap?: string; strokeLinejoin?: string; strokeMiterlimit?: number }\n` +
     `export interface IconGroup { transform?: string; children: IconNode[] }\n` +
     `export type IconNode = IconPath | IconGroup\n` +
     `/** A vector drawable. Fills of 'currentColor' take the colour of the text around the icon. */\n` +

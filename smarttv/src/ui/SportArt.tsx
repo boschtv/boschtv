@@ -16,7 +16,8 @@ import { hm } from '../player/TimelineClock'
 import { CircuitLine, DriverPhoto } from './Cameras'
 import { GuideImage } from './GuideImage'
 import { scoreLine, useScoreShown } from './LiveHome'
-import { SymIcon, type Sym } from './Sym'
+import type { DrawableName } from '../gen/icons'
+import { DrawableIcon, SymIcon, type Sym } from './Sym'
 import { t } from './Texts'
 import css from './SportArt.module.css'
 
@@ -52,9 +53,8 @@ function TournamentArt(p: { tournament: Tournament }): JSX.Element {
   if (one === null || two === null) return <KindArt kind={kind} />
   return (
     <div className={css.art} data-testid="art-tournament" style={{ background: look(kind) }}>
-      <span className={css.signBehind}>
-        <SymIcon sym={signOf(kind)} filled size={176} />
-      </span>
+      <div className={css.deeper} />
+      <FieldLines kind={kind} />
       <div className={css.shade + ' ' + css.shadeKind} />
       <div className={css.poster}>
         <div className={css.posterNames}>
@@ -108,9 +108,13 @@ export function SportWide({ event: e, picture }: { event: SportEvent; picture?: 
       {circuit !== null ? (
         <CircuitLine circuit={circuit} width={300} height={200} line={3} colour="var(--ink-text)" className={css.wideTrack} />
       ) : (
-        <span className={css.wideSign}>
-          <SymIcon sym={signOf(kind)} filled size={300} />
-        </span>
+        // Its middle where the middle of the two halves is for a match: the left is for the text.
+        <div className={css.wideKind}>
+          <div className={css.wideLines}>
+            <FieldLines kind={kind} />
+          </div>
+          <SymIcon sym={signOf(kind)} filled size={200} className={css.wideSign} />
+        </div>
       )}
       {picture != null ? <GuideImage url={picture} wide width={1280} className={css.guide} /> : null}
     </div>
@@ -191,18 +195,14 @@ function RaceArt(p: { event: SportEvent }): JSX.Element {
   )
 }
 
-/** A sport's own design: its colours and its sign, for a programme without a picture. */
+/** A sport's own design: its colours, the lines of its field and its sign, for a programme without a picture. */
 export function KindArt(p: { kind: SportKind }): JSX.Element {
-  const sign = signOf(p.kind)
   return (
     <div className={css.art} data-testid="art-kind" data-kind={p.kind.name} style={{ background: look(p.kind) }}>
-      <span className={css.signBehind}>
-        <SymIcon sym={sign} filled size={176} />
-      </span>
-      <span className={css.sign}>
-        <SymIcon sym={sign} filled size={54} />
-      </span>
+      <div className={css.deeper} />
+      <FieldLines kind={p.kind} />
       <div className={css.shade + ' ' + css.shadeKind} />
+      <SymIcon sym={signOf(p.kind)} filled size={89} className={css.sign} />
     </div>
   )
 }
@@ -211,7 +211,7 @@ export function KindArt(p: { kind: SportKind }): JSX.Element {
 export function SportCard(p: { kind: SportKind }): JSX.Element {
   return (
     <div className={css.card} data-kind={p.kind.name} style={{ background: look(p.kind) }}>
-      <SymIcon sym={signOf(p.kind)} filled size={39} />
+      <SymIcon sym={signOf(p.kind)} filled size={50} />
     </div>
   )
 }
@@ -235,15 +235,40 @@ const signs: { readonly [K in SportKindName]: Sym } = {
   CYCLING: 'SportCycling',
   GOLF: 'SportGolf',
   BASKETBALL: 'SportBasketball',
-  ICE_HOCKEY: 'SportHockey',
+  ICE_HOCKEY: 'SportIceHockey',
   HOCKEY: 'SportHockey',
   RUGBY: 'SportRugby',
   AMERICAN_FOOTBALL: 'SportGridiron',
   FIGHTING: 'SportFighting',
   WINTER: 'SportSkiing',
   ATHLETICS: 'SportRunning',
-  SNOOKER: 'Trophy',
-  OTHER: 'Trophy',
+  SNOOKER: 'SportSnooker',
+  OTHER: 'SportOther',
+}
+
+/** The lines of the sport's own field, track or table: thin and faint, and gone in the middle, where the sign stands. */
+const fields: { readonly [K in SportKindName]: DrawableName } = {
+  FOOTBALL: 'field_football',
+  MOTORSPORT: 'field_motor',
+  TENNIS: 'field_tennis',
+  DARTS: 'field_darts',
+  CYCLING: 'field_cycling',
+  GOLF: 'field_golf',
+  BASKETBALL: 'field_basketball',
+  ICE_HOCKEY: 'field_ice_hockey',
+  HOCKEY: 'field_hockey',
+  RUGBY: 'field_rugby',
+  AMERICAN_FOOTBALL: 'field_gridiron',
+  FIGHTING: 'field_fighting',
+  WINTER: 'field_skiing',
+  ATHLETICS: 'field_running',
+  SNOOKER: 'field_snooker',
+  OTHER: 'field_other',
+}
+
+/** [fields] over the whole picture. */
+export function FieldLines({ kind }: { kind: SportKind }): JSX.Element {
+  return <DrawableIcon name={fields[kind.name]} crop className={css.art} />
 }
 
 /**

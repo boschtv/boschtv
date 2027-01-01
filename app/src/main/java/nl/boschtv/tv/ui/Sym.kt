@@ -10,7 +10,7 @@ import nl.boschtv.tv.R
  * The app's icons: Google's Material Symbols (rounded), each in an outlined and a filled form. Outlined at
  * rest, filled where the remote is, so a focused button says so twice. Only the icons the app uses are in
  * res/drawable (sym_*.xml, from github.com/google/material-design-icons); another icon set later only
- * changes this file and those drawables.
+ * changes this file and those drawables. The sports have the app's own (sym_sport_*.xml), one form each.
  */
 enum class Sym(@DrawableRes val outline: Int, @DrawableRes val filled: Int) {
     Add(R.drawable.sym_add, R.drawable.sym_add_fill),
@@ -57,19 +57,22 @@ enum class Sym(@DrawableRes val outline: Int, @DrawableRes val filled: Int) {
     SkipNext(R.drawable.sym_skip_next, R.drawable.sym_skip_next_fill),
     Sort(R.drawable.sym_sort, R.drawable.sym_sort_fill),
     SpaceBar(R.drawable.sym_space_bar, R.drawable.sym_space_bar_fill),
-    SportBasketball(R.drawable.sym_sports_basketball, R.drawable.sym_sports_basketball_fill),
-    SportCycling(R.drawable.sym_directions_bike, R.drawable.sym_directions_bike_fill),
-    SportDarts(R.drawable.sym_target, R.drawable.sym_target_fill),
-    SportFighting(R.drawable.sym_sports_mma, R.drawable.sym_sports_mma_fill),
-    SportFootball(R.drawable.sym_sports_soccer, R.drawable.sym_sports_soccer_fill),
-    SportGolf(R.drawable.sym_sports_golf, R.drawable.sym_sports_golf_fill),
-    SportGridiron(R.drawable.sym_sports_football, R.drawable.sym_sports_football_fill),
-    SportHockey(R.drawable.sym_sports_hockey, R.drawable.sym_sports_hockey_fill),
-    SportMotor(R.drawable.sym_sports_motorsports, R.drawable.sym_sports_motorsports_fill),
-    SportRugby(R.drawable.sym_sports_rugby, R.drawable.sym_sports_rugby_fill),
-    SportRunning(R.drawable.sym_sprint, R.drawable.sym_sprint_fill),
-    SportSkiing(R.drawable.sym_downhill_skiing, R.drawable.sym_downhill_skiing_fill),
-    SportTennis(R.drawable.sym_sports_tennis, R.drawable.sym_sports_tennis_fill),
+    SportBasketball(R.drawable.sym_sport_basketball, R.drawable.sym_sport_basketball),
+    SportCycling(R.drawable.sym_sport_cycling, R.drawable.sym_sport_cycling),
+    SportDarts(R.drawable.sym_sport_darts, R.drawable.sym_sport_darts),
+    SportFighting(R.drawable.sym_sport_fighting, R.drawable.sym_sport_fighting),
+    SportFootball(R.drawable.sym_sport_football, R.drawable.sym_sport_football),
+    SportGolf(R.drawable.sym_sport_golf, R.drawable.sym_sport_golf),
+    SportGridiron(R.drawable.sym_sport_gridiron, R.drawable.sym_sport_gridiron),
+    SportHockey(R.drawable.sym_sport_hockey, R.drawable.sym_sport_hockey),
+    SportIceHockey(R.drawable.sym_sport_ice_hockey, R.drawable.sym_sport_ice_hockey),
+    SportMotor(R.drawable.sym_sport_motor, R.drawable.sym_sport_motor),
+    SportOther(R.drawable.sym_sport_other, R.drawable.sym_sport_other),
+    SportRugby(R.drawable.sym_sport_rugby, R.drawable.sym_sport_rugby),
+    SportRunning(R.drawable.sym_sport_running, R.drawable.sym_sport_running),
+    SportSkiing(R.drawable.sym_sport_skiing, R.drawable.sym_sport_skiing),
+    SportSnooker(R.drawable.sym_sport_snooker, R.drawable.sym_sport_snooker),
+    SportTennis(R.drawable.sym_sport_tennis, R.drawable.sym_sport_tennis),
     Star(R.drawable.sym_star, R.drawable.sym_star_fill),
     /** [Star] is solid everywhere (a favourite); this one is outlined at rest. */
     StarOutline(R.drawable.sym_star, R.drawable.sym_star_fill),

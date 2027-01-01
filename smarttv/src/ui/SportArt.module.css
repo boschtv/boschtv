@@ -124,21 +124,23 @@
   height: 84dp;
 }
 
+/* 89 dp with its own room around it, in the middle. */
 .sign {
   position: absolute;
-  left: 91dp;
-  top: 39.5dp;
-  display: flex;
-  color: rgba(255, 255, 255, 0.902);
+  left: 50%;
+  top: 50%;
+  margin: -44.5dp 0 0 -44.5dp;
+  color: #ffffff;
 }
 
-.signBehind {
+/* Over the colours of a sport, so its lines and its white sign stand out. */
+.deeper {
   position: absolute;
-  right: -34dp;
-  top: -21.5dp;
-  display: flex;
-  color: rgba(255, 255, 255, 0.09);
-  transform: rotate(-12deg);
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(6, 6, 26, 0.2);
 }
 
 .card {
@@ -147,7 +149,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(255, 255, 255, 0.9);
+  color: #ffffff;
 }
 
 .score {
@@ -298,12 +300,29 @@
   margin-top: -100dp;
 }
 
+.wideKind {
+  position: absolute;
+  left: 19%;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* A hill or a road would begin with a hard edge in the middle of the picture. */
+.wideLines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 22%);
+  mask-image: linear-gradient(to right, transparent, #000 22%);
+}
+
 .wideSign {
   position: absolute;
-  right: -20dp;
+  left: 50%;
   top: 50%;
-  margin-top: -150dp;
-  display: flex;
-  color: rgba(255, 255, 255, 0.149);
-  transform: rotate(-12deg);
+  margin: -100dp 0 0 -100dp;
+  color: rgba(255, 255, 255, 0.902);
 }

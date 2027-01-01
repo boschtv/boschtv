@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="451dp"
+    android:height="254dp"
+    android:viewportWidth="451"
+    android:viewportHeight="254">
+  <path android:strokeWidth="2" android:strokeLineJoin="round" android:pathData="M105.32 135.5A110.88 110.88 0 1 0 327.08 135.5A110.88 110.88 0 1 0 105.32 135.5ZM96.36 135.5A119.84 119.84 0 1 0 336.04 135.5A119.84 119.84 0 1 0 96.36 135.5ZM34.76 135.5A181.44 181.44 0 1 0 397.64 135.5A181.44 181.44 0 1 0 34.76 135.5ZM25.8 135.5A190.4 190.4 0 1 0 406.6 135.5A190.4 190.4 0 1 0 25.8 135.5ZM233.9 138.3L404.26 165.29M232.17 143.64L385.85 221.94M228.87 148.17L350.83 270.13M224.34 151.47L302.64 305.15M219 153.2L245.99 323.56M213.4 153.2L186.41 323.56M208.06 151.47L129.76 305.15M203.53 148.17L81.57 270.13M200.23 143.64L46.55 221.94M198.5 138.3L28.14 165.29M198.5 132.7L28.14 105.71M200.23 127.36L46.55 49.06M203.53 122.83L81.57 0.87M208.06 119.53L129.76 -34.15M213.4 117.8L186.41 -52.56M219 117.8L245.99 -52.56M224.34 119.53L302.64 -34.15M228.87 122.83L350.83 0.87M232.17 127.36L385.85 49.06M233.9 132.7L404.26 105.71">
+    <aapt:attr name="android:strokeColor"><gradient android:type="radial" android:centerX="225.5" android:centerY="127" android:gradientRadius="125"><item android:offset="0.5" android:color="#00FFFFFF"/><item android:offset="1" android:color="#2BFFFFFF"/></gradient></aapt:attr>
+  </path>
+</vector>

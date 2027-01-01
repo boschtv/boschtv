@@ -1,9 +1,12 @@
 package nl.boschtv.tv.ui
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +16,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.graphics.Path
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,13 +23,20 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
@@ -79,7 +86,8 @@ private fun TournamentArt(t: Tournament) {
     val one = b?.one ?: return KindArt(t.kind)
     val two = b.two ?: return KindArt(t.kind)
     Box(Modifier.fillMaxSize().clipToBounds().background(look(t.kind))) {
-        Icon(signOf(t.kind).vector(true), null, Modifier.align(Alignment.CenterEnd).offset(x = 34.dp).requiredSize(176.dp).rotate(-12f), tint = Color(0x17FFFFFF))
+        Box(Modifier.fillMaxSize().background(DEEPER))
+        FieldLines(t.kind)
         Shade(0.55f, 0.5f)
         Column(Modifier.align(Alignment.CenterStart).padding(start = 14.dp, end = 14.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             PosterName(one)
@@ -147,9 +155,17 @@ fun SportWide(e: SportEvent, picture: String? = null) {
     }
     val kind = e.tournament?.kind ?: SportKind.MOTORSPORT
     val circuit = remember(e.f1?.circuit, e.f1?.grandPrix) { e.f1?.let { Circuits.of(it.circuit, it.grandPrix) } }
-    Box(Modifier.fillMaxSize().clipToBounds().background(look(kind))) {
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(look(kind))) {
         if (circuit != null) CircuitLine(circuit, Modifier.align(Alignment.CenterEnd).offset(x = (-50).dp).size(300.dp, 200.dp), Ink.Text, 3.dp)
-        else Icon(signOf(kind).vector(true), null, Modifier.align(Alignment.CenterEnd).offset(x = 20.dp).requiredSize(300.dp).rotate(-12f), tint = Color(0x26FFFFFF))
+        else {
+            // Its middle where the middle of the two halves is for a match: the left is for the text.
+            // A hill or a road would begin with a hard edge in the middle of the picture: the lines come up from the left.
+            FieldLines(kind, Modifier.fillMaxSize().offset(x = maxWidth * 0.19f).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.22f to Color.Black), blendMode = BlendMode.DstIn)
+            })
+            Icon(signOf(kind).vector(true), null, Modifier.align(Alignment.Center).offset(x = maxWidth * 0.19f).size(200.dp), tint = Color(0xE6FFFFFF))
+        }
         if (picture != null) GuideImage(picture, wide = true, width = 1280, modifier = Modifier.fillMaxSize())
     }
 }
@@ -201,14 +217,14 @@ private fun RaceArt(e: SportEvent) {
     }
 }
 
-/** A sport's own design: its colours and its sign, for a programme without a picture. */
+/** A sport's own design: its colours, the lines of its field and its sign, for a programme without a picture. */
 @Composable
 fun KindArt(kind: SportKind) {
-    val sign = signOf(kind)
     Box(Modifier.fillMaxSize().clipToBounds().background(look(kind))) {
-        Icon(sign.vector(true), null, Modifier.align(Alignment.CenterEnd).offset(x = 34.dp).requiredSize(176.dp).rotate(-12f), tint = Color(0x17FFFFFF))
-        Icon(sign.vector(true), null, Modifier.align(Alignment.Center).size(54.dp), tint = Color(0xE6FFFFFF))
+        Box(Modifier.fillMaxSize().background(DEEPER))
+        FieldLines(kind)
         Shade(0.55f, 0.5f)
+        Icon(signOf(kind).vector(true), null, Modifier.align(Alignment.Center).size(89.dp), tint = Color.White)
     }
 }
 
@@ -216,7 +232,7 @@ fun KindArt(kind: SportKind) {
 @Composable
 internal fun SportCard(kind: SportKind) {
     Box(Modifier.fillMaxSize().background(look(kind)), contentAlignment = Alignment.Center) {
-        Icon(signOf(kind).vector(true), null, Modifier.size(39.dp), tint = Color(0xE6FFFFFF))
+        Icon(signOf(kind).vector(true), null, Modifier.size(50.dp), tint = Color.White)
     }
 }
 
@@ -234,14 +250,45 @@ internal fun signOf(kind: SportKind): Sym = when (kind) {
     SportKind.CYCLING -> Sym.SportCycling
     SportKind.GOLF -> Sym.SportGolf
     SportKind.BASKETBALL -> Sym.SportBasketball
-    SportKind.ICE_HOCKEY, SportKind.HOCKEY -> Sym.SportHockey
+    SportKind.ICE_HOCKEY -> Sym.SportIceHockey
+    SportKind.HOCKEY -> Sym.SportHockey
     SportKind.RUGBY -> Sym.SportRugby
     SportKind.AMERICAN_FOOTBALL -> Sym.SportGridiron
     SportKind.FIGHTING -> Sym.SportFighting
     SportKind.WINTER -> Sym.SportSkiing
     SportKind.ATHLETICS -> Sym.SportRunning
-    SportKind.SNOOKER, SportKind.OTHER -> Sym.Trophy
+    SportKind.SNOOKER -> Sym.SportSnooker
+    SportKind.OTHER -> Sym.SportOther
 }
+
+/** The lines of the sport's own field, track or table: thin and faint, and gone in the middle, where the sign stands. */
+@DrawableRes
+private fun fieldOf(kind: SportKind): Int = when (kind) {
+    SportKind.FOOTBALL -> R.drawable.field_football
+    SportKind.MOTORSPORT -> R.drawable.field_motor
+    SportKind.TENNIS -> R.drawable.field_tennis
+    SportKind.DARTS -> R.drawable.field_darts
+    SportKind.CYCLING -> R.drawable.field_cycling
+    SportKind.GOLF -> R.drawable.field_golf
+    SportKind.BASKETBALL -> R.drawable.field_basketball
+    SportKind.ICE_HOCKEY -> R.drawable.field_ice_hockey
+    SportKind.HOCKEY -> R.drawable.field_hockey
+    SportKind.RUGBY -> R.drawable.field_rugby
+    SportKind.AMERICAN_FOOTBALL -> R.drawable.field_gridiron
+    SportKind.FIGHTING -> R.drawable.field_fighting
+    SportKind.WINTER -> R.drawable.field_skiing
+    SportKind.ATHLETICS -> R.drawable.field_running
+    SportKind.SNOOKER -> R.drawable.field_snooker
+    SportKind.OTHER -> R.drawable.field_other
+}
+
+/** Over the colours of a sport, so its lines and its white sign stand out. */
+private val DEEPER = Color(0x3306061A)
+
+/** [fieldOf] over the whole picture. */
+@Composable
+internal fun FieldLines(kind: SportKind, modifier: Modifier = Modifier.fillMaxSize()) =
+    Image(painterResource(fieldOf(kind)), null, modifier, contentScale = ContentScale.Crop)
 
 /**
  * The score (or kick-off) in the middle at the bottom of a [SportArt]. [clock]: with the minute, where no

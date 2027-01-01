@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="451dp"
+    android:height="254dp"
+    android:viewportWidth="451"
+    android:viewportHeight="254">
+  <path android:strokeWidth="2" android:strokeLineJoin="round" android:pathData="M121.7 -8L121.7 153.6M127.7 -8L127.7 153.6M119.7 153.6H129.7A4 4 0 0 1 133.7 157.6V218A4 4 0 0 1 129.7 222H119.7A4 4 0 0 1 115.7 218V157.6A4 4 0 0 1 119.7 153.6ZM323.3 -8L323.3 153.6M329.3 -8L329.3 153.6M321.3 153.6H331.3A4 4 0 0 1 335.3 157.6V218A4 4 0 0 1 331.3 222H321.3A4 4 0 0 1 317.3 218V157.6A4 4 0 0 1 321.3 153.6ZM127.7 111L323.3 111M127.7 117L323.3 117M-5 222L115.7 222M133.7 222L317.3 222M335.3 222L456 222">
+    <aapt:attr name="android:strokeColor"><gradient android:type="radial" android:centerX="225.5" android:centerY="127" android:gradientRadius="125"><item android:offset="0.5" android:color="#00FFFFFF"/><item android:offset="1" android:color="#2BFFFFFF"/></gradient></aapt:attr>
+  </path>
+  <path android:strokeWidth="2" android:strokeLineJoin="round" android:pathData="M-5 239L3 239M10 239L18 239M25 239L33 239M40 239L48 239M55 239L63 239M70 239L78 239M85 239L93 239M100 239L108 239M115 239L123 239M130 239L138 239M145 239L153 239M160 239L168 239M175 239L183 239M190 239L198 239M205 239L213 239M220 239L228 239M235 239L243 239M250 239L258 239M265 239L273 239M280 239L288 239M295 239L303 239M310 239L318 239M325 239L333 239M340 239L348 239M355 239L363 239M370 239L378 239M385 239L393 239M400 239L408 239M415 239L423 239M430 239L438 239M445 239L453 239">
+    <aapt:attr name="android:strokeColor"><gradient android:type="radial" android:centerX="225.5" android:centerY="127" android:gradientRadius="125"><item android:offset="0.5" android:color="#00FFFFFF"/><item android:offset="1" android:color="#2BFFFFFF"/></gradient></aapt:attr>
+  </path>
+</vector>
