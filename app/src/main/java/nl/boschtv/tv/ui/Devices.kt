@@ -301,11 +301,8 @@ private fun Sharing(keeper: FocusKeeper, panels: Panels) {
         else {
             val used = stringResource(R.string.devices_last_used, day.format(Date(d.used)))
             Opens(panels, name, used) {
-                val first = remember { FocusRequester() }
-                SidePanel(name, { panels.close() }, subtitle = used, first = first) {
-                    item { ChoiceRow(stringResource(R.string.remove_named, name), false, { after(keeper.next) { household.remove(d.id); details = household.details() } }, Modifier.focusRequester(first), icon = Sym.Close.vector()) }
-                    panelNote(Texts.get(R.string.remove_device_hint))
-                }
+                QuestionWindow(stringResource(R.string.remove_named, name) + "?", stringResource(R.string.remove_device_hint), { panels.close() },
+                    listOf(Answer(stringResource(R.string.remove_named, name)) { after(keeper.next) { household.remove(d.id); details = household.details() } })) { WindowIcon(Sym.Devices) }
             }
         }
     }
@@ -315,13 +312,10 @@ private fun Sharing(keeper: FocusKeeper, panels: Panels) {
     Group(stringResource(R.string.more))
     Opens(panels, stringResource(R.string.devices_new_code), stringResource(R.string.devices_new_code_hint)) { RecoveryCode { panels.close() } }
     Opens(panels, stringResource(R.string.stop_syncing), stringResource(R.string.stop_syncing_hint)) {
-        val first = remember { FocusRequester() }
-        SidePanel(stringResource(R.string.stop_syncing), { panels.close() }, first = first) {
-            panelNote(Texts.get(R.string.devices_keep))
-            item { ChoiceRow(stringResource(R.string.cancel), false, { panels.close() }, Modifier.focusRequester(first)) }
-            item { ChoiceRow(stringResource(R.string.devices_stop), false, { after { household.stop() } }) }
-            item { ChoiceRow(stringResource(R.string.devices_erase), false, { after { household.erase() } }) }
-        }
+        QuestionWindow(stringResource(R.string.stop_syncing) + "?", stringResource(R.string.devices_keep), { panels.close() }, listOf(
+            Answer(stringResource(R.string.devices_stop)) { after { household.stop() } },
+            Answer(stringResource(R.string.devices_erase)) { after { household.erase() } },
+        )) { WindowIcon(Sym.Devices) }
     }
 }
 

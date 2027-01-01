@@ -448,26 +448,27 @@ private fun UpdatePrompt(state: nl.boschtv.tv.system.Updater.State, onLater: () 
     // Coming back from Android's install screen (or its permission setting): the button needs the remote again.
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { runCatching { first.requestFocus() } }
     Box(Modifier.fillMaxSize().background(Ink.Bg.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.width(560.dp).background(Ink.Surface, androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Image(painterResource(R.drawable.ic_logo), null, Modifier.size(48.dp))
+        nl.boschtv.tv.ui.MiddleWindow(460.dp) {
+            @Composable fun Logo() = Image(painterResource(R.drawable.ic_logo), null, Modifier.size(46.dp))
             when (state) {
                 is nl.boschtv.tv.system.Updater.State.Downloading -> {
-                    Text(stringResource(R.string.update_downloading, state.versionName), style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
-                    Box(Modifier.fillMaxWidth().height(6.dp).background(Ink.Line, nl.boschtv.tv.ui.PillShape)) {
+                    nl.boschtv.tv.ui.WindowHeader(stringResource(R.string.update_downloading, state.versionName), stringResource(R.string.update_then_android)) { Logo() }
+                    Box(Modifier.padding(top = 20.dp).fillMaxWidth().height(6.dp).background(Color.White.copy(alpha = 0.16f), nl.boschtv.tv.ui.PillShape)) {
                         Box(Modifier.fillMaxWidth(state.progress).height(6.dp).background(Ink.Accent, nl.boschtv.tv.ui.PillShape))
                     }
-                    Text(stringResource(R.string.update_then_android), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                 }
                 is nl.boschtv.tv.system.Updater.State.Available -> {
-                    Text(stringResource(R.string.update_available, state.versionName), style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
-                    state.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 6) }
-                    Text(stringResource(R.string.update_keeps), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Pill(stringResource(R.string.update_now), { scope.launch { c.updater.install() } }, Modifier.focusRequester(first), primary = true)
-                        Pill(stringResource(R.string.later), onLater, selected = true)
+                    nl.boschtv.tv.ui.WindowHeader(stringResource(R.string.update_available, state.versionName), stringResource(R.string.update_keeps)) { Logo() }
+                    val news = androidx.compose.runtime.remember(state.notes) { nl.boschtv.tv.ui.noteLines(state.notes.orEmpty()).take(4) }
+                    if (news.isNotEmpty()) Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        for (n in news) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            androidx.tv.material3.Icon(Sym.Check.vector(), null, Modifier.size(16.dp), tint = Ink.AccentSoft)
+                            Text(n, style = nl.boschtv.tv.ui.small(12), color = Ink.Text, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        nl.boschtv.tv.ui.WindowButton(stringResource(R.string.update_now), { scope.launch { c.updater.install() } }, Modifier.weight(1f).focusRequester(first), primary = true)
+                        nl.boschtv.tv.ui.WindowButton(stringResource(R.string.later), onLater, Modifier.weight(1f))
                     }
                 }
                 else -> Unit

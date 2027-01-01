@@ -45,6 +45,8 @@ import { BrowseArgs, HomeScreen, Nav, serviceLogoOf } from './ui/Home'
 import { LiveTvScreen } from './ui/LiveHome'
 import { CatalogProgress, LoginScreen } from './ui/Login'
 import { NotificationsPanel } from './ui/Notifications'
+import { MiddleWindow, noteLines, WindowButton, WindowHeader } from './ui/Popup'
+import popup from './ui/Popup.module.css'
 import { Avatar, ProfilesScreen } from './ui/Profiles'
 import { ProgrammePage } from './ui/ProgrammePage'
 import { SearchScreen } from './ui/Search'
@@ -550,68 +552,56 @@ function UpdatePrompt(p: { state: UpdaterState; onLater: () => void }): JSX.Elem
     },
     [st.kind],
   )
+  const logo = <DrawableIcon name="ic_logo" size={46} />
   let body: ReactNode = null
   if (st instanceof UpdaterDownloading) {
     body = (
       <>
-        <div className={'text-headlineSmall lines ' + css.updateTitle}>{t('update_downloading', st.versionName)}</div>
-        <div className={css.updateTrack}>
-          <div className={css.updateBar} style={{ width: Math.round(st.progress * 100) + '%' }} />
+        <WindowHeader title={t('update_downloading', st.versionName)} about={t('update_then_tv')} picture={logo} />
+        <div className={popup.download}>
+          <div className={popup.downloaded} style={{ width: Math.round(st.progress * 100) + '%' }} />
         </div>
-        <div className={'text-bodyMedium lines ' + css.updateMuted}>{t('update_then_tv')}</div>
       </>
     )
   } else if (st instanceof UpdaterInstalling) {
-    body = (
-      <>
-        <div className={'text-headlineSmall lines ' + css.updateTitle}>{t('update_installing', st.versionName)}</div>
-        <div className={'text-bodyMedium lines ' + css.updateMuted}>{t('update_then_tv')}</div>
-      </>
-    )
+    body = <WindowHeader title={t('update_installing', st.versionName)} about={t('update_then_tv')} picture={logo} />
   } else if (st instanceof UpdaterRefused) {
     body = (
       <>
-        <div className={'text-headlineSmall lines ' + css.updateTitle}>{t('update_available', st.versionName)}</div>
-        <div className={'text-bodyMedium lines ' + css.updateSoft}>{storeFailed ? t('homebrew_failed') : t('update_refused')}</div>
-        <FocusGroup className={css.updateButtons}>
-          <Pill text={t('open_homebrew')} onClick={() => void c.updater.openStore().then((ok) => setStoreFailed(!ok))} focus={{ requester: first }} primary />
-          <span className={css.updateGap} />
-          <Pill text={t('later')} onClick={p.onLater} selected />
+        <WindowHeader title={t('update_available', st.versionName)} about={storeFailed ? t('homebrew_failed') : t('update_refused')} picture={logo} />
+        <FocusGroup className={popup.answers}>
+          <WindowButton text={t('open_homebrew')} onClick={() => void c.updater.openStore().then((ok) => setStoreFailed(!ok))} first={first} primary />
+          <WindowButton text={t('later')} onClick={p.onLater} />
         </FocusGroup>
       </>
     )
   } else if (st instanceof UpdaterAvailable) {
     const installs = c.updater.installs
+    const news = noteLines(st.notes ?? '').slice(0, 4)
     body = (
       <>
-        <div className={'text-headlineSmall lines ' + css.updateTitle}>{t('update_available', st.versionName)}</div>
-        {st.notes != null ? (
-          <Lines max={6} className={'text-bodyMedium ' + css.updateSoft}>
-            {st.notes}
-          </Lines>
-        ) : null}
         {/* LG's own pages say an update may clear what the app kept; Samsung installs again from scratch. */}
-        <div className={'text-bodyMedium lines ' + css.updateMuted}>{installs ? t('update_may_log_out') : t('update_reinstall')}</div>
-        <FocusGroup className={css.updateButtons}>
-          {installs ? (
-            <>
-              <Pill text={t('update_now')} onClick={() => void c.updater.install()} focus={{ requester: first }} primary />
-              <span className={css.updateGap} />
-              <Pill text={t('later')} onClick={p.onLater} selected />
-            </>
-          ) : (
-            <Pill text={t('later')} onClick={p.onLater} focus={{ requester: first }} selected />
-          )}
+        <WindowHeader title={t('update_available', st.versionName)} about={installs ? t('update_may_log_out') : t('update_reinstall')} picture={logo} />
+        {news.length > 0 ? (
+          <div className={popup.news}>
+            {news.map((n) => (
+              <div key={n} className={popup.newsLine}>
+                <SymIcon sym="Check" size={16} className={popup.newsIcon} />
+                <Lines max={2} className={popup.newsText}>{n}</Lines>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <FocusGroup className={popup.answers}>
+          {installs ? <WindowButton text={t('update_now')} onClick={() => void c.updater.install()} first={first} primary /> : null}
+          <WindowButton text={t('later')} onClick={p.onLater} first={installs ? undefined : first} />
         </FocusGroup>
       </>
     )
   }
   return (
     <FocusGroup className={css.fill + ' ' + css.updateScrim} data={{ 'data-testid': 'update-prompt' }}>
-      <div className={css.updateCard}>
-        <DrawableIcon name="ic_logo" size={48} />
-        {body}
-      </div>
+      <MiddleWindow width={460}>{body}</MiddleWindow>
     </FocusGroup>
   )
 }

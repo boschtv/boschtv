@@ -15,7 +15,10 @@ import { ChoiceRow } from './components/Basics'
 import { KIND_SERIES, type Card } from './components/types'
 import type { Sym } from './Sym'
 import { t } from './Texts'
+import { Image } from '../kit/Image'
 import { SidePanel } from './Notifications'
+import { PanelButtons, PictureHeader, type PanelButton } from './Popup'
+import popup from './Popup.module.css'
 import { WatchedPanel, type WatchedLibrary } from './WatchedPanel'
 
 export const CardMenu = {
@@ -85,33 +88,21 @@ function CardMenuPanel(p: { shown: CardMenuShown; nav: CardMenuNav; library: Car
     label: string
     icon: Sym
     toggle?: boolean | null
-    detail?: string | null
     run: () => void
   }
+  const buttons: PanelButton[] = [
+    { label: t('play'), icon: 'PlayArrow', onClick: () => (close(false), p.nav.resumeTitle(card.key)) },
+    { label: t('more_info'), icon: 'Info', onClick: () => (close(false), p.nav.openTitle(card.key)) },
+    { label: t('tab_my_list'), icon: inList === true ? 'BookmarkAdded' : 'BookmarkAdd', on: inList === true, onClick: () => scope.launch(async () => setInList(await lib.toggleList(card.key))) },
+  ]
+  const like = (what: boolean) => () => {
+    const next = liked === what ? null : what
+    setLiked(next)
+    scope.launch(() => lib.rate(card.key, next))
+  }
   const lines: Line[] = [
-    { label: t('play'), icon: 'PlayArrow', detail: card.progress != null ? card.label : null, run: () => (close(false), p.nav.resumeTitle(card.key)) },
-    { label: t('more_info'), icon: 'Info', run: () => (close(false), p.nav.openTitle(card.key)) },
-    { label: t('tab_my_list'), icon: 'BookmarkAdd', toggle: inList === true, run: () => scope.launch(async () => setInList(await lib.toggleList(card.key))) },
-    {
-      label: t('like'),
-      icon: 'ThumbUp',
-      toggle: liked === true,
-      run: () => {
-        const next = liked === true ? null : true
-        setLiked(next)
-        scope.launch(() => lib.rate(card.key, next))
-      },
-    },
-    {
-      label: t('dislike'),
-      icon: 'ThumbDown',
-      toggle: liked === false,
-      run: () => {
-        const next = liked === false ? null : false
-        setLiked(next)
-        scope.launch(() => lib.rate(card.key, next))
-      },
-    },
+    { label: t('like'), icon: 'ThumbUp', toggle: liked === true, run: like(true) },
+    { label: t('dislike'), icon: 'ThumbDown', toggle: liked === false, run: like(false) },
   ]
   if (card.kind === KIND_SERIES) lines.push({ label: t('mark_watched'), icon: 'Check', run: () => setMarking(true) })
   if (inContinue) {
@@ -129,24 +120,27 @@ function CardMenuPanel(p: { shown: CardMenuShown; nav: CardMenuNav; library: Car
   const first = useFocusRequester()
   if (marking) return <WatchedPanel key="watched" library={lib} titleKey={card.key} name={card.title} onDone={() => close()} />
   const kind = t(card.kind === KIND_SERIES ? 'kind_series' : 'kind_movie')
-  const subtitle = [kind, card.year != null ? String(card.year) : null].filter((x) => x != null).join(' · ')
+  // How far it is stands under the title, where "Play" goes on.
+  const about = [kind, card.year != null ? String(card.year) : null, card.progress != null ? card.label : null].filter((x) => x != null).join(' · ')
+  const header = <PictureHeader title={card.title} subtitle={about} picture={card.backdrop ? <Image src={card.backdrop} scale="crop" className={popup.fill} /> : null} />
   return (
-    <SidePanel key="menu" title={card.title} onDone={() => close()} subtitle={subtitle} first={first} ready={ready} icon={card.kind === KIND_SERIES ? 'List' : 'Movie'}>
-      {lines.map((l, i) => (
-        <ChoiceRow
-          key={l.label}
-          text={l.label}
-          selected={false}
-          onClick={l.run}
-          focus={i === 0 ? { requester: first } : undefined}
-          icon={l.icon}
-          iconOn={l.toggle === true}
-          toggle={l.toggle ?? null}
-          opens={l.toggle == null && l.icon !== 'Delete'}
-          detail={l.detail}
-          testId={'card-menu-' + i}
-        />
-      ))}
+    <SidePanel key="menu" title={card.title} onDone={() => close()} subtitle={about} first={first} ready={ready} header={header}>
+      {[
+        <PanelButtons key="buttons" buttons={buttons} first={first} testId={(i) => 'card-menu-' + i} />,
+        ...lines.map((l, i) => (
+          <ChoiceRow
+            key={l.label}
+            text={l.label}
+            selected={false}
+            onClick={l.run}
+            icon={l.icon}
+            iconOn={l.toggle === true}
+            toggle={l.toggle ?? null}
+            opens={l.toggle == null && l.icon !== 'Delete'}
+            testId={'card-menu-' + (buttons.length + i)}
+          />
+        )),
+      ]}
     </SidePanel>
   )
 }

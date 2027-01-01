@@ -75,11 +75,14 @@ import {
 import { GuideImage, GuideImages } from './GuideImage'
 import { TileProgress, Warm } from './components/Cards'
 import { LiveSearchPanel } from './LiveSearch'
+import { ClubsHeader, startOrScore } from './AlertCard'
 import { ClubsPanel, nameOf, SPORTS } from './ClubsPanel'
+import { AfterLine, LogoPicture, PanelButtons, PictureHeader, SportPicture, type PanelButton } from './Popup'
+import popup from './Popup.module.css'
 import { PanelBack } from './LineUps'
 import { goalText, MatchPanel } from './MatchStats'
 import { AlertPanel } from './AlertPanel'
-import { PanelOver, panelNote, SidePanel } from './Notifications'
+import { panelHeading, PanelOver, panelNote, SidePanel } from './Notifications'
 import { ProgrammePage } from './ProgrammePage'
 import { SymIcon, type Sym } from './Sym'
 import { format, t, Texts } from './Texts'
@@ -1613,10 +1616,10 @@ export function scoreLine(m: LiveSport.Match, shown: boolean): string {
 }
 
 /** Whether the score of [e] may be seen: always, unless scores are hidden and it was not asked for. */
-export function useScoreShown(e: SportEvent): boolean {
+export function useScoreShown(e: SportEvent | null): boolean {
   const hide = useFlow(Scores.hide)
   const shown = useFlow(Scores.shown)
-  return Scores.visible(e, hide, shown)
+  return e !== null && Scores.visible(e, hide, shown)
 }
 
 /** "(Nederlands)", "(English)": the language a version is commentated in, in the viewer's own words. */
@@ -2026,9 +2029,12 @@ export function MatchVersions(p: { m: LiveSport.Match; onDone: () => void; onPic
       />,
     )
   })
+  const visible = useScoreShown(m.event)
+  const { home, away } = m.event
+  const header = home !== null && away !== null ? <ClubsHeader one={home} two={away} large={startOrScore(m.event, visible)} line={sportLabel(m.event)} /> : null
   // A side panel as the others: the remote stays in it, and a long list scrolls.
   return (
-    <SidePanel title={m.event.title} onDone={p.onDone} subtitle={sportLabel(m.event)} first={first} icon="LiveTv">
+    <SidePanel title={m.event.title} onDone={p.onDone} subtitle={sportLabel(m.event)} first={first} header={header}>
       {lines}
     </SidePanel>
   )
@@ -2061,6 +2067,9 @@ export interface TileMenu {
   readonly title: string
   readonly subtitle: string | null
   readonly acts: Act[]
+  /** What it is about, for the picture at the top: what is on, and the match. */
+  readonly airing: Airing | null
+  readonly match: LiveSport.Match | null
 }
 
 /**
@@ -2171,7 +2180,7 @@ export function useTileMenu(item: LiveItem, favorites: ReadonlySet<string>, to: 
     acts.push(new Act(t('about_programme'), 'Info', false, go(() => to.page(chan, aa))))
   }
   acts.push(new Act(t('favorite_channel'), 'LiveTv', favorites.has(chan.family), bg(() => c.library.toggleFavorite(chan.copies))))
-  return { ch: chan, title, subtitle, acts }
+  return { ch: chan, title, subtitle, acts, airing: a, match }
 }
 
 /**
@@ -2195,29 +2204,75 @@ function LiveTileMenu(p: {
   useEffect(() => {
     if (menu == null) onDone.current()
   }, [menu == null]) // eslint-disable-line react-hooks/exhaustive-deps
+  const c = useContainer()
+  const a = menu?.airing ?? null
+  const next = useProduce<ProgrammeEntity | null>(
+    null,
+    async () => {
+      if (a === null) return null
+      const n = (await orNull(() => c.db.channels().programmes(a.channelId, a.stop, 1)))?.[0]
+      return n !== undefined && n.start >= a.stop - 60_000 && n.start < a.stop + 3_600_000 ? n : null
+    },
+    [a?.channelId, a?.stop],
+  )
+  const event = menu?.match?.event ?? null
+  const visible = useScoreShown(event)
   if (menu == null) return null
 
+  const { acts, ch } = menu
+  // The three asked for most as buttons: watch it (or an alert or reminder for what is still to come), what it is, the
+  // channel as a favorite. The rest as lines.
+  const main = acts.find((it) => it.icon === 'PlayArrow' || it.icon === 'Replay') ?? acts.find((it) => it.icon === 'Notifications' || it.icon === 'Bedtime')
+  const about = acts.find((it) => it.icon === 'Info')
+  const star = acts[acts.length - 1]!
+  const buttons: PanelButton[] = []
+  if (main) buttons.push({ label: main.icon === 'Notifications' ? t('alerts_short') : main.label, icon: main.icon, on: main.on, onClick: main.run })
+  if (about) buttons.push({ label: t('info_short'), icon: about.icon, onClick: about.run })
+  buttons.push({ label: t('favorite'), icon: 'Star', on: star.on, onClick: star.run })
+  const rest = acts.filter((it) => it !== main && it !== about && it !== star)
+  const item = p.item
+  const image = item instanceof ChannelTile ? item.now?.image : item instanceof ProgrammeTile ? item.art?.backdrop ?? item.a.image : null
+  const header =
+    event !== null && event.home !== null && event.away !== null ? (
+      <ClubsHeader one={event.home} two={event.away} large={startOrScore(event, visible)} line={ch.name} />
+    ) : (
+      <PictureHeader
+        title={menu.title}
+        subtitle={menu.subtitle}
+        start={a?.start}
+        stop={a?.stop}
+        height={image ? 148 : 110}
+        picture={
+          image ? <GuideImage url={image} wide width={640} className={popup.fill} />
+          : event !== null ? <SportPicture kind={SportTile.kindOfEvent(event)} />
+          : ch.logo ? <LogoPicture url={ch.logo} />
+          : null
+        }
+      />
+    )
+  const lines: JSX.Element[] = [<PanelButtons key="buttons" buttons={buttons} first={first} testId={() => 'menu-line'} />]
+  rest.forEach((l, i) => {
+    // A line that switches something shows a tick while it is on; one that goes somewhere, an arrow.
+    const switches = l.switches
+    lines.push(
+      <ChoiceRow
+        key={l.label + '/' + i}
+        text={l.label}
+        selected={false}
+        onClick={l.run}
+        icon={l.icon}
+        iconOn={l.on}
+        toggle={switches ? l.on : null}
+        opens={!switches}
+        value={l.opens && l.on ? t('on') : null}
+        testId="menu-line"
+      />,
+    )
+  })
+  if (next !== null) lines.push(panelHeading(t('popup_after')), <AfterLine key="after" p={next} />)
   return (
-    <SidePanel title={menu.title} onDone={p.onDone} subtitle={menu.subtitle} first={first} icon="LiveTv">
-      {menu.acts.map((l, i) => {
-        // A line that switches something shows a tick while it is on; one that goes somewhere, an arrow.
-        const switches = l.switches
-        return (
-          <ChoiceRow
-            key={l.label + '/' + i}
-            text={l.label}
-            selected={false}
-            onClick={l.run}
-            focus={i === 0 ? { requester: first } : undefined}
-            icon={l.icon}
-            iconOn={l.on}
-            toggle={switches ? l.on : null}
-            opens={!switches}
-            value={l.opens && l.on ? t('on') : null}
-            testId={'menu-line'}
-          />
-        )
-      })}
+    <SidePanel title={menu.title} onDone={p.onDone} subtitle={menu.subtitle} first={first} header={header}>
+      {lines}
     </SidePanel>
   )
 }

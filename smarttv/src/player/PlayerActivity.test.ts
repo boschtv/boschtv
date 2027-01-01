@@ -1115,7 +1115,8 @@ describe('sound and subtitles', () => {
     expect(a.ui.onlineResults.value!.map((it) => [it.language, it.files.length])).toEqual([['Dutch', 0], ['English', 2]])
     expect(a.ui.onlineTab.value).toBe(1)
     // The tab says the language: the line does not repeat it.
-    expect(a.ui.onlineResults.value![1]!.files.map((it) => it.label).sort()).toEqual(['Big.Film.A', 'Big.Film.B'])
+    expect(a.ui.onlineResults.value![1]!.files.map((it) => [it.label, it.detail])).toEqual([[t('best_match'), 'Big.Film.A'], [t('option_n', 2), 'Big.Film.B']])
+    expect(a.ui.onlineResults.value![1]!.files[0]!.badges).toContain('900×')
     expect(a.ui.onlineResults.value![1]!.files[0]!.detail).not.toContain('English')
   })
 

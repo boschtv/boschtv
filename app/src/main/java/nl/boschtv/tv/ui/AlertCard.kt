@@ -43,6 +43,7 @@ import coil.compose.AsyncImage
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.sport.Bout
 import nl.boschtv.tv.data.sport.Circuits
+import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.Face
 import nl.boschtv.tv.data.sport.Goal
 import nl.boschtv.tv.data.sport.Leagues
@@ -54,6 +55,7 @@ import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.SportTile
 import nl.boschtv.tv.data.sport.Team
+import nl.boschtv.tv.player.hm
 
 /* A match alert on screen, looking like the top of the match's own panel: as a card, or as one small line. */
 
@@ -76,7 +78,7 @@ internal fun alertWords(a: MatchAlerts.Alert): Pair<String, String> {
 }
 
 /** The darts match an evening is about, whose players are on the card. */
-private fun boutOf(e: SportEvent): Bout? = e.tournament?.takeIf { it.kind == SportKind.DARTS }?.featured(System.currentTimeMillis())?.takeIf { it.one != null && it.two != null }
+internal fun boutOf(e: SportEvent): Bout? = e.tournament?.takeIf { it.kind == SportKind.DARTS }?.featured(System.currentTimeMillis())?.takeIf { it.one != null && it.two != null }
 
 private fun about(e: SportEvent): String = boutOf(e)?.let { b -> b.sides.joinToString(" - ") { it.name } } ?: e.title
 
@@ -148,16 +150,42 @@ private fun Middle(what: String, score: Pair<String, String>?, home: Boolean?, m
 
 /** Both clubs in their own colours; when it is about one of them ([home]), the other one steps back. */
 @Composable
-private fun BoxScope.ClubsBehind(one: Team, two: Team, home: Boolean?) {
+private fun BoxScope.ClubsBehind(one: Team, two: Team, home: Boolean?, /** Their colours run out at the bottom, into what is under it. */ fades: Boolean = false) {
     val (left, right) = remember(one, two, home) { clubColours(one, two, home) }
-    Box(Modifier.fillMaxSize().halves(left, right, line = false))
-    if (home != false) FaintCrest(one, Modifier.align(Alignment.CenterStart).offset(x = (-58).dp))
-    if (home != true) FaintCrest(two, Modifier.align(Alignment.CenterEnd).offset(x = 58.dp))
+    Box(Modifier.fillMaxSize().then(if (fades) Modifier.fadesDown(0.45f) else Modifier)) {
+        Box(Modifier.fillMaxSize().halves(left, right, line = false))
+        if (home != false) FaintCrest(one, Modifier.align(Alignment.CenterStart).offset(x = (-58).dp))
+        if (home != true) FaintCrest(two, Modifier.align(Alignment.CenterEnd).offset(x = 58.dp))
+    }
     Club(one, home == false, Modifier.align(Alignment.CenterStart).padding(start = 10.dp))
     Club(two, home == true, Modifier.align(Alignment.CenterEnd).padding(end = 10.dp))
 }
 
-private fun clubColours(one: Team, two: Team, home: Boolean?): Pair<Color, Color> {
+/** The top of a panel about a match: both clubs on their own colours, with [large] (when it starts, or the score) and [line] between them. */
+@Composable
+internal fun ClubsHeader(one: Team, two: Team, large: String, line: String?, side: Dp = 18.dp) {
+    Box(Modifier.edgeToEdge(side).fillMaxWidth().padding(bottom = 6.dp).height(124.dp).clipToBounds()) {
+        ClubsBehind(one, two, null, fades = true)
+        Column(Modifier.align(Alignment.Center).width(140.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(large, style = small(30, FontWeight.Bold), color = Ink.Text, maxLines = 1)
+            if (!line.isNullOrBlank()) Text(line, style = small(12), color = Ink.Text.copy(alpha = 0.85f), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** When [e] starts; once it is on its score, unless scores are hidden. */
+@Composable
+internal fun startOrScore(e: SportEvent): String {
+    val one = e.home?.score
+    val two = e.away?.score
+    return when {
+        e.state == EventState.PRE || e.start > System.currentTimeMillis() -> hm(e.start)
+        one != null && two != null && Scores.visible(e) -> "$one – $two"
+        else -> stringResource(R.string.versus)
+    }
+}
+
+internal fun clubColours(one: Team, two: Team, home: Boolean?): Pair<Color, Color> {
     val (h, a) = SportTile.colours(one, two)
     return colourOf(if (home == false) SportTile.faded(h) else h) to colourOf(if (home == true) SportTile.faded(a) else a)
 }

@@ -392,30 +392,38 @@
 }
 
 .infoLines {
-  max-height: 438dp;
+  max-height: 464dp;
   overflow: hidden;
-  padding: 22dp;
+  padding: 0 18dp 20dp;
 }
 
 .infoLines > * + * {
   margin-top: 8dp;
 }
 
-/* fillMaxWidth().aspectRatio(16f / 9f).clip(12.dp) */
-.infoImage {
-  display: block;
-  width: 356dp;
-  height: 200dp;
-  border-radius: 12dp;
-  overflow: hidden;
+.infoText {
+  padding: 0 4dp;
+  font-size: 12sp;
+  android-lines: 16sp;
+  color: var(--ink-soft);
 }
 
-.infoLines > .stream {
-  margin-top: 22dp;
+/* FlowRow, 6 dp apart: each has its gap below and to its right. */
+.infoChips {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 6dp 0 0 4dp;
+}
+
+.infoChip {
+  margin: 0 6dp 6dp 0;
 }
 
 .infoRow {
   display: flex;
+  padding: 0 4dp;
+  font-size: 12sp;
+  line-height: 16sp;
 }
 
 .infoKey {
