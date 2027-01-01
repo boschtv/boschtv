@@ -190,7 +190,13 @@ export class LiveSport {
 
   /** The match again with its latest score and clock (today's list is refreshed once a minute). */
   async fresh(m: LiveSport.Match): Promise<LiveSport.Match> {
-    return (await this.today()).find((it) => it.event.id === m.event.id) ?? m
+    const known = (await this.today()).find((it) => it.event.id === m.event.id)
+    if (known !== undefined) return known
+    // Opened from the Stats page it need not be on any channel: then its league has the score.
+    const league = Leagues.of(m.event.league)
+    if (league === null || !LiveSport.hasStats(m.event) || m.event.state === EventState.DONE) return m
+    const event = (await this.matches(league)).find((it) => it.id === m.event.id)
+    return event === undefined ? m : new LiveSport.Match(event, m.versions, m.earlier, m.maybe)
   }
 
   /** Photos of darts players, by name. */

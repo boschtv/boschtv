@@ -83,7 +83,7 @@ function roundOf(l: League): SportEvent[] {
   return [-9, -3, -2, -1, 0, 1, 2, 4, 8, 15].filter((_, i) => i * 2 + 1 < rows.length).map((d, i) => {
     const start = day.getTime() + d * 24 * HOUR
     const state = d < 0 ? EventState.DONE : d === 0 ? EventState.LIVE : EventState.PRE
-    return new SportEvent(l.code + i, Sport.SOCCER, l.code, l.name, start, start + 2 * HOUR, state, d === 0 ? "61'" : '', team(i * 2, d > 0 ? null : 3 - (i % 3)), team(i * 2 + 1, d > 0 ? null : i % 2))
+    return new SportEvent(l.code + i, l.kind === SportKind.FOOTBALL ? Sport.SOCCER : Sport.OTHER, l.code, l.name, start, start + 2 * HOUR, state, d === 0 ? "61'" : '', team(i * 2, d > 0 ? null : 3 - (i % 3)), team(i * 2 + 1, d > 0 ? null : i % 2))
   })
 }
 
@@ -95,6 +95,8 @@ export const benches: Benches = {
       tables: async (l: League) => tablesOf(l),
       round: async (l: League) => roundOf(l),
       matches: async (l: League) => roundOf(l),
+      stats: async () => EspnParser.summary(fixture('summary-shots.json')),
+      game: async (m: LiveSport.Match) => Game.read(fixture(`summary-${m.event.league}.json`), Leagues.of(m.event.league)!.kind),
       worlds: async () => DartsParser.worlds(2027, quarters, now, now - 5 * 60_000),
       race: async () => new RaceBoard(all, EspnParser.f1Standings(fixture('f1-standings.json')), Date.now()),
       leaguesOf: async () => new Map(),

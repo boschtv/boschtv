@@ -58,6 +58,18 @@ describe('LiveSport', () => {
     expect(today.map((it) => it.event.id)).toEqual([arsenal.id])
   })
 
+  it('keeps the score of a match that is on no channel up to date', async () => {
+    const opened = events.find((it) => it.id !== arsenal.id && it.home !== null)!.copy({ state: EventState.LIVE, clock: "61'" })
+    const matches = vi.fn(async () => [opened.copy({ clock: "63'" })])
+    const { sport } = make({ espn: { matches } })
+    const now = await sport.fresh(new LiveSport.Match(opened, []))
+    expect(now.event.clock).toBe("63'")
+    expect(now.versions).toEqual([])
+    // What is over does not change any more, and is not asked for.
+    await sport.fresh(new LiveSport.Match(opened.copy({ state: EventState.DONE }), []))
+    expect(matches).toHaveBeenCalledTimes(1)
+  })
+
   it('reads the guide and the scoreboard once a minute', async () => {
     const { sport, espn, airings } = make()
     await sport.today(NOW)

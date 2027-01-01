@@ -49,6 +49,7 @@ import kotlinx.coroutines.delay
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.Follows
+import nl.boschtv.tv.data.sport.Game
 import nl.boschtv.tv.data.sport.League
 import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.Scores
@@ -109,8 +110,9 @@ internal fun LeaguePanel(league: League, facts: LeagueFacts?, group: Int?, mine:
     val lists = remember { LeagueTab.entries.associateWith { LazyListState() } }
     val list = lists.getValue(tab)
     val hiding by Scores.hide.collectAsState()
-    // A football match opens its own panel; elsewhere OK is only there to see a result that is hidden.
-    val picks = tab != LeagueTab.TABLE && (league.kind == SportKind.FOOTBALL || (tab == LeagueTab.RESULTS && hiding))
+    // A match with numbers opens its own panel; elsewhere OK is only there to see a result that is hidden.
+    val opens = league.kind == SportKind.FOOTBALL || Game.has(league.kind)
+    val picks = tab != LeagueTab.TABLE && (opens || (tab == LeagueTab.RESULTS && hiding))
     PanelOver({ if (match == null) onDone() else match = null }) {
         val open = match
         if (open != null) MatchPanel(LiveSport.Match(open, emptyList()), solid = true)
@@ -138,7 +140,7 @@ internal fun LeaguePanel(league: League, facts: LeagueFacts?, group: Int?, mine:
                             item(key = "$day") { MatchSection(dayName(events.first().start)) }
                             items(events, key = { it.id }) { e ->
                                 ScoreLine(e, picks, listOfNotNull(e.home, e.away).any { Follows.key(league.kind, it) in mine }, if (e.id == left) Modifier.focusRequester(line) else Modifier) {
-                                    if (league.kind == SportKind.FOOTBALL) { left = e.id; match = e } else Scores.toggle(e)
+                                    if (opens) { left = e.id; match = e } else Scores.toggle(e)
                                 }
                             }
                         }

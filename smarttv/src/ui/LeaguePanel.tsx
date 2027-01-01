@@ -1,6 +1,7 @@
 /** ui/LeaguePanel.kt: all of one league, its table, its results and what it plays next. */
 import { useRef, useState, type ReactNode } from 'react'
 import { Follows } from '../data/sport/Follows'
+import { Game } from '../data/sport/Game'
 import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, SportKind, type League, type SportEvent, type TableRow, type Team } from '../data/sport/Model'
 import { Scores } from '../data/sport/Scores'
@@ -86,8 +87,9 @@ export function LeaguePanel(p: { league: League; facts: LeagueFacts | null; grou
   const lists = useConst(() => ({ TABLE: new LazyListState(), RESULTS: new LazyListState(), COMING: new LazyListState() }))
   const list = lists[tab]
   const hiding = useFlow(Scores.hide)
-  // A football match opens its own panel; elsewhere OK is only there to see a result that is hidden.
-  const picks = tab !== 'TABLE' && (league.kind === SportKind.FOOTBALL || (tab === 'RESULTS' && hiding))
+  // A match with numbers opens its own panel; elsewhere OK is only there to see a result that is hidden.
+  const opens = league.kind === SportKind.FOOTBALL || Game.has(league.kind)
+  const picks = tab !== 'TABLE' && (opens || (tab === 'RESULTS' && hiding))
 
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
   const add = (key: string, size: number, node: ReactNode) => items.push({ key, size, node })
@@ -117,7 +119,7 @@ export function LeaguePanel(p: { league: League; facts: LeagueFacts | null; grou
             mine={mine.has(Follows.key(league.kind, e.home!)) || mine.has(Follows.key(league.kind, e.away!))}
             focus={e.id === left ? line : null}
             onClick={() => {
-              if (league.kind !== SportKind.FOOTBALL) return void Scores.toggle(e)
+              if (!opens) return void Scores.toggle(e)
               setLeft(e.id)
               setMatch(e)
             }}

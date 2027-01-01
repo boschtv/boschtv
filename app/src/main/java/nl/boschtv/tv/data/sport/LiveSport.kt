@@ -162,7 +162,12 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     suspend fun faces(names: Collection<String>): Map<String, Face> = runCatching { darts.faces(names) }.getOrDefault(emptyMap())
 
     /** The match again with its latest score and clock (today's list is refreshed once a minute). */
-    suspend fun fresh(m: Match): Match = today().firstOrNull { it.event.id == m.event.id } ?: m
+    suspend fun fresh(m: Match): Match {
+        today().firstOrNull { it.event.id == m.event.id }?.let { return it }
+        // Opened from the Stats page it need not be on any channel: then its league has the score.
+        val league = Leagues.of(m.event.league)?.takeIf { hasStats(m.event) && m.event.state != EventState.DONE } ?: return m
+        return matches(league).firstOrNull { it.id == m.event.id }?.let { m.copy(event = it) } ?: m
+    }
 
     /** The clubs of [league], to follow one. */
     suspend fun teams(league: League): List<Team> = runCatching { espn.teams(league) }.getOrDefault(emptyList())
