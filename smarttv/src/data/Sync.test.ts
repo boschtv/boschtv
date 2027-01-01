@@ -195,7 +195,7 @@ interface Fake {
   vodCats?: unknown[]
   seriesCats?: unknown[]
   liveCats?: unknown[]
-  vod?: unknown[] | string
+  vod?: unknown[] | string | Uint8Array
   series?: unknown[] | string
   live?: unknown[]
   /** Action that answers with a server error. */
@@ -234,14 +234,16 @@ function provider(f: Fake) {
       case 'get_live_streams': body = cur.live ?? []; break
       default: body = {}
     }
-    const text = typeof body === 'string' ? body : JSON.stringify(body)
+    const text = body instanceof Uint8Array ? '' : typeof body === 'string' ? body : JSON.stringify(body)
     // Between two titles, where a reader that only looks for whole ones notices nothing.
-    const bytes = new TextEncoder().encode(cur.cutOff === action ? text.slice(0, text.indexOf('},{') + 2) : text)
+    const bytes = body instanceof Uint8Array ? body : new TextEncoder().encode(cur.cutOff === action ? text.slice(0, text.indexOf('},{') + 2) : text)
     const size = cur.piece ?? bytes.length
+    // Piece by piece when asked for, as a provider does: the whole list at once would hold the app up.
+    let at = 0
     const stream = new ReadableStream<Uint8Array>({
-      start(c) {
-        for (let i = 0; i < bytes.length; i += size) c.enqueue(bytes.slice(i, i + size))
-        c.close()
+      pull(c) {
+        if (at < bytes.length) c.enqueue(bytes.slice(at, (at += size)))
+        else c.close()
       },
     })
     return new Response(stream, { status: 200 })
@@ -577,7 +579,8 @@ describe('a sync of 50,000 titles', () => {
       }),
     )
     const body = JSON.stringify(vod)
-    provider({ vod: body, piece: 64 * 1024 })
+    // Made ready beforehand: that is the provider's work, not the app's.
+    provider({ vod: new TextEncoder().encode(body), piece: 64 * 1024 })
     // How long the thread was held up at a time: a timer that should fire every few ms and shows when it did not.
     let last = Date.now()
     let worst = 0

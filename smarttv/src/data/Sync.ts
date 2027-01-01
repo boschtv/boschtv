@@ -654,6 +654,8 @@ export class SyncManager {
   private async partFilms(out: Map<string, Candidate>, names: ReadonlyMap<string, Candidate[]>): Promise<void> {
     const wrong = new WrongNumbers<Candidate>()
     const slice = new TimeSlicer(this.budget)
+    // The screen gets its turn between reading the list and this, and between this and what follows.
+    await slice.rest()
     const films = Array.from(out.values()).filter((c) => c.key.indexOf('m:t') === 0)
     const each = async (block: (c: Candidate, others: Candidate[]) => void): Promise<void> => {
       for (let i = 0; i < films.length; i++) {
@@ -665,6 +667,7 @@ export class SyncManager {
       }
     }
     await each((c, others) => wrong.suspect(c, others))
+    await slice.rest()
     if (!wrong.any) return
     await each((c) => wrong.see(c))
     const strays = wrong.found()
