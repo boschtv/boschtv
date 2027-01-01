@@ -413,6 +413,75 @@ describe('SyncManager', () => {
     expect([t.name, t.sourceId, t.tmdbAt]).toEqual(['Avengers: Doomsday', 1, 0])
   })
 
+  describe('a film that had the description and picture of the one listed under its number', () => {
+    const doomsday = { tmdb: '1003596' }
+    const encore = film(2, 'NL┃ Avengers: Endgame Encore (2026)', '1', { ...doomsday, stream_icon: 'http://p/encore.jpg', plot: 'Encore, says the list', backdrop_path: ['http://p/encore-list.jpg'] })
+    const key = 'm:t1003596'
+    const fromEncore = (db: Db) => db.catalog().setDetail(key, 'Encore, says its page', 'http://p/encore-page.jpg', 1, 10_860, 'Encore cast', 'Encore director', 'encore-trailer', 5)
+    const texts = async (db: Db) => {
+      const t = (await db.catalog().title(key))!
+      return [t.name, t.poster, t.pPlot, t.pBackdrop, t.dPlot, t.dBackdrop, t.actors, t.director, t.trailer, t.durationSecs, t.enriched, t.detailAt, t.tmdbAt]
+    }
+    const clean = (poster: string | null) => ['Avengers: Doomsday', poster, null, null, null, null, null, null, null, 0, 0, 0, 0]
+
+    it('loses them once it goes by its own name', async () => {
+      const { db, sync } = await setup()
+      provider({ vod: [encore] })
+      await sync.sync(src)
+      await fromEncore(db)
+      await db.catalog().setTmdb(key, '', null, 0, null, 'nl-NL', null, 0, '', '', '', 1)
+      provider({ vod: [film(1, 'NL┃ Avengers: Doomsday - 2026', '1', { ...doomsday, stream_icon: '' }), encore] })
+      await sync.sync(src)
+      expect(await texts(db)).toEqual(clean(null))
+    })
+
+    it('also when it kept its place in the list, and only the name changed', async () => {
+      const { db, sync } = await setup()
+      provider({ vod: [encore] })
+      await sync.sync(src)
+      await fromEncore(db)
+      await db.catalog().setTmdb(key, '', null, 0, null, 'nl-NL', null, 0, '', '', '', 1)
+      provider({ vod: [film(2, 'NL┃ Avengers: Doomsday - 2026', '1', doomsday)] })
+      await sync.sync(src)
+      expect(await texts(db)).toEqual(clean('http://img/2.jpg'))
+    })
+
+    it('loses them once after the update of the app, when the name was right already', async () => {
+      const { db, sync, prefs } = await setup()
+      provider({ vod: [film(1, 'NL┃ Avengers: Doomsday - 2026', '1', doomsday), encore, film(3, 'NL┃ Other (2020)', '1', { tmdb: '7' })] })
+      await sync.sync(src)
+      const wrong = async () => {
+        await fromEncore(db)
+        await db.catalog().setDetail('m:t7', 'Its own', null, 0, 60, null, null, null, 5)
+        await db.catalog().setTmdb(key, '', null, 0, null, 'nl-NL', null, 0, '', '', '', 1)
+      }
+      await wrong()
+      await prefs.markSynced(8)
+      await sync.sync(src)
+      expect(await texts(db)).toEqual(clean('http://img/1.jpg'))
+      expect((await db.catalog().title('m:t7'))!.dPlot).toBe('Its own')
+      // From then on what its page says stays.
+      await wrong()
+      await sync.sync(src)
+      expect((await db.catalog().title(key))!.dPlot).toBe('Encore, says its page')
+    })
+
+    it('keeps everything when only the writing of the name changed, and TMDB\'s answer always', async () => {
+      const { db, sync } = await setup()
+      provider({ vod: [film(1, 'NL┃ Spiderman: No Way Home (2021)', '1', { tmdb: '9' }), film(2, 'NL┃ Binnenstebuiten 2 (2024)', '1', { tmdb: '8' })] })
+      await sync.sync(src)
+      for (const k of ['m:t9', 'm:t8']) {
+        await db.catalog().setDetail(k, 'Page', null, 0, 60, null, null, null, 5)
+        await db.catalog().setTmdb(k, 'http://t/p.jpg', 'http://t/b.jpg', 0, 'TMDB', 'nl-NL', null, 90, '', '', '', 1)
+      }
+      provider({ vod: [film(1, 'NL┃ Spider-Man: No Way Home (2021)', '1', { tmdb: '9' }), film(2, 'NL┃ Inside Out 2 (2024)', '1', { tmdb: '8' })] })
+      await sync.sync(src)
+      const [a, b] = [(await db.catalog().title('m:t9'))!, (await db.catalog().title('m:t8'))!]
+      expect([a.name, a.dPlot, a.lPlot, a.tmdbAt]).toEqual(['Spider-Man: No Way Home', 'Page', 'TMDB', 1])
+      expect([b.name, b.dPlot, b.lPlot, b.tmdbAt]).toEqual(['Inside Out 2', null, 'TMDB', 1])
+    })
+  })
+
   it('writes nothing when the list is the same, and only what changed otherwise', async () => {
     const { db, sync, changes } = await setup()
     const p = provider({ vod: [film(1, 'NL┃ A (2000)', '1'), film(2, 'NL┃ B (2001)', '1')] })

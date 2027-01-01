@@ -98,8 +98,8 @@ export class CatalogDao {
   }
 
   /** An update that reads or writes texts. */
-  private updateText(key: string, change: (t: TitleEntity) => Partial<TitleEntity>): Promise<void> {
-    return this.db.texts.edit([key], (row, text) => {
+  private updateText(key: string | readonly string[], change: (t: TitleEntity) => Partial<TitleEntity>): Promise<void> {
+    return this.db.texts.edit(typeof key === 'string' ? [key] : key, (row, text) => {
       if (!row) return null
       const t = whole(row, text)
       const to = { ...t, ...change(t) }
@@ -165,6 +165,19 @@ export class CatalogDao {
     keys.forEach((k) => this.update(k, () => ({ tmdbAt: 0 })))
   }
 
+  /* UPDATE titles SET dPlot = NULL, dBackdrop = NULL, dGenres = 0, durationSecs = 0, actors = NULL, director = NULL, trailer = NULL,
+   *   enriched = 0, detailAt = 0, tmdbAt = CASE WHEN tBackdrop IS NULL THEN 0 ELSE tmdbAt END WHERE `key` IN (:keys) */
+  /**
+   * These go by the name of another title than before: what the provider's page said was about that other
+   * one. TMDB goes by the number, so its answer stays; only where it was refused for the name it is asked again.
+   */
+  async forgetDetail(keys: readonly string[]): Promise<void> {
+    await this.updateText(keys, (t) => ({
+      dPlot: null, dBackdrop: null, dGenres: 0, durationSecs: 0, actors: null, director: null, trailer: null,
+      enriched: 0, detailAt: 0, tmdbAt: t.tBackdrop === null ? 0 : t.tmdbAt,
+    }))
+  }
+
   // SELECT `key`, coreHash FROM titles
   /** What is stored, by fingerprint: what a catalog update compares against. */
   async hashes(): Promise<KeyHash[]> {
@@ -195,8 +208,8 @@ export class CatalogDao {
   }
 
   /** What [titles] says without the texts: nothing is read from disk for it. */
-  async known(keys: readonly string[]): Promise<Array<KnownTitle & { kind: number }>> {
-    return this.lites(keys).map((t) => ({ key: t.key, kind: t.kind, search: t.search, year: t.year }))
+  async known(keys: readonly string[]): Promise<Array<KnownTitle & { kind: number; name: string }>> {
+    return this.lites(keys).map((t) => ({ key: t.key, kind: t.kind, name: t.name, search: t.search, year: t.year }))
   }
 
   /*

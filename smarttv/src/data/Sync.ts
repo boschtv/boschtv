@@ -29,7 +29,13 @@ import { COPY, MAIN, SAME } from './Catalog'
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-export const CATALOG_FORMAT = 8
+export const CATALOG_FORMAT = 9
+
+/**
+ * Catalogs stored before this one can still have the description and picture of the film that was listed under
+ * another one's number ("Avengers: Doomsday" with those of "Avengers: Endgame Encore").
+ */
+const PARTED_CLEANLY = 9
 
 export class SyncIdle {
   readonly kind = 'idle'
@@ -449,6 +455,7 @@ export class SyncManager {
       stored.set(h.key, h.coreHash)
     }
     const seen = new Set<string>()
+    const cleanParted = (await this.prefs.catalogFormat()) < PARTED_CLEANLY
     // Titles stored under their TMDB number, by kind, name and year: a list that leaves the number out
     // (providers do, now and then) keeps them under the same key instead of making them new titles.
     const known = new Map<string, string>()
@@ -477,14 +484,14 @@ export class SyncManager {
     const movies = (await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, profile, known, languages, this.fetched(0.12, 0.5, 'step_movies'))) ?? this.keepStored(KIND_MOVIE, stored, seen)
     await this.complete(movies, KIND_MOVIE, stored)
     this.step(0.5, t('step_save_movies'))
-    changed += await this.store(movies, gen, stored, seen, (part) => this.within(0.5, 0.55, part, () => t('step_save_movies')))
+    changed += await this.store(movies, gen, stored, seen, cleanParted, (part) => this.within(0.5, 0.55, part, () => t('step_save_movies')))
 
     this.step(0.55, t('step_series'))
     const series = (await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, profile, known, languages, this.fetched(0.55, 0.82, 'step_series'))) ?? this.keepStored(KIND_SERIES, stored, seen)
     if (languages.size > 0) await this.prefs.saveLanguageCounts(languages)
     await this.complete(series, KIND_SERIES, stored)
     this.step(0.82, t('step_save_series'))
-    changed += await this.store(series, gen, stored, seen, (part) => this.within(0.82, 0.86, part, () => t('step_save_series')))
+    changed += await this.store(series, gen, stored, seen, cleanParted, (part) => this.within(0.82, 0.86, part, () => t('step_save_series')))
 
     this.step(0.86, t('step_channels'))
     const live = await this.syncChannels(src, liveCats.map((it) => it.id), liveInfo, gen, content, profile, this.fetched(0.86, 0.97, 'step_channels'))
@@ -736,11 +743,12 @@ export class SyncManager {
   }
 
   /**
-   * Writes the titles that are new or changed since [stored] and adds every key to [seen]. [onPart]: how much
-   * of it is done, 0 to 1.
+   * Writes the titles that are new or changed since [stored] and adds every key to [seen]. [cleanParted]: films
+   * another one was taken out of are written again without what was gathered for them. [onPart]: how much of it
+   * is done, 0 to 1.
    * @return how many were written.
    */
-  private async store(items: readonly Candidate[], gen: number, stored: ReadonlyMap<string, number>, seen: Set<string>, onPart: (part: number) => void): Promise<number> {
+  private async store(items: readonly Candidate[], gen: number, stored: ReadonlyMap<string, number>, seen: Set<string>, cleanParted: boolean, onPart: (part: number) => void): Promise<number> {
     const parted = new Set(items.filter((c) => c.parted).map((c) => c.key))
     let written = 0
     let chunk: TitleCore[] = []
@@ -754,13 +762,21 @@ export class SyncManager {
       // A first catalog has nothing older to compare with.
       const first = stored.size === 0
       const moved = first ? [] : await this.db.catalog().movedTitles(part.map((it) => it.key), part.map((it) => `${it.key}|${it.sourceId}`))
-      await this.db.catalog().upsertTitles(first ? part : await this.keepProviderArt(part))
+      // One that goes by the name of another title now: nothing gathered under the old name is about it.
+      const had = new Map(first ? [] : (await this.db.catalog().known(part.map((it) => it.key))).map((it) => [it.key, it.name] as const))
+      const other = new Set<string>()
+      for (const c of part) {
+        const name = had.get(c.key)
+        if (name !== undefined && ((cleanParted && parted.has(c.key)) || !Titles.sameTitle(c.name, [name]))) other.add(c.key)
+      }
+      await this.db.catalog().upsertTitles(first ? part : await this.keepProviderArt(part, other))
       if (moved.length > 0) {
         await this.db.catalog().deleteEpisodesOf(moved)
         await this.db.catalog().expireDetail(moved)
-        // It went by the other film's name until now, and TMDB's answer was refused for that.
-        await this.db.catalog().askTmdbAgain(moved.filter((key) => parted.has(key)))
       }
+      if (other.size > 0) await this.db.catalog().forgetDetail(Array.from(other))
+      // It went by the other film's name until now, and TMDB's answer was refused for that.
+      await this.db.catalog().askTmdbAgain(Array.from(other).concat(moved).filter((key) => parted.has(key)))
     }
     for (let i = 0; i < items.length; i++) {
       if (i % 256 === 0 && slice.due()) await slice.rest()
@@ -777,7 +793,7 @@ export class SyncManager {
       })
       const core = { ...core0, coreHash: fingerprint(core0) }
       seen.add(core.key)
-      if (stored.get(core.key) === core.coreHash) continue
+      if (stored.get(core.key) === core.coreHash && !(cleanParted && parted.has(core.key))) continue
       chunk.push(core)
       if (chunk.length === 400) {
         await write()
@@ -791,9 +807,10 @@ export class SyncManager {
   /**
    * A list that leaves out a title's poster, picture or description does not blank what an earlier list
    * gave. Its fingerprint stays the provider's own, so an unchanged title is still not written again.
+   * Not for [other]: what those had is another title's.
    */
-  private async keepProviderArt(chunk: TitleCore[]): Promise<TitleCore[]> {
-    const lacking = chunk.filter((it) => it.poster === null || isBlank(it.poster) || it.pBackdrop === null || it.pPlot === null).map((it) => it.key)
+  private async keepProviderArt(chunk: TitleCore[], other: ReadonlySet<string>): Promise<TitleCore[]> {
+    const lacking = chunk.filter((it) => !other.has(it.key)).filter((it) => it.poster === null || isBlank(it.poster) || it.pBackdrop === null || it.pPlot === null).map((it) => it.key)
     if (lacking.length === 0) return chunk
     const had = new Map((await this.db.catalog().providerArt(lacking)).map((it) => [it.key, it] as const))
     return chunk.map((c) => {
