@@ -256,7 +256,7 @@ export class MatchAlerts {
     this.job = job
   }
 
-  /** The clubs and drivers with alerts on. */
+  /** The competitions, clubs and drivers with alerts on. */
   private told(): Follow[] {
     return this.follows.value.filter((it) => it.alerts)
   }
@@ -287,7 +287,7 @@ export class MatchAlerts {
         const ch: LiveChannel = (m.versions.find((it) => it.start <= now && it.until > now) ?? m.best).channel
         // What you chose for the match itself goes before what you chose for its clubs.
         const own = keys.filter((it) => map.has(it))
-        const wanted = (own.length > 0 ? own : told.filter((it) => Follows.concerns(m.event, [it])).map((it) => MatchAlerts.followKey(it))).map((it) => this._choices.value.get(it) ?? new AlertChoice())
+        const wanted = (own.length > 0 ? own : Follows.closest(m.event, told).map((it) => MatchAlerts.followKey(it))).map((it) => this._choices.value.get(it) ?? new AlertChoice())
         MatchAlerts.changes(before, m.event).filter((it) => Scores.tells(m.event, it)).forEach((it) => {
           const how = AlertChoice.together(wanted, it)
           if (how !== null) this._alerts.emit(new MatchAlerts.Alert(m.event, it, m.unsure ? null : ch, !m.unsure, how.look, how.score))

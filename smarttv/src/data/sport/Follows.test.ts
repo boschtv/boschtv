@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Follows, follow, type Follow } from './Follows'
-import { EventState, F1Session, SessionKind, Sport, SportEvent, SportKind, Team } from './Model'
+import { EventState, F1Session, Leagues, SessionKind, Sport, SportEvent, SportKind, Team } from './Model'
 
 describe('FollowsTest', () => {
   const team = (id: string) => new Team(id, `Club ${id}`, `C${id}`, `C${id}`, [], null, null)
@@ -41,5 +41,32 @@ describe('FollowsTest', () => {
     const race = new SportEvent('r', Sport.F1, 'f1', '', 0, 1, EventState.PRE, '', null, null, new F1Session('GP', SessionKind.RACE, 0, 'Race', null, []))
     expect(Follows.concerns(race, [follow(1, Follows.driverKey('Max Verstappen'), 'Max Verstappen')])).toBe(true)
     expect(Follows.concerns(race, [follow(1, 'FOOTBALL:6', 'Club 6')])).toBe(false)
+  })
+
+  it('aWholeCompetition', () => {
+    const eredivisie = Leagues.toFollow.find((it) => it.code === 'ned.1')!
+    const whole = follow(1, Follows.leagueKey(eredivisie), 'Eredivisie')
+    const club = follow(1, 'FOOTBALL:6', 'Club 6')
+    expect(Follows.isLeague(whole)).toBe(true)
+    expect(Follows.isLeague(club)).toBe(false)
+    expect(Follows.leagueOf(whole)).toBe(eredivisie)
+    expect(Follows.sportOf(whole)).toBe(SportKind.FOOTBALL)
+    expect(Follows.concerns(match('a', '1', '2'), [whole])).toBe(true)
+    expect(Follows.concerns(match('a', '1', '2', EventState.PRE, 'nba'), [whole])).toBe(false)
+    // A club you follow goes first, then its competition, then the rest; what is over does not.
+    const all = [match('nba', '1', '2', EventState.PRE, 'nba'), match('over', '3', '4', EventState.DONE), match('b', '3', '4'), match('c', '5', '6')]
+    expect(Follows.first(all, [whole, club], (it) => it).map((it) => it.id)).toEqual(['c', 'b', 'nba', 'over'])
+    // What was chosen for the club goes before what was chosen for the competition.
+    expect(Follows.closest(all[3]!, [whole, club])).toEqual([club])
+    expect(Follows.closest(all[2]!, [whole, club])).toEqual([whole])
+    expect(Follows.closest(all[0]!, [whole, club])).toEqual([])
+  })
+
+  it('logosOfCompetitions', () => {
+    const eredivisie = Leagues.of('ned.1')!
+    expect(eredivisie.logo(true)).toContain('/soccer/500-dark/11.png')
+    expect(eredivisie.logo(false)).toContain('/soccer/500/11.png')
+    expect(Leagues.of('rugby.worldcup')!.logo(true)).toBeNull()
+    expect(Leagues.of('pdc')).toBeNull()
   })
 })

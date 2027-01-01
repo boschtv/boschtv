@@ -82,18 +82,17 @@ private enum class DartsTab { CHANNELS, OVERVIEW, SETS, DRAW, AVERAGES }
 /**
  * A darts tournament: one match large at the top, and under it how both got there, the sets, the draw and the best
  * averages. Another match, from the draw or a list, takes its place there. From the tile ([channels]) the first tab has
- * the channels it is on. Everything that gives a result away stays hidden until you ask for it.
+ * the channels it is on. Results always show here, also with the scores hidden: who opens it wants to see them.
  */
 @Composable
 fun DartsPanel(match: LiveSport.Match, t: Tournament, session: Session?, channels: Boolean, onPick: (LiveSport.Version) -> Unit) {
     val c = rememberContainer()
     val versions = if (channels) match.versions else emptyList()
-    var shown by remember { mutableStateOf(false) }
     // The match picked by who play it: read again every minute, it is another object each time.
     var picked by remember { mutableStateOf<Set<String>?>(null) }
     val all = t.bracket + t.sessions.flatMap { it.bouts }
     val bout = picked?.let { names -> all.firstOrNull { b -> b.sides.map { it.name }.toSet() == names } } ?: t.opening(session)
-    val result = shown && bout != null && bout.state != EventState.PRE && bout.one?.score != null && bout.two?.score != null
+    val result = bout != null && bout.state != EventState.PRE && bout.one?.score != null && bout.two?.score != null
 
     val tabs = buildList {
         if (versions.isNotEmpty()) add(DartsTab.CHANNELS to stringResource(R.string.channels))
@@ -109,29 +108,21 @@ fun DartsPanel(match: LiveSport.Match, t: Tournament, session: Session?, channel
     val first = remember { FocusRequester() }
     val chip = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { (if (versions.isNotEmpty()) first else chip).requestFocus() } }
-    // Back to the tabs after something that changes what is under them.
+    // Back to the tabs after choosing another match.
     var again by remember { mutableIntStateOf(0) }
 
-    val photos = (bout?.sides.orEmpty() + if (shown) t.bracket.flatMap { it.sides } else emptyList()).map { it.name }.distinct()
+    val photos = (bout?.sides.orEmpty() + t.bracket.flatMap { it.sides }).map { it.name }.distinct()
     var faces by remember { mutableStateOf(emptyMap<String, Face>()) }
     LaunchedEffect(photos, t) { faces = faces + c.sport.faces(photos) }
 
-    val list = remember(tab, picked, shown) { LazyListState() }
+    val list = remember(tab, picked) { LazyListState() }
     LaunchedEffect(again) { if (again > 0) { delay(40); runCatching { chip.requestFocus() }; list.scrollToItem(0) } }
-    var onSwitch by remember { mutableStateOf(false) }
+    var onTabs by remember { mutableStateOf(false) }
     fun open(b: Bout) { picked = b.sides.map { it.name }.toSet(); wanted = DartsTab.OVERVIEW; again++ }
-    val switch: LazyListScope.() -> Unit = {
-        item(key = "results") {
-            Box(Modifier.padding(horizontal = 12.dp).padding(top = 8.dp)) {
-                ChoiceRow(stringResource(R.string.results_show), false, { shown = !shown; if (tab != DartsTab.CHANNELS) again++ },
-                    Modifier.onFocusChanged { onSwitch = it.hasFocus }, icon = Sym.Trophy.vector(), toggle = shown, detail = if (shown) null else stringResource(R.string.results_hidden))
-            }
-        }
-    }
 
-    Column(Modifier.floatingPanel(460.dp).fillMaxHeight().readsOn(list) { onSwitch && tab != DartsTab.CHANNELS && tab != DartsTab.DRAW }) {
-        if (tab == DartsTab.DRAW || tab == DartsTab.AVERAGES || bout == null) SlimHeader(match, t) else MatchHeader(t, bout, result, shown, faces)
-        if (tabs.size > 1) PanelTabs(tabs, tab, chip) { wanted = it }
+    Column(Modifier.floatingPanel(460.dp).fillMaxHeight().readsOn(list) { onTabs }) {
+        if (tab == DartsTab.DRAW || tab == DartsTab.AVERAGES || bout == null) SlimHeader(match, t) else MatchHeader(t, bout, result, faces)
+        if (tabs.size > 1) PanelTabs(tabs, tab, chip, { onTabs = it }) { wanted = it }
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = 10.dp, top = if (tabs.size > 1) 0.dp else 10.dp)) {
             when (tab) {
                 DartsTab.CHANNELS -> {
@@ -143,27 +134,20 @@ fun DartsPanel(match: LiveSport.Match, t: Tournament, session: Session?, channel
                             }
                         }
                     }
-                    if (t.known) switch()
-                    session(t, session, shown, ::open)
+                    session(t, session, ::open)
                 }
-                DartsTab.OVERVIEW -> when {
-                    !shown -> { switch(); session(t, session, false, ::open) }
-                    else -> { overview(t, bout, result, session, ::open); switch() }
-                }
-                DartsTab.SETS -> { sets(bout!!); switch() }
-                DartsTab.DRAW -> if (shown) { draw(t, session, faces, ::open); switch() } else { switch(); session(t, session, false, ::open) }
+                DartsTab.OVERVIEW -> overview(t, bout, result, session, ::open)
+                DartsTab.SETS -> sets(bout!!)
+                DartsTab.DRAW -> draw(t, session, faces, ::open)
                 DartsTab.AVERAGES -> {
-                    if (shown) {
-                        val averages = t.averages.take(16)
-                        item { MatchSection(stringResource(R.string.tournament_averages), stringResource(R.string.darts_three)) }
-                        for ((i, p) in averages.withIndex()) item { Box(Modifier.padding(horizontal = 10.dp)) { AverageLine(i + 1, p.name, p.average, averages.first().average) } }
-                    }
-                    switch()
+                    val averages = t.averages.take(16)
+                    item { MatchSection(stringResource(R.string.tournament_averages), stringResource(R.string.darts_three)) }
+                    for ((i, p) in averages.withIndex()) item { Box(Modifier.padding(horizontal = 10.dp)) { AverageLine(i + 1, p.name, p.average, averages.first().average) } }
                 }
             }
         }
         if (t.known) PanelFoot(footer(t, when (tab) {
-            DartsTab.DRAW -> if (shown) t.bracket.flatMap { it.sides } else emptyList()
+            DartsTab.DRAW -> t.bracket.flatMap { it.sides }
             DartsTab.AVERAGES -> emptyList()
             else -> bout?.sides.orEmpty()
         }.mapNotNull { faces[it.name] }))
@@ -179,11 +163,11 @@ private fun footer(t: Tournament, faces: List<Face>): String = listOfNotNull(
 ).joinToString(" · ")
 
 /** What is played in this session and who meet after it. */
-private fun LazyListScope.session(t: Tournament, s: Session?, shown: Boolean, onOpen: (Bout) -> Unit) {
+private fun LazyListScope.session(t: Tournament, s: Session?, onOpen: (Bout) -> Unit) {
     val bouts = s?.bouts.orEmpty().sortedBy { b -> if (b.state == EventState.LIVE) 0 else if (b.state == EventState.PRE) 1 else 2 }
     if (bouts.isNotEmpty()) {
         item { MatchSection(stringResource(R.string.tournament_session)) }
-        cards { bouts(bouts, shown, false, s, t, onOpen) }
+        cards { bouts(bouts, true, false, s, t, onOpen) }
     }
     val ahead = t.sessions.filter { it.start > (s?.start ?: 0) }.flatMap { it.bouts }.filter { it.sides.size == 2 }
     if (ahead.isNotEmpty()) {
@@ -220,7 +204,7 @@ private val HeaderGreen = Brush.linearGradient(listOf(Color(0xFF0D5A41), Color(0
 private fun dayOf(ms: Long): String = DateTimeFormatter.ofPattern("d MMM", AppLanguage.locale).format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 
 @Composable
-private fun MatchHeader(t: Tournament, b: Bout, result: Boolean, shown: Boolean, faces: Map<String, Face>) {
+private fun MatchHeader(t: Tournament, b: Bout, result: Boolean, faces: Map<String, Face>) {
     val one = b.one ?: return
     val two = b.two ?: return
     Box(Modifier.fillMaxWidth().height(136.dp).background(HeaderGreen)) {
@@ -234,17 +218,17 @@ private fun MatchHeader(t: Tournament, b: Bout, result: Boolean, shown: Boolean,
                 // A score that people type in during the match: as of when.
                 result && b.state == EventState.LIVE -> t.updated?.let { stringResource(R.string.updated_at, dayTime(it)) }
                 b.state == EventState.PRE && b.start > 0 -> if (b.id.startsWith("draw.")) dayOf(b.start) else startText(t, b, full = true)
-                b.state == EventState.DONE && !shown -> stringResource(R.string.race_done)
+                b.state == EventState.DONE && !result -> stringResource(R.string.race_done)
                 else -> null
             }))
     }
 }
 
-/** A player at their side of the header: the photo fades out to the middle, the name over its dark foot. */
+/** A player's photo, fading out to the middle; without one their initials. [foot]: dark at the bottom, for a name over it. */
 @Composable
-private fun BoxScope.HeaderSide(s: Side, face: Face?, right: Boolean, lost: Boolean, t: Tournament) {
-    val fade = if (right) listOf(Color.Black, Color.Transparent) .asReversed() else listOf(Color.Black, Color.Transparent)
-    Box(Modifier.align(if (right) Alignment.CenterEnd else Alignment.CenterStart).width(138.dp).fillMaxHeight()
+internal fun PlayerPhoto(s: Side, face: Face?, right: Boolean, lost: Boolean, modifier: Modifier, foot: Boolean = true) {
+    val fade = if (right) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent)
+    Box(modifier
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = if (lost) 0.6f else 1f }
         .drawWithContent {
             drawContent()
@@ -253,8 +237,14 @@ private fun BoxScope.HeaderSide(s: Side, face: Face?, right: Boolean, lost: Bool
         }) {
         if (face != null) AsyncImage(face.url, s.name, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -0.76f), modifier = Modifier.fillMaxSize())
         else Text(initials(s.name), style = small(52, FontWeight.Bold), color = Color.White.copy(alpha = 0.16f), maxLines = 1, modifier = Modifier.align(Alignment.Center).padding(bottom = 18.dp))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.54f to Color.Transparent, 1f to Color(0xE0100A1A))))
+        if (foot) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.54f to Color.Transparent, 1f to Color(0xE0100A1A))))
     }
+}
+
+/** A player at their side of the header: the photo, and the name over its dark foot. */
+@Composable
+private fun BoxScope.HeaderSide(s: Side, face: Face?, right: Boolean, lost: Boolean, t: Tournament) {
+    PlayerPhoto(s, face, right, lost, Modifier.align(if (right) Alignment.CenterEnd else Alignment.CenterStart).width(138.dp).fillMaxHeight())
     Column(Modifier.align(if (right) Alignment.BottomEnd else Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 10.dp).width(150.dp), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
         Text(s.last, style = small(14, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val seed = s.seed
@@ -285,7 +275,7 @@ private fun stageOne(b: Bout): String = when (b.stage) {
 private fun LazyListScope.overview(t: Tournament, b: Bout?, result: Boolean, session: Session?, onOpen: (Bout) -> Unit) {
     val one = b?.one
     val two = b?.two
-    if (b == null || one == null || two == null) return session(t, session, true, onOpen)
+    if (b == null || one == null || two == null) return session(t, session, onOpen)
     val a = t.run(one.name, b)
     val z = t.run(two.name, b)
     if (result) {
@@ -391,7 +381,7 @@ private fun LazyListScope.sets(b: Bout) {
 
 /** The draw from the last eight on, and under it the rounds before. */
 private fun LazyListScope.draw(t: Tournament, session: Session?, faces: Map<String, Face>, onOpen: (Bout) -> Unit) {
-    if (t.bracket.isNotEmpty()) item { Bracket(t.bracket, faces, onOpen) } else session(t, session, true, onOpen)
+    if (t.bracket.isNotEmpty()) item { Bracket(t.bracket, faces, onOpen) } else session(t, session, onOpen)
     val drawn = t.bracket.map { b -> b.sides.map { it.name }.toSet() }.toSet()
     for ((stage, all) in t.rounds.asReversed()) {
         val done = all.filter { b -> b.state == EventState.DONE && b.sides.size == 2 && b.sides.map { it.name }.toSet() !in drawn && (t.bracket.isNotEmpty() || session?.bouts?.none { it.id == b.id } != false) }

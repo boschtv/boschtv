@@ -198,4 +198,17 @@ describe('MatchFinderTest', () => {
     expect(await MatchFinder.inTurns(cl, shows, 'nl', [])).toEqual(whole)
     expect(whole.size).toBeGreaterThan(0)
   })
+
+  it('alertsOnlyForWhatCanBeLive', () => {
+    const start = at('2026-12-09T19:00:00Z')
+    expect(MatchFinder.mayBeLive('Ajax - PSV', null, 'Sport|Voetbal', start, start + 120 * 60_000), 'Ajax - PSV |  | 120').toBe(true)
+    expect(MatchFinder.mayBeLive('Ajax vs. PSV', null, 'Sport|Voetbal', start, start + 120 * 60_000), 'Ajax vs. PSV |  | 120').toBe(true)
+    expect(MatchFinder.mayBeLive('Formule 1: GP van Abu Dhabi, Race', null, 'Sport|Voetbal', start, start + 120 * 60_000), 'Formule 1: GP van Abu Dhabi, Race |  | 120').toBe(true)
+    expect(MatchFinder.mayBeLive('Ajax - PSV', null, 'Sport|Voetbal', start, start + 30 * 60_000), 'Ajax - PSV |  | 30').toBe(false)
+    expect(MatchFinder.mayBeLive('Ajax - PSV', 'Samenvatting', 'Sport|Voetbal', start, start + 120 * 60_000), 'Ajax - PSV | Samenvatting | 120').toBe(false)
+    expect(MatchFinder.mayBeLive('Ajax - PSV (rerun)', null, 'Sport|Voetbal', start, start + 120 * 60_000), 'Ajax - PSV (rerun) |  | 120').toBe(false)
+    expect(MatchFinder.mayBeLive('Ajax - PSV 2019', null, 'Sport|Voetbal', start, start + 120 * 60_000), 'Ajax - PSV 2019 |  | 120').toBe(false)
+    expect(MatchFinder.mayBeLive('Ajax - PSV 2026', null, 'Sport|Voetbal', start, start + 120 * 60_000), 'Ajax - PSV 2026 |  | 120').toBe(true)
+    expect(MatchFinder.mayBeLive('Studio Sport', null, 'Sport|Voetbal', start, start + 120 * 60_000), 'Studio Sport |  | 120').toBe(false)
+  })
 })

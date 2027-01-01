@@ -64,6 +64,13 @@ object MatchFinder {
         "redzone", "red zone",
     )
 
+    /** What guides write with a match shown again. */
+    private val againWords = listOf("rerun", "repeat", "rediffusion", "redifusion", "repeticion", "wdh", "as live", "delayed", "relive", "throwback")
+
+    private val sides = Regex("""\s(-|–|vs\.?|v)\s""")
+    private val races = Regex("""(?i)\b(race|grand prix|gp)\b""")
+    private val years = Regex("""\b((?:19|20)\d\d)\b""")
+
     private val notTheMatchCategories = listOf("talk", "documenta", "doku", "nieuws", "news", "radio", "portrat")
 
     private val f1Names = listOf(
@@ -191,6 +198,22 @@ object MatchFinder {
     private fun inTime(e: SportEvent, item: GuideItem) =
         if (e.tournament == null) onTime(e, item)
         else minOf(item.stop, e.end) - maxOf(item.start, e.start) >= 30 * MIN && item.start >= e.start - 90 * MIN
+
+    /** Whether a title names the two sides of a match ("Ajax - PSV"). */
+    fun twoSides(title: String): Boolean = sides.containsMatchIn(title)
+
+    /**
+     * Whether a sport programme can be the match or race itself, live: it names two sides or a race, lasts long
+     * enough, and is no summary, talk show, match shown again or match of years ago. What alerts can be had for.
+     */
+    fun mayBeLive(title: String, subtitle: String?, categories: String?, start: Long, stop: Long): Boolean {
+        val match = twoSides(title)
+        if (!match && !races.containsMatchIn(title) || (stop - start) / MIN < if (match) 40 else 30) return false
+        val p = Programme(GuideItem("", "", null, start, stop, title, subtitle, null, categories?.replace('|', ' ')))
+        val year = java.time.Instant.ofEpochMilli(start).atZone(java.time.ZoneId.systemDefault()).year
+        val named = years.findAll(title).maxOfOrNull { it.value.toInt() }
+        return p.aboutTheMatch && againWords.none(p::has) && (named == null || named >= year - 1)
+    }
 
     /**
      * Played matches that the guide shows again later: each programme with the match it is, when it began at

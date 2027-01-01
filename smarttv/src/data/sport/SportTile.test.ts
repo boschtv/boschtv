@@ -105,3 +105,10 @@ describe('SportTileTest', () => {
     expect(SportTile.colours(null, team('9ca0a3'))).toEqual(['#2b3350', '#1f2540'])
   })
 })
+
+describe('faded', () => {
+  it('goes into the night blue of the app', () => {
+    expect(SportTile.faded('#0a0a24')).toBe('#0a0a24')
+    expect(SportTile.faded('#ff0000')).toBe('#600717')
+  })
+})

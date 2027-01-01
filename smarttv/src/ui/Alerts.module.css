@@ -35,28 +35,6 @@
   background: rgba(10, 10, 36, 0.92);
 }
 
-/* AlertLine: padding(16.dp).widthIn(max = 560.dp).clip(8.dp).background(Ink.Bg 0.88).padding(12.dp, 5.dp), 10 dp between */
-.small {
-  box-sizing: border-box;
-  margin: 16dp;
-  max-width: 560dp;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  padding: 5dp 12dp;
-  border-radius: 8dp;
-  background: rgba(10, 10, 36, 0.88);
-}
-
-.small > * {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.small > * + * {
-  margin-left: 10dp;
-}
-
 /* 36 x 22 dp, Fit; 10 dp to what follows. */
 .logo {
   width: 36dp;

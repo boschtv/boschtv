@@ -140,13 +140,16 @@ function WideCrest({ team, at }: { team: Team; at: number }): JSX.Element {
 /** The line between two clubs. */
 const HALVES = 'rgba(255, 255, 255, 0.35)'
 
+/** Two halves behind what is in front, leaning over a little. [line]: a light one between them. */
+export const halves = (left: string, right: string, line: boolean = true): string =>
+  `linear-gradient(102deg, ${left} 0%, ${left} 49.6%, ${line ? HALVES : left} 49.7%, ${line ? HALVES : right} 50.2%, ${right} 50.3%, ${right} 100%)`
+
 /** Each club's half in its own colour, with its crest: large, and once more faint behind it. */
 function ClubsArt(p: { home: Team; away: Team }): JSX.Element {
   const { home, away } = p
   const [left, right] = SportTile.colours(home, away)
   return (
-    // The line between the halves leans over a little.
-    <div className={css.art} data-testid="art-clubs" style={{ background: `linear-gradient(102deg, ${left} 0%, ${left} 49.6%, ${HALVES} 49.7%, ${HALVES} 50.2%, ${right} 50.3%, ${right} 100%)` }}>
+    <div className={css.art} data-testid="art-clubs" style={{ background: halves(left, right) }}>
       {home.logo !== null ? <div className={css.faint + ' ' + css.faintLeft}><Image src={home.logo} scale="fit" className={css.faintPicture} /></div> : null}
       {away.logo !== null ? <div className={css.faint + ' ' + css.faintRight}><Image src={away.logo} scale="fit" className={css.faintPicture} /></div> : null}
       <TileCrest team={home} className={css.crestLeft} />
@@ -262,7 +265,7 @@ export function SportScore(p: { m: LiveSport.Match; clock: boolean; raised: bool
   )
 }
 
-function look(kind: SportKind): string {
+export function look(kind: SportKind): string {
   const [a, b] = SportTile.look(kind)
   return `linear-gradient(120deg, ${a}, ${b})`
 }

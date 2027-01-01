@@ -1,6 +1,7 @@
 package nl.boschtv.tv.data.sport
 
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * How a sport tile looks when the guide has no picture for it: the two clubs in their own colours, or the
@@ -77,6 +78,13 @@ object SportTile {
         val h = listOfNotNull(hsl(home?.color), hsl(home?.alternateColor)).firstOrNull(::usable)
         val a = listOfNotNull(hsl(away?.color), hsl(away?.alternateColor)).firstOrNull { usable(it) && (h == null || apart(h[0], it[0]) >= 0.07) }
         return (h?.let { hex(it[0], minOf(it[1], 0.8), 0.27) } ?: "#2b3350") to (a?.let { hex(it[0], minOf(it[1], 0.8), 0.24) } ?: "#1f2540")
+    }
+
+    /** [colour] as good as gone in the night blue of the app: the side that did not score. */
+    fun faded(colour: String): String {
+        val c = colour.removePrefix("#").toInt(16)
+        fun mix(shift: Int, night: Int) = ((c shr shift and 0xff) * 0.35 + night * 0.65).roundToInt()
+        return "#" + listOf(mix(16, 0x0a), mix(8, 0x0a), mix(0, 0x24)).joinToString("") { it.toString(16).padStart(2, '0') }
     }
 
     private fun usable(c: DoubleArray) = c[1] > 0.25 && c[2] < 0.93 && c[2] > 0.06

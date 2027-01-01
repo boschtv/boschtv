@@ -154,40 +154,46 @@ data class Standing(val rank: Int, val name: String, val abbreviation: String?, 
 
 data class F1Standings(val drivers: List<Standing>, val constructors: List<Standing>)
 
-/** A competition worth showing to a Dutch viewer. [path] is where ESPN keeps it ("rugby/180659"), for the sports that are not football. */
-data class League(val code: String, val name: String, val path: String = "", val kind: SportKind = SportKind.FOOTBALL, val minutes: Int = 120)
+/**
+ * A competition worth showing to a Dutch viewer. [path] is where ESPN keeps it ("rugby/180659"), for the sports that are
+ * not football. [art] is where its logo is, with % for the version; null for one without a logo that can be read.
+ */
+data class League(val code: String, val name: String, val path: String = "", val kind: SportKind = SportKind.FOOTBALL, val minutes: Int = 120, val art: String? = null) {
+    /** Its logo, small; [dark]: the version for a dark background. */
+    fun logo(dark: Boolean): String? = art?.let { "https://a.espncdn.com/combiner/i?img=/${it.replace("%", if (dark) "500-dark" else "500")}&w=96&h=96&transparent=true" }
+}
 
 object Leagues {
     /** Dutch first, then the European cups, the big five, and the national-team tournaments (empty when not on). */
     val soccer = listOf(
-        League("ned.1", "Eredivisie"),
-        League("ned.2", "Keuken Kampioen Divisie"),
-        League("ned.cup", "KNVB Beker"),
-        League("uefa.champions", "Champions League"),
-        League("uefa.europa", "Europa League"),
-        League("uefa.europa.conf", "Conference League"),
-        League("eng.1", "Premier League"),
-        League("esp.1", "LaLiga"),
-        League("ger.1", "Bundesliga"),
-        League("ita.1", "Serie A"),
-        League("fra.1", "Ligue 1"),
-        League("fifa.world", "World Cup"),
-        League("uefa.euro", "European Championship"),
-        League("uefa.nations", "Nations League"),
-        League("fifa.worldq.uefa", "World Cup qualifying"),
-        League("uefa.euroq", "Euro qualifying"),
-        League("uefa.super_cup", "UEFA Super Cup"),
-        League("fifa.friendly", "Friendly"),
+        League("ned.1", "Eredivisie", art = "i/leaguelogos/soccer/%/11.png"),
+        League("ned.2", "Keuken Kampioen Divisie", art = "i/leaguelogos/soccer/%/105.png"),
+        League("ned.cup", "KNVB Beker", art = "i/leaguelogos/soccer/%/2196.png"),
+        League("uefa.champions", "Champions League", art = "i/leaguelogos/soccer/%/2.png"),
+        League("uefa.europa", "Europa League", art = "i/leaguelogos/soccer/%/2310.png"),
+        League("uefa.europa.conf", "Conference League", art = "i/leaguelogos/soccer/%/20296.png"),
+        League("eng.1", "Premier League", art = "i/leaguelogos/soccer/%/23.png"),
+        League("esp.1", "LaLiga", art = "i/leaguelogos/soccer/%/15.png"),
+        League("ger.1", "Bundesliga", art = "i/leaguelogos/soccer/%/10.png"),
+        League("ita.1", "Serie A", art = "i/leaguelogos/soccer/%/12.png"),
+        League("fra.1", "Ligue 1", art = "i/leaguelogos/soccer/%/9.png"),
+        League("fifa.world", "World Cup", art = "i/leaguelogos/soccer/%/4.png"),
+        League("uefa.euro", "European Championship", art = "i/leaguelogos/soccer/%/74.png"),
+        League("uefa.nations", "Nations League", art = "i/leaguelogos/soccer/%/2395.png"),
+        League("fifa.worldq.uefa", "World Cup qualifying", art = "i/leaguelogos/soccer/%/67.png"),
+        League("uefa.euroq", "Euro qualifying", art = "i/leaguelogos/soccer/%/56.png"),
+        League("uefa.super_cup", "UEFA Super Cup", art = "i/leaguelogos/soccer/%/1272.png"),
+        League("fifa.friendly", "Friendly", art = "i/leaguelogos/soccer/%/53.png"),
     )
 
-    val f1 = League("f1", "Formula 1", kind = SportKind.MOTORSPORT)
+    val f1 = League("f1", "Formula 1", kind = SportKind.MOTORSPORT, art = "i/teamlogos/leagues/%/f1.png")
 
     /** The other team sports ESPN has with crests, colours and scores. [League.minutes] is about how long one takes on air. */
     val other = listOf(
-        League("nba", "NBA", "basketball/nba", SportKind.BASKETBALL, 150),
-        League("nfl", "NFL", "football/nfl", SportKind.AMERICAN_FOOTBALL, 200),
-        League("nhl", "NHL", "hockey/nhl", SportKind.ICE_HOCKEY, 160),
-        League("rugby.sixnations", "Six Nations", "rugby/180659", SportKind.RUGBY),
+        League("nba", "NBA", "basketball/nba", SportKind.BASKETBALL, 150, "i/teamlogos/leagues/%/nba.png"),
+        League("nfl", "NFL", "football/nfl", SportKind.AMERICAN_FOOTBALL, 200, "i/teamlogos/leagues/%/nfl.png"),
+        League("nhl", "NHL", "hockey/nhl", SportKind.ICE_HOCKEY, 160, "i/teamlogos/leagues/%/nhl.png"),
+        League("rugby.sixnations", "Six Nations", "rugby/180659", SportKind.RUGBY, art = "guid/3c68c9b2-7e7c-3a78-9f96-cb954d22809d/logos/default-dark.png"),
         League("rugby.worldcup", "Rugby World Cup", "rugby/164205", SportKind.RUGBY),
         League("rugby.championship", "The Rugby Championship", "rugby/244293", SportKind.RUGBY),
         League("rugby.test", "Rugby Test Match", "rugby/289234", SportKind.RUGBY),
@@ -197,8 +203,11 @@ object Leagues {
         League("rugby.top14", "Top 14", "rugby/270559", SportKind.RUGBY),
     )
 
-    /** Where a club to follow is picked from. Cups have no list of their own: their clubs are in these. */
-    val toFollow: List<League> = listOf(f1) + soccer.filter { it.code in setOf("ned.1", "ned.2", "eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.nations") } +
+    /** The competition with this [code] ([SportEvent.league]), when it is one of these. */
+    fun of(code: String): League? = (soccer + f1 + other).firstOrNull { it.code == code }
+
+    /** What can be followed whole, and where a club to follow is picked from. */
+    val toFollow: List<League> = listOf(f1) + soccer.filter { it.code in setOf("ned.1", "ned.2", "eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "ned.cup", "uefa.champions", "uefa.europa", "uefa.europa.conf", "uefa.nations") } +
         other.filter { it.code in setOf("nba", "nfl", "nhl", "rugby.sixnations", "rugby.prem", "rugby.top14") }
 
     val topFive = setOf("eng.1", "esp.1", "ger.1", "ita.1", "fra.1")

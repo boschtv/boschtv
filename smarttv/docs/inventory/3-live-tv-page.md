@@ -271,7 +271,9 @@ Source: Android app 2.31.0, `app/src/main/java/nl/boschtv/tv/`. File names below
 | A small line goes after 8 seconds and takes no buttons; "Only in Notifications" shows nothing over what you watch | AlertToast: AlertLine | same |
 | What an alert says: kick-off ("Kick-off · Home - Away" or "Started" for F1), every goal ("⚽ Goal Heracles · 23' Bakker", with the scorer when ESPN has it), red cards, "Half time", "Full time", and for a race its winner ("X wins") | alertText, MatchAlerts.changes | same |
 | The second line is the score ("AZ 1 – 0 STU") plus the channel when it is sure | alertText | same |
-| An alert shows as a card in the corner for 20 seconds, at the bottom right (top right over a film or series); logo, two lines, and an "OK Watch now" hint, or "OK Watch again" for a goal or card | AlertToast | same |
+| An alert shows as a card in the corner for 20 seconds, at the bottom right (top right over a film or series). On top the match: both clubs' colours with their crests, what happened and the score, with the other side dimmed for a goal or red card; darts has the two players, a race its winner and the track. Under it who, the competition with its logo and the channel, and an "OK Watch now" hint, or "OK Watch again" for a goal or card | AlertToast, AlertCard.kt | same |
+| A match that is a repeat has no bell and no alerts line: not when the guide says so, and not when the same match was on before | MatchFinder.mayBeLive, LiveSport.shownBefore | same |
+| A whole competition can be followed in "Your sports", with its own alerts. They cover its matches that your channels show; a club you follow goes before its competition | Follows.LEAGUE, MatchAlerts | storage |
 | OK on a goal/card alert fetches and plays that moment from catch-up; OK on another alert opens its channel; Back puts the card away; full-time alerts have no OK | alertKey, openNotice | same |
 | A goal ESPN counts before it names the scorer still alerts (from the score going up), with the side from whose score rose | MatchAlerts.changes | same |
 | Nothing alerts the first time a match is seen already under way; only changes while alerts are on | MatchAlerts.changes | same |
@@ -397,7 +399,7 @@ What the page asks of the video engine for the in-page preview:
 - Live search = 48 dp top padding, keyboard 300 dp wide, results list padding start 28 / end 48 dp, rows 8 dp apart, channel row 60 dp, programme row 64 dp, row logo box 52 x 32 dp, time column 170 dp (LiveSearch.kt).
 - Search start delay = 200 ms; channel now-line lookup = 250 ms; keyboard focus delay = 120 ms (LiveSearch.kt).
 - Search limits: 30 channels, 30 on now, 40 later, 30 again (LiveSearch.find); 40 rows per part in live search; word needs >= 2 letters.
-- Alert / reminder / replay cards = max 440 dp wide, 28 dp from the screen edge, Bg at 92% alpha, 10 dp corners, padding 14 x 9 dp; logo 36 x 22 dp; title titleSmall, line bodySmall; alert shows 20 s, reminder 60 s, failure 6 s (Alerts.kt, Reminders.kt:49).
+- Alert card = a picture of the match over a text part, see AlertCard.kt for its sizes. Reminder / replay cards = max 440 dp wide, 28 dp from the screen edge, Bg at 92% alpha, 10 dp corners, padding 14 x 9 dp; logo 36 x 22 dp; title titleSmall, line bodySmall; alert shows 20 s, reminder 60 s, failure 6 s (Alerts.kt, Reminders.kt:49).
 - OK hint chip = "OK" labelSmall on Text colour with Bg text colour, 4 dp corners, padding 7 x 2 dp (Alerts.kt: OkHint).
 - Match panel width = 460 dp, padding 24 x 22 dp, spacing 6 dp; moments panel 440 dp, padding 22 dp; stat bar = 4 dp, 4 dp gap, home share clamped 2% to 98%, away colour 0xFF6B7194 (MatchStats.kt, Moments.kt).
 - Moments pulse dot = 10 dp, alpha 0.3 to 1 over 600 ms (Alerts.kt:146).
@@ -413,7 +415,7 @@ What the page asks of the video engine for the in-page preview:
 - `data/sport/Tournament.kt`: one model for darts, tennis and fights: sessions, bouts, sides, the best averages. `Darts.kt` reads the World Darts Championship from Wikipedia (credit in the panel), `Espn.kt` tennis and UFC. Free sources, so a few minutes behind.
 - `FightNight.nights`: a boxing or kickboxing night only the guide knows is made of the channels that name the same two fighters. At least two channels at the same time, or a pay-per-view channel, and one of them has to say it is a fight. Such a night has channels and a time, and no results switch.
 - `EventChannels.kt`: pay-per-view channels carry the event in their own name, with a date. That name is read as a programme; on screen only the channel's own part stays ("PPV EVENT 2").
-- `ui/TournamentPanel.kt`: opens from the tile (with the channels on top) and from the button in the player's bar (without). Results start hidden every time.
+- `ui/TournamentPanel.kt`: opens from the tile (with the channels on top) and from the button in the player's bar (without). For tennis and fights the results start hidden every time, behind a switch; darts always shows them.
 - `ui/WeekendPanel.kt`: a Grand Prix: channels, cameras, earlier sessions with catch-up, standings.
 
 ## The darts panel
@@ -422,7 +424,7 @@ What the page asks of the video engine for the in-page preview:
 - Tabs: Channels (only from the tile, and first), Overview, Sets (only when the sets are known), Draw and Averages. Moving over a tab opens it. Up from the list goes to the tab that is open. Choosing a match anywhere opens it in Overview.
 - Darts has one stage: only the first match of a session has a time; the next says "After that", and "Up next" once the one before is over (`Tournament.before`).
 - Darts is green everywhere, after Paddy Power, whose name the worlds carry (`SportTile.look`); the two bar colours only tell the players apart.
-- Results start hidden every time: the header says "vs", and each tab shows the switch in place of results. After the switch the focus is back on the tab and the list at its top.
+- Results always show here, also with "Hide scores" on: who opens the panel wants to see them. The tiles and the alerts still follow that setting. Where a tab has nothing to select, the focus stays on the tab and Up and Down scroll the list. After choosing a match the focus is back on the tab and the list at its top.
 - `Tournament.kt`: `bracket` (the last eight, winners moved on by the score when the page is behind), `run` (a player's matches so far), `opening` (which match the panel starts with).
 - Photos come from Wikipedia, only free ones, and always with the maker and the licence at the bottom. Without a photo there are initials. "Updated" is when the page was last changed.
 
@@ -439,7 +441,7 @@ What the page asks of the video engine for the in-page preview:
 
 - The tile is called "Your sports": its first page chooses sports. The Live TV page shows only those sports (all of them with none chosen); the last tile of Sport today, "All sports", opens a row for every sport.
 - A club you follow is always shown, also when its sport is not chosen.
-- `data/sport/Follows.kt`, kept per profile. `ui/ClubsPanel.kt` opens from its tile next to "TV guide"; a match's menu and the star in the F1 standings follow as well. A followed club comes first in Sport today. Alerts are off until you switch them on for that club; then what to tell and how opens under it, as in the alerts panel.
+- `data/sport/Follows.kt`, kept per profile. `ui/ClubsPanel.kt` opens from its tile next to "TV guide"; a match's menu and the star in the F1 standings follow as well. A followed club comes first in Sport today. A page of clubs begins with "The whole competition", with its logo: that follows all of it. Alerts are off until you switch them on for that club or competition; then what to tell and how opens under it, as in the alerts panel.
 
 ## Hidden scores
 

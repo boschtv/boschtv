@@ -225,14 +225,22 @@ test('alert toast: every kind of alert, OK, Back, and it goes after 20 seconds',
   test.setTimeout(60_000)
   const errors: string[] = []
   await open(page, 'alert-toast', errors)
-  await expect(page.getByText('Keys 1-8')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Keys 0-9')).toBeVisible({ timeout: 20_000 })
   const toast = page.getByTestId('alert-toast')
   // The ball and the card are Noto pictures now (kit/Emoji), so the text starts after them.
-  const titles = ['Kick-off · Arsenal - Real Madrid', "Goal ARS · 23' Bukayo Saka", "58' Declan Rice", 'Half time', 'Full time', 'Max Verstappen wins']
-  for (let i = 0; i < titles.length; i++) {
+  const words = [['Kick-off', 'vs', 'Arsenal - Real Madrid'], ['Goal', '1–1', "23' Bukayo Saka"], ['Red card', '1–1', "58' Declan Rice"], ['Half time', '1–1'], ['Full time', '1–1'], ['Max Verstappen wins', 'Abu Dhabi Grand Prix']]
+  for (let i = 0; i < words.length; i++) {
     await page.keyboard.press(String(i + 1))
-    await expect(toast).toContainText(titles[i])
+    for (const it of words[i]) await expect(toast).toContainText(it)
+    await expect(toast.getByTestId('alert-clubs')).toHaveCount(i < 5 ? 1 : 0)
+    await page.waitForTimeout(700)
+    await page.screenshot({ path: SHOTS + 'toast-' + (i + 1) + '.png' })
   }
+  // An evening of darts: the two who play, not the clubs.
+  await page.keyboard.press('9')
+  await expect(toast).toContainText('Started')
+  await page.waitForTimeout(700)
+  await page.screenshot({ path: SHOTS + 'toast-darts.png' })
   await page.keyboard.press('2')
   await expect(toast.locator('img[src*="emoji/"]')).toHaveCount(1)
   await page.keyboard.press('3')
@@ -277,7 +285,7 @@ test('alert toast at the top, over a film', async ({ page }) => {
   await open(page, 'alert-toast', errors)
   await page.goto('/#bench/alert-toast?top=1')
   await page.reload()
-  await expect(page.getByText('Keys 1-8')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Keys 0-9')).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press('3')
   const b = await box(page, '[data-testid="alert-toast"]')
   expect(b.x + b.width).toBeCloseTo(1920 - 56, 0)
@@ -344,11 +352,14 @@ test('alerts for a race: its start and its winner, nothing about goals or the sc
 test('an alert as a small line: at the top, without the score, nothing to press, gone after 8 seconds', async ({ page }) => {
   const errors: string[] = []
   await open(page, 'alert-toast', errors)
-  await expect(page.getByText('Keys 1-8')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Keys 0-9')).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press('8')
   const line = page.getByTestId('alert-line')
-  await expect(line).toContainText("Goal ARS · 23' Bukayo Saka")
-  await expect(line).toContainText('Arsenal - Real Madrid')
+  await expect(line).toContainText('Goal')
+  await expect(line).toContainText("23' Bukayo Saka")
+  await expect(line).toContainText('vs')
+  await expect(line.locator('img[alt="Arsenal"]')).toHaveCount(1)
+  await page.waitForTimeout(700)
   await expect(line).not.toContainText('1 – 1')
   await expect(page.getByTestId('alert-toast')).toHaveCount(0)
   const b = await box(page, '[data-testid="alert-line"]')
@@ -361,6 +372,11 @@ test('an alert as a small line: at the top, without the score, nothing to press,
   await expect(line).toBeVisible()
   await page.waitForTimeout(8_500)
   await expect(line).toHaveCount(0)
+  // A race: its winner, without two sides.
+  await page.keyboard.press('0')
+  await expect(line).toContainText('Max Verstappen wins')
+  await page.waitForTimeout(700)
+  await page.screenshot({ path: SHOTS + 'alert-line-race.png' })
   expect(errors).toEqual([])
 })
 

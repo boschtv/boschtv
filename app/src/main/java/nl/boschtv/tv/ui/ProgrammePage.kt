@@ -82,14 +82,22 @@ fun ProgrammePage(
     }
     val snap by produceState<nl.boschtv.tv.data.LiveChannels.Snapshot?>(null) { value = c.live.snapshot() }
     // A match still to come or under way: alerts can be had for it. Today's by the scoreboard; one on another
-    // day by its airing (a sport programme named by its two sides, or a race), found on the scoreboard on its day.
+    // day by its airing (a sport programme that can be the match itself, or a race, and not one shown again), found
+    // on the scoreboard on its day.
     val sportAiring = nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.SPORT) && a.stop > System.currentTimeMillis()
     val match by produceState<nl.boschtv.tv.data.sport.SportEvent?>(null, a) {
         value = null
         if (!sportAiring) return@produceState
         value = runCatching { c.sport.onChannel(channel.family, (a.start + a.stop) / 2) }.getOrNull()?.event?.takeIf { it.state != nl.boschtv.tv.data.sport.EventState.DONE }
     }
-    val twoSides = sportAiring && (Regex("""\s(-|–|vs\.?|v)\s""").containsMatchIn(a.title) || Regex("""(?i)\b(race|grand prix|gp)\b""").containsMatchIn(a.title))
+    val mayBeLive by produceState(false, a) {
+        value = false
+        if (!sportAiring || !nl.boschtv.tv.data.sport.MatchFinder.mayBeLive(a.title, a.subtitle, a.categories, a.start, a.stop)) return@produceState
+        value = runCatching {
+            c.sport.onChannel(channel.family, (a.start + a.stop) / 2)?.event?.state != nl.boschtv.tv.data.sport.EventState.DONE &&
+                c.sport.repeatOn(channel.family, a.start, a.stop) == null && withContext(Dispatchers.IO) { !c.sport.shownBefore(a) }
+        }.getOrDefault(true)
+    }
     val isFilm = nl.boschtv.tv.core.GuideGenre.any(a.genres, nl.boschtv.tv.core.GuideGenre.FILM)
     // A film that is on just this once: the other films on now and in the next day, on channels you have.
     val moreFilms by produceState(emptyList<Airing>(), a.title, snap) {
@@ -154,7 +162,7 @@ fun ProgrammePage(
                     active = c.liveLibrary.isLater(saved, a))
                 when {
                     match != null -> AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(match!!), nl.boschtv.tv.data.sport.MatchAlerts.until(match!!), match, labelled = true, name = "${a.title} · ${channel.name} · ${nl.boschtv.tv.player.hm(a.start)}")
-                    twoSides && !aired -> AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(channel.family, a.start), a.stop + 3 * 3_600_000L, labelled = true, name = "${a.title} · ${channel.name} · ${nl.boschtv.tv.player.hm(a.start)}",
+                    mayBeLive && !aired -> AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(channel.family, a.start), a.stop + 3 * 3_600_000L, labelled = true, name = "${a.title} · ${channel.name} · ${nl.boschtv.tv.player.hm(a.start)}",
                         kind = nl.boschtv.tv.data.sport.SportTile.kindOf(a.categories?.split('|').orEmpty(), a.title))
                 }
                 IconAction(Sym.Star, stringResource(if (c.liveLibrary.isFollowed(saved, a.title)) R.string.unfollow else R.string.follow),

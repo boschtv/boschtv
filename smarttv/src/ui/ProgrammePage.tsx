@@ -12,6 +12,7 @@ import type { Airing } from '../data/db/Entities'
 import type { LiveSavedEntity } from '../data/db/LiveUser'
 import type { LiveChannel, Snapshot } from '../data/LiveChannels'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
+import { MatchFinder } from '../data/sport/MatchFinder'
 import { SportTile } from '../data/sport/SportTile'
 import { EventState, type SportEvent } from '../data/sport/Model'
 import type { FilmArt } from '../data/Trends'
@@ -36,8 +37,6 @@ import { format, t, Texts } from './Texts'
 import { Ink, alpha } from './Theme'
 import css from './ProgrammePage.module.css'
 
-const TWO_SIDES = /\s(-|–|vs\.?|v)\s/
-const RACE = /\b(race|grand prix|gp)\b/i
 
 /** What a programme's page shows and offers, the same on the TV and the phone (useProgramme). */
 export interface Programme {
@@ -62,7 +61,7 @@ export interface Programme {
   /** The match it is, when it is still to come or under way: alerts can be had for it. */
   readonly match: SportEvent | null
   /** A sport programme still to come named by its two sides (or a race). */
-  readonly twoSides: boolean
+  readonly mayBeLive: boolean
   /** Every other time it is on; empty when it is on just this once. */
   readonly again: Airing[]
   /** [again], or for a film on just this once the other films on in the coming day. */
@@ -100,7 +99,8 @@ export function useProgramme(ch: LiveChannel, airing: Airing, art?: FilmArt | nu
   const airings = useProduce<Airing[]>([], () => c.db.channels().airingsOf(a.title, Date.now(), 24), [a.title])
   const snap = useProduce<Snapshot | null>(null, () => c.live.snapshot(), [])
   // A match still to come or under way: alerts can be had for it. Today's by the scoreboard; one on another
-  // day by its airing (a sport programme named by its two sides, or a race), found on the scoreboard on its day.
+  // day by its airing (a sport programme that can be the match itself, or a race, and not one shown again), found
+  // on the scoreboard on its day.
   const sportAiring = GuideGenre.any(a.genres, GuideGenre.SPORT) && a.stop > Date.now()
   const match = useProduce<SportEvent | null>(
     null,
@@ -112,7 +112,21 @@ export function useProgramme(ch: LiveChannel, airing: Airing, art?: FilmArt | nu
     },
     [a],
   )
-  const twoSides = sportAiring && (TWO_SIDES.test(a.title) || RACE.test(a.title))
+  const mayBeLive = useProduce(
+    false,
+    async (_s, set) => {
+      set(false)
+      if (!sportAiring || !MatchFinder.mayBeLive(a.title, a.subtitle, a.categories, a.start, a.stop)) return false
+      const live = await orNull(
+        async () =>
+          (await c.sport.onChannel(channel.family, (a.start + a.stop) / 2))?.event.state !== EventState.DONE &&
+          (await c.sport.repeatOn(channel.family, a.start, a.stop)) == null &&
+          !(await c.sport.shownBefore(a)),
+      )
+      return live ?? true
+    },
+    [a],
+  )
   const isFilm = GuideGenre.any(a.genres, GuideGenre.FILM)
   // A film that is on just this once: the other films on now and in the next day, on channels you have.
   const moreFilms = useProduce<Airing[]>(
@@ -154,7 +168,7 @@ export function useProgramme(ch: LiveChannel, airing: Airing, art?: FilmArt | nu
     isFollowed: c.liveLibrary.isFollowed(saved, a.title),
     mine,
     match,
-    twoSides,
+    mayBeLive,
     again,
     others: again.length > 0 ? again : moreFilms,
     snap,
@@ -185,7 +199,7 @@ export function ProgrammePage(p: {
   const c = useContainer()
   const scope = useScope()
   const g = useProgramme(p.ch, p.airing, p.art)
-  const { channel, a, live, aired, inArchive, noArchive, gone, reminded, isLater, isFollowed, mine, match, twoSides, again, others, snap, picture, plot } = g
+  const { channel, a, live, aired, inArchive, noArchive, gone, reminded, isLater, isFollowed, mine, match, mayBeLive, again, others, snap, picture, plot } = g
   const setShown = ([och, oa]: [LiveChannel, Airing]) => g.show(och, oa)
   const note = noArchive || gone
   const now = Date.now()
@@ -257,7 +271,7 @@ export function ProgrammePage(p: {
           ) : null}
           {match != null ? (
             <AlertBell key_={MatchAlerts.key(match)} until={MatchAlerts.until(match)} event={match} labelled name={bellName} />
-          ) : twoSides && !aired ? (
+          ) : mayBeLive && !aired ? (
             <AlertBell key_={MatchAlerts.key(channel.family, a.start)} until={a.stop + 3 * 3_600_000} labelled name={bellName} kind={SportTile.kindOf(a.categories != null ? a.categories.split('|') : [], a.title)} />
           ) : null}
           <IconAction icon="Star" label={t(isFollowed ? 'unfollow' : 'follow')} onClick={launch(() => c.liveLibrary.toggleFollow(a))} active={isFollowed} />
@@ -326,7 +340,7 @@ export function airingKind(o: Airing, shown: Airing): string | null {
   const minutes = Math.floor((o.stop - o.start) / 60_000)
   const d = o.description != null ? o.description.replace(/^\s+/, '').toLowerCase() : null
   const summary = d != null && SUMMARY.some((w) => d.startsWith(w))
-  const match = TWO_SIDES.test(o.title)
+  const match = MatchFinder.twoSides(o.title)
   if (sport && (summary || minutes < 40)) return t('highlights')
   if (sport && match && minutes >= 80) return t('full_match')
   if (o.subtitle != null && o.subtitle.trim() !== '' && o.subtitle !== shown.subtitle && !sport) return o.subtitle

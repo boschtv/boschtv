@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MutableStateFlow } from '../../kit/flow'
 import { Scope } from '../../kit/scope'
-import type { Follow } from './Follows'
+import { follow, type Follow } from './Follows'
 import type { Prefs } from '../Prefs'
 import type { LiveChannel } from '../LiveChannels'
 import type { LiveSport } from './LiveSport'
@@ -79,7 +79,7 @@ describe('saved names', () => {
 })
 
 /** What the watch loop needs of the rest of the app: today's matches, and a place to keep what it saved. */
-function setup(today: () => LiveSport.Match[]) {
+function setup(today: () => LiveSport.Match[], follows: Follow[] = []) {
   const store = { alerts: '', names: '', choices: '' }
   const prefs = {
     async matchAlerts() { return store.alerts },
@@ -91,7 +91,7 @@ function setup(today: () => LiveSport.Match[]) {
   } as unknown as Prefs
   const sport = { async today() { return today() } } as unknown as LiveSport
   const scope = new Scope()
-  return { alerts: new MatchAlerts(sport, prefs, scope, new MutableStateFlow<Follow[]>([])), store, scope }
+  return { alerts: new MatchAlerts(sport, prefs, scope, new MutableStateFlow<Follow[]>(follows)), store, scope }
 }
 
 const channel = { family: '0/ziggo', name: 'Ziggo Sport', archive: true } as unknown as LiveChannel
@@ -193,6 +193,23 @@ describe('MatchAlerts watching', () => {
     await vi.advanceTimersByTimeAsync(10 * 60_000)
     expect(told.length).toBe(1)
     expect(today.mock.calls.length).toBeLessThanOrEqual(reads + 1)
+    scope.cancel()
+  })
+
+  it('a whole competition: every match of it, as chosen for the competition', async () => {
+    let now = match(EventState.PRE, '', null, null)
+    const league = follow(1, 'LEAGUE:ned.1', 'Eredivisie', null, true)
+    const { alerts, scope } = setup(() => [shown(now, NOW, NOW + 7_200_000)], [league])
+    const told: string[] = []
+    alerts.alerts.collect((a) => told.push(a.change.name + ' ' + a.look))
+    await alerts.choose(MatchAlerts.followKey(league), new AlertChoice(['GOALS'], 'LINE', true))
+    alerts.start()
+    await vi.advanceTimersByTimeAsync(60_000)
+    now = match(EventState.LIVE, "1'", 0, 0)
+    await vi.advanceTimersByTimeAsync(60_000)
+    now = match(EventState.LIVE, "20'", 1, 0, [new Moment(MomentKind.GOAL, "19'", 'Taylor', true, null)])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(told).toEqual(['Scored LINE'])
     scope.cancel()
   })
 

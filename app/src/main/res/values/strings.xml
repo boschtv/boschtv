@@ -548,7 +548,9 @@
     <string name="clubs">Your sports</string>
     <string name="clubs_detail">Live TV shows what you choose. Everything else is under All sports.</string>
     <string name="clubs_choose">Follow a club or driver</string>
+    <string name="clubs_whole">The whole competition</string>
     <string name="clubs_alerts">Alerts for their matches</string>
+    <string name="clubs_whole_alerts">Alerts for this competition</string>
     <string name="clubs_alerts_detail">Kick-off, goals and the final score</string>
     <string name="clubs_alerts_on">Alerts on</string>
     <string name="clubs_none">Can’t be loaded right now</string>
@@ -667,6 +669,7 @@
     <string name="alert_kickoff">Kick-off</string>
     <string name="alert_started">Started</string>
     <string name="alert_goal">Goal</string>
+    <string name="alert_red_card">Red card</string>
     <string name="alert_won">%1$s wins</string>
     <string name="alerts_for_match">Alerts for this match</string>
     <string name="alerts_tell">Tell me about</string>

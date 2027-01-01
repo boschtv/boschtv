@@ -4,6 +4,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import type { LiveSport } from '../data/sport/LiveSport'
+import { SportKind, type League } from '../data/sport/Model'
 import { Scores } from '../data/sport/Scores'
 import { groupBy, sortedByDescending } from '../kit/collections'
 import type { FocusRequester } from '../kit/focus/engine'
@@ -14,6 +15,8 @@ import { LazyColumn } from '../kit/lazy/LazyList'
 import { DP } from '../kit/stage'
 import { ChoiceRow, floatingPanel, floatingPanelFocus } from './components/Basics'
 import { momentText } from './MatchStats'
+import { signOf } from './SportArt'
+import { SymIcon } from './Sym'
 import { t } from './Texts'
 import css from './Moments.module.css'
 
@@ -197,6 +200,25 @@ function MomentRow(p: {
         </>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * A competition's own logo, or the sign of its sport without one. On a line that is selected, which is light, the logo
+ * made for a light background. Both are loaded, so going over a line does not wait for a picture.
+ */
+export function LeagueLogo(p: { league: League | null; kind?: SportKind; size?: number }): JSX.Element {
+  const size = p.size ?? 20
+  const [failed, setFailed] = useState(false)
+  const dark = p.league?.logo(true) ?? null
+  const light = p.league?.logo(false) ?? null
+  if (dark === null || light === null || failed) return <SymIcon sym={signOf(p.kind ?? p.league?.kind ?? SportKind.OTHER)} size={size * 0.8} />
+  const box = { width: size * DP + 'px', height: size * DP + 'px' }
+  return (
+    <span className={css.league + (light !== dark ? ' ' + css.two : '')} style={box} data-testid="league-logo">
+      <span className={css.onDark} style={box}><Image src={dark} scale="fit" className={css.leaguePicture} onError={() => setFailed(true)} /></span>
+      {light !== dark ? <span className={css.onLight} style={box}><Image src={light} scale="fit" className={css.leaguePicture} /></span> : null}
+    </span>
   )
 }
 

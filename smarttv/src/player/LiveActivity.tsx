@@ -51,7 +51,8 @@ import { substringBefore } from '../kit/strings'
 import { platform } from '../platform'
 import { playerMouse } from './mouse'
 import { AlertPanel, AlertPanelHost } from '../ui/AlertPanel'
-import { ALERT_LINE_MS, AlertBell, AlertLine, alertText } from '../ui/Alerts'
+import { ALERT_LINE_MS, AlertBell, alertText } from '../ui/Alerts'
+import { AlertCard, AlertLine } from '../ui/AlertCard'
 import { cameraIcon, cameraTitle, CamerasPanel, DriverPhoto, spotLine } from '../ui/Cameras'
 import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
 import { GuideImage } from '../ui/GuideImage'
@@ -160,9 +161,9 @@ export class ClipShow {
 }
 
 /** A short line top right ("⚽ 23' Pavlidis · added to Moments"); OK while it shows does [action]. */
-/** [small]: one small line, an alert asked for that way. */
+/** [alert]: a match alert, which has a card or a small line of its own. */
 export class LiveNote {
-  constructor(readonly title: string, readonly text: string, readonly action: (() => void) | null, readonly small: boolean = false, readonly id: number = nextId++) {}
+  constructor(readonly title: string, readonly text: string, readonly action: (() => void) | null, readonly alert: MatchAlerts.Alert | null = null, readonly id: number = nextId++) {}
 }
 
 /** Moments saved for the break: at half time of the match being watched, or when the programme ends ([until]). */
@@ -1234,7 +1235,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
             a.showBanner()
           }
         }
-        a.note(new LiveNote(title, line, action, small), small ? ALERT_LINE_MS : 20_000)
+        a.note(new LiveNote(title, line, action, al), small ? ALERT_LINE_MS : 20_000)
       }),
     [],
   )
@@ -1332,7 +1333,11 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       {clipLoading !== null ? <ClipLoading label={clipLoading} /> : null}
       {/* Notes at the top: the subtitles are at the bottom. Also while a panel is open (a goal is not
           missed because the stats are up), then on the side the panel leaves free. */}
-      {note === null ? null : note.small ? <AlertLine title={note.title} line={note.text} left={right} /> : <NoteCard n={note} left={right} />}
+      {note === null ? null : note.alert === null ? <NoteCard n={note} left={right} /> : (
+        <div className={css.alertAt + ' ' + (right ? css.alertLeft : css.alertRight)}>
+          {note.alert.look === 'LINE' ? <AlertLine a={note.alert} /> : <AlertCard a={note.alert} opens={note.action !== null} testId="live-note" />}
+        </div>
+      )}
       <AnimatedVisibility visible={panel === LivePanel.CAMERAS && cameras !== null} className={css.centerEnd}>
         {cameras !== null ? (
           <CamerasPanel

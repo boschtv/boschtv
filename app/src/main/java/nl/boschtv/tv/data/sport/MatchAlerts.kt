@@ -49,7 +49,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
      * match further ahead by its airing ([key] of a channel and start), found on the scoreboard on its day.
      */
     val on: StateFlow<Map<String, Long>> = _on
-    private val _alerts = MutableSharedFlow<Alert>(extraBufferCapacity = 8)
+    private val _alerts = MutableSharedFlow<Alert>(extraBufferCapacity = 64)
     val alerts: SharedFlow<Alert> = _alerts
     private val _names = MutableStateFlow<Map<String, String>>(emptyMap())
     /** What each alert that is on is called ("Elche - Sevilla · Ziggo Sport 2 · 21:00"), for the list of them. */
@@ -178,7 +178,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         }
     }
 
-    /** The clubs and drivers with alerts on. */
+    /** The competitions, clubs and drivers with alerts on. */
     private fun told(): List<Follow> = follows.value.filter { it.alerts }
 
     /** Whether [e] has alerts because of a club or driver you follow. */
@@ -204,7 +204,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
                 last[m.event.id] = m.event
                 val ch = m.versions.firstOrNull { it.start <= now && it.until > now }?.channel ?: m.best.channel
                 // What you chose for the match itself goes before what you chose for its clubs.
-                val wanted = keys.filter { it in map }.ifEmpty { told.filter { Follows.concerns(m.event, listOf(it)) }.map(::followKey) }.map { _choices.value[it] ?: AlertChoice() }
+                val wanted = keys.filter { it in map }.ifEmpty { Follows.closest(m.event, told).map(::followKey) }.map { _choices.value[it] ?: AlertChoice() }
                 changes(before, m.event).filter { Scores.tells(m.event, it) }.forEach { change ->
                     val how = AlertChoice.together(wanted, change) ?: return@forEach
                     _alerts.tryEmit(Alert(m.event, change, ch.takeIf { !m.unsure }, sure = !m.unsure, look = how.look, score = how.score))

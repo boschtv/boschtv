@@ -547,7 +547,9 @@
     <string name="clubs">Dein Sport</string>
     <string name="clubs_detail">Live-TV zeigt, was du auswählst. Alles andere steht unter Alle Sportarten.</string>
     <string name="clubs_choose">Einem Verein oder Fahrer folgen</string>
+    <string name="clubs_whole">Der ganze Wettbewerb</string>
     <string name="clubs_alerts">Hinweise zu ihren Spielen</string>
+    <string name="clubs_whole_alerts">Hinweise zu diesem Wettbewerb</string>
     <string name="clubs_alerts_detail">Anpfiff, Tore und Endstand</string>
     <string name="clubs_alerts_on">Hinweise an</string>
     <string name="clubs_none">Kann gerade nicht geladen werden</string>
@@ -666,6 +668,7 @@
     <string name="alert_kickoff">Anstoß</string>
     <string name="alert_started">Gestartet</string>
     <string name="alert_goal">Tor</string>
+    <string name="alert_red_card">Rote Karte</string>
     <string name="alert_won">%1$s gewinnt</string>
     <string name="alerts_for_match">Benachrichtigungen für dieses Spiel</string>
     <string name="alerts_tell">Was du erfahren willst</string>

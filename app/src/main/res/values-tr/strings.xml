@@ -547,7 +547,9 @@
     <string name="clubs">Sporlarınız</string>
     <string name="clubs_detail">Canlı TV seçtiklerinizi gösterir. Diğerleri Tüm sporlar altındadır.</string>
     <string name="clubs_choose">Bir takımı veya pilotu takip edin</string>
+    <string name="clubs_whole">Tüm organizasyon</string>
     <string name="clubs_alerts">Maçları için bildirimler</string>
+    <string name="clubs_whole_alerts">Bu organizasyon için bildirimler</string>
     <string name="clubs_alerts_detail">Başlama, goller ve maç sonucu</string>
     <string name="clubs_alerts_on">Bildirimler açık</string>
     <string name="clubs_none">Şu anda yüklenemiyor</string>
@@ -666,6 +668,7 @@
     <string name="alert_kickoff">Başlama vuruşu</string>
     <string name="alert_started">Başladı</string>
     <string name="alert_goal">Gol</string>
+    <string name="alert_red_card">Kırmızı kart</string>
     <string name="alert_won">%1$s kazandı</string>
     <string name="alerts_for_match">Bu maç için bildirimler</string>
     <string name="alerts_tell">Neleri bilmek istersin</string>

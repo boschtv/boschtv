@@ -42,10 +42,10 @@ export function ProgrammePage(p: { ch: LiveChannel; a: Airing; art?: FilmArt | n
   else if (g.main === 'library' && mine != null) main = <Button kind="main" wide icon="PlayArrow" label={t('watch_in_library')} onTap={() => Playback.title(mine)} />
   else main = <Button kind="main" wide icon="Star" label={t('follow')} onTap={launch(() => c.liveLibrary.toggleFollow(a))} />
 
-  // Alerts: the match it is, or a sport programme still to come named by its two sides (or a race).
+  // Alerts: the match it is, or a sport programme still to come that can be the match itself (or a race).
   const alert: [string, number] | null =
     g.match != null ? [MatchAlerts.key(g.match), MatchAlerts.until(g.match)]
-    : g.twoSides && !g.aired ? [MatchAlerts.key(channel.family, a.start), a.stop + 3 * 3_600_000]
+    : g.mayBeLive && !g.aired ? [MatchAlerts.key(channel.family, a.start), a.stop + 3 * 3_600_000]
     : null
   const bellName = a.title + ' · ' + channel.name + ' · ' + hm(a.start)
   const meta = g.meta.filter((x): x is string => x != null && x.trim() !== '')

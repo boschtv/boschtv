@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { LiveChannel } from '../data/LiveChannels'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { Driver, EventState, F1Session, Moment, MomentKind, SessionKind, Sport, SportEvent, Team } from '../data/sport/Model'
+import { alertWords } from './AlertCard'
 import { alertText, scoreLine } from './Alerts'
 
 const { Change } = MatchAlerts
@@ -65,5 +66,17 @@ describe('scoreLine', () => {
   it('a blank short name falls back to the name', () => {
     const e = new SportEvent('1', Sport.SOCCER, 'x', 'X', 0, 0, EventState.LIVE, '', team('Heracles', ' ', 0), team('Elche', '', 2))
     expect(scoreLine(e)).toBe('Heracles 0 – 2 Elche')
+  })
+})
+
+describe('alertWords', () => {
+  it('what happened, and who or what it is about', () => {
+    const goal = new Moment(MomentKind.GOAL, "23'", 'Taylor', true, null, true)
+    const red = new Moment(MomentKind.RED, "40'", '', false, null)
+    expect(alertWords(alert(event(0, 0), Change.KickOff))).toEqual(['Kick-off', 'Ajax - PSV'])
+    expect(alertWords(alert(event(1, 0, [goal]), new Change.Scored(goal)))).toEqual(['⚽ Goal', "23' Taylor (P)"])
+    expect(alertWords(alert(event(1, 1), new Change.Scored(new Moment(MomentKind.GOAL, '', '', false, null))))).toEqual(['⚽ Goal', 'PSV'])
+    expect(alertWords(alert(event(1, 0), new Change.SentOff(red)))).toEqual(['🟥 Red card', "40' PSV"])
+    expect(alertWords(alert(event(1, 0), Change.FullTime))).toEqual(['Full time', 'Ajax - PSV'])
   })
 })

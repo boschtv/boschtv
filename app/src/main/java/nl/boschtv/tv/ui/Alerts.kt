@@ -104,37 +104,17 @@ fun AlertToast(top: Boolean = false) {
     val c = rememberContainer()
     LaunchedEffect(Unit) { c.alerts.alerts.collect { if (it.look == AlertLook.LIST) return@collect; AlertOnScreen.shown.value = it; launch { delay(if (it.look == AlertLook.LINE) ALERT_LINE_MS else 20_000); if (AlertOnScreen.shown.value === it) AlertOnScreen.shown.value = null } } }
     val a = AlertOnScreen.shown.collectAsState().value ?: return
-    val (title, line) = alertText(a)
-    if (a.look == AlertLook.LINE) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) { AlertLine(title, line) }; return }
-    val goal = MatchAlerts.momentOf(a.change) != null && a.channel?.archive == true && a.sure
-    Box(Modifier.fillMaxSize(), contentAlignment = if (top) Alignment.TopEnd else Alignment.BottomEnd) {
-        Row(Modifier.padding(28.dp).widthIn(max = 440.dp).clip(RoundedCornerShape(10.dp)).background(Ink.Bg.copy(alpha = 0.92f))
-            .padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            a.channel?.logo?.takeIf { it.isNotBlank() }?.let { AsyncImage(it, null, contentScale = ContentScale.Fit, modifier = Modifier.size(36.dp, 22.dp)) }
-            Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(line, style = MaterialTheme.typography.bodySmall, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (a.channel != null && a.sure && a.change !is Change.FullTime) OkHint(stringResource(if (goal) R.string.match_moments else R.string.watch_now))
-        }
+    val line = a.look == AlertLook.LINE
+    Box(Modifier.fillMaxSize(), contentAlignment = if (top || line) Alignment.TopEnd else Alignment.BottomEnd) {
+        if (line) AlertLine(a) else AlertCard(a, opens = a.channel != null && a.sure && a.change !is Change.FullTime)
     }
 }
 
 /** How long an alert asked for as a small line stays. */
 const val ALERT_LINE_MS = 8_000L
 
-/** An alert as one small line: what happened and the score, nothing to press. */
 @Composable
-fun AlertLine(title: String, line: String, modifier: Modifier = Modifier) {
-    Row(modifier.padding(16.dp).widthIn(max = 560.dp).clip(RoundedCornerShape(8.dp)).background(Ink.Bg.copy(alpha = 0.88f)).padding(horizontal = 12.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Text(line, style = MaterialTheme.typography.labelMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-    }
-}
-
-@Composable
-private fun OkHint(label: String) {
+internal fun OkHint(label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("OK", style = MaterialTheme.typography.labelSmall, color = Ink.Bg,
             modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Ink.Text).padding(horizontal = 7.dp, vertical = 2.dp))

@@ -7,7 +7,7 @@ import { RaceBoard } from '../data/sport/RaceBoard'
 import { useFlow, useProduce } from '../kit/hooks'
 import { nameOf, SPORTS } from '../ui/ClubsPanel'
 import { useContainer } from '../ui/Components'
-import { signOf } from '../ui/SportArt'
+import { LeagueLogo } from '../ui/Moments'
 import { t } from '../ui/Texts'
 import css from './Choices.module.css'
 import { AlertLines } from './AlertSheet'
@@ -38,15 +38,15 @@ export function ClubsPage(): JSX.Element {
       {mine
         .filter((it) => !Follows.isSport(it))
         .map((it) => (
-          <SheetLine key={it.key} icon="Star" label={it.name} detail={it.alerts ? t('clubs_alerts_on') : null} onTap={() => setOne(it.key)} />
+          <SheetLine key={it.key} icon="Star" leading={Follows.isLeague(it) ? <LeagueLogo league={Follows.leagueOf(it)} size={22} /> : undefined} label={it.name} detail={it.alerts ? t('clubs_alerts_on') : null} onTap={() => setOne(it.key)} />
         ))}
       <SheetSection title={t('clubs_choose')} />
       {Leagues.toFollow.map((it) => (
-        <SheetLine key={it.code} icon={signOf(it.kind)} label={it.name} onTap={() => setLeague(it)} />
+        <SheetLine key={it.code} leading={<LeagueLogo league={it} size={22} />} label={it.name} onTap={() => setLeague(it)} />
       ))}
       {followed !== undefined ? (
         <Sheet title={followed.name} onClose={() => setOne(null)}>
-          <SheetLine icon="Notifications" label={t('clubs_alerts')} detail={followed.alerts ? null : t('clubs_alerts_detail')} on={followed.alerts} onTap={() => void toggleAlerts(followed)} />
+          <SheetLine icon="Notifications" label={t(Follows.isLeague(followed) ? 'clubs_whole_alerts' : 'clubs_alerts')} detail={followed.alerts ? null : t('clubs_alerts_detail')} on={followed.alerts} onTap={() => void toggleAlerts(followed)} />
           {followed.alerts ? (
             <AlertLines
               choice={choices.get(MatchAlerts.followKey(followed)) ?? new AlertChoice()}
@@ -65,13 +65,25 @@ export function ClubsPage(): JSX.Element {
           />
         </Sheet>
       ) : null}
-      {league !== null ? <LeagueSheet league={league} onClose={() => setLeague(null)} /> : null}
+      {league !== null ? (
+        <LeagueSheet
+          league={league}
+          onClose={() => setLeague(null)}
+          onWhole={() => {
+            setLeague(null)
+            setOne(Follows.leagueKey(league))
+          }}
+        />
+      ) : null}
     </Scroller>
   )
 }
 
-/** The clubs of a competition, or Formula 1's drivers: a tap follows one, or no longer. */
-function LeagueSheet(p: { league: League; onClose: () => void }): JSX.Element {
+/**
+ * A competition: all of it on top (followed, and [onWhole] opens its alerts), then its clubs, or Formula 1's drivers:
+ * a tap follows one, or no longer.
+ */
+function LeagueSheet(p: { league: League; onClose: () => void; onWhole: () => void }): JSX.Element {
   const c = useContainer()
   const { league } = p
   const mine = useFlow(c.follows.mine)
@@ -85,8 +97,14 @@ function LeagueSheet(p: { league: League; onClose: () => void }): JSX.Element {
     },
     [league],
   )
+  const whole = async () => {
+    const key = Follows.leagueKey(league)
+    if (!mine.some((it) => it.key === key)) await c.follows.toggle(key, league.name, null)
+    p.onWhole()
+  }
   return (
     <Sheet title={league.name} onClose={p.onClose}>
+      <SheetLine leading={<LeagueLogo league={league} size={22} />} label={t('clubs_whole')} onTap={() => void whole()} />
       {list === null ? <Loading /> : null}
       {list?.length === 0 ? <SheetLine label={t('clubs_none')} on={false} onTap={p.onClose} /> : null}
       {list?.map((it) => (

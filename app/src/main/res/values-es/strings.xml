@@ -547,7 +547,9 @@
     <string name="clubs">Tus deportes</string>
     <string name="clubs_detail">TV en directo muestra lo que elijas. El resto está en Todos los deportes.</string>
     <string name="clubs_choose">Sigue a un equipo o piloto</string>
+    <string name="clubs_whole">Toda la competición</string>
     <string name="clubs_alerts">Avisos de sus partidos</string>
+    <string name="clubs_whole_alerts">Avisos de esta competición</string>
     <string name="clubs_alerts_detail">Inicio, goles y resultado final</string>
     <string name="clubs_alerts_on">Avisos activados</string>
     <string name="clubs_none">No se puede cargar ahora</string>
@@ -666,6 +668,7 @@
     <string name="alert_kickoff">Saque inicial</string>
     <string name="alert_started">Empezó</string>
     <string name="alert_goal">Gol</string>
+    <string name="alert_red_card">Tarjeta roja</string>
     <string name="alert_won">Gana %1$s</string>
     <string name="alerts_for_match">Avisos de este partido</string>
     <string name="alerts_tell">Qué quieres saber</string>

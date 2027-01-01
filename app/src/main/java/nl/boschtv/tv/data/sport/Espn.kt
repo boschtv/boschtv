@@ -80,7 +80,7 @@ class Espn(http: OkHttpClient) {
 
     /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */
     suspend fun teams(league: League): List<Team> = withContext(Dispatchers.IO) {
-        cached("$SITE/${league.path.ifEmpty { "soccer/${league.code}" }}/teams?limit=100", { 24 * HOUR }) { EspnParser.teams(it).ifEmpty { null } }.orEmpty()
+        cached("$SITE/${league.path.ifEmpty { "soccer/${league.code}" }}/teams?limit=200", { 24 * HOUR }) { EspnParser.teams(it).ifEmpty { null } }.orEmpty()
     }
 
     /** The league table of [league] ("ned.1"); empty for cups without one or when ESPN can't be reached. */

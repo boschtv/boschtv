@@ -18,6 +18,7 @@ import { Key, type KeyEvent } from '../kit/keys'
 import { hm } from '../player/TimelineClock'
 import { Playback } from '../player/Playback'
 import { Replays } from '../player/Replays'
+import { AlertCard, AlertLine } from './AlertCard'
 import { AlertPanel } from './AlertPanel'
 import { IconAction, MainButton } from './components/Basics'
 import { useContainer } from './Components'
@@ -126,29 +127,10 @@ export function AlertToast(p: { top?: boolean }): JSX.Element | null {
   }, [c])
   const a = useFlow(AlertOnScreen.shown)
   if (a === null) return null
-  const [title, line] = alertText(a)
-  if (a.look === 'LINE') return <AlertLine title={title} line={line} />
-  const goal = MatchAlerts.momentOf(a.change) !== null && a.channel?.archive === true && a.sure
+  const line = a.look === 'LINE'
   return (
-    <Corner top={p.top} testId="alert-toast">
-      {a.channel?.logo && a.channel.logo.trim() !== '' ? <Image src={a.channel.logo} scale="fit" className={css.logo} /> : null}
-      <div className={css.texts}>
-        <div className={'text-titleSmall wrap ' + css.title + ' ' + css.oneLine}>{withEmoji(title)}</div>
-        <div className={'text-bodySmall wrap ' + css.line + ' ' + css.oneLine}>{withEmoji(line)}</div>
-      </div>
-      {a.channel !== null && a.sure && a.change !== MatchAlerts.Change.FullTime ? <OkHint label={t(goal ? 'match_moments' : 'watch_now')} /> : null}
-    </Corner>
-  )
-}
-
-/** An alert as one small line: what happened and the score, nothing to press. [left]: the corner a panel leaves free. */
-export function AlertLine(p: { title: string; line: string; left?: boolean }): JSX.Element {
-  return (
-    <div className={css.corner + ' ' + css.top} style={p.left ? { justifyContent: 'flex-start' } : undefined}>
-      <div className={css.small} data-testid="alert-line">
-        <span className={'text-labelLarge ' + css.title + ' ' + css.oneLine}>{withEmoji(p.title)}</span>
-        <span className={'text-labelMedium ' + css.line + ' ' + css.oneLine}>{withEmoji(p.line)}</span>
-      </div>
+    <div className={css.corner + ' ' + (p.top || line ? css.top : css.bottom)}>
+      {line ? <AlertLine a={a} /> : <AlertCard a={a} opens={a.channel !== null && a.sure && a.change !== MatchAlerts.Change.FullTime} />}
     </div>
   )
 }
@@ -164,7 +146,7 @@ function Corner(p: { top?: boolean; testId?: string; children: ReactNode }): JSX
   )
 }
 
-function OkHint(p: { label: string }): JSX.Element {
+export function OkHint(p: { label: string }): JSX.Element {
   return (
     <div className={css.okHint}>
       <span className={'text-labelSmall ' + css.okKey}>OK</span>

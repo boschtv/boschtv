@@ -102,8 +102,8 @@ data class ClipItem(val label: String, val file: java.io.File)
 data class ClipShow(val items: List<ClipItem>, val id: Long = System.nanoTime())
 
 /** A short line bottom right ("⚽ 23' Pavlidis · added to Moments"); OK while it shows does [action]. */
-/** [small]: one small line, an alert asked for that way. */
-data class LiveNote(val title: String, val text: String, val action: (() -> Unit)?, val small: Boolean = false, val id: Long = System.nanoTime())
+/** [alert]: a match alert, which has a card or a small line of its own. */
+data class LiveNote(val title: String, val text: String, val action: (() -> Unit)?, val alert: nl.boschtv.tv.data.sport.MatchAlerts.Alert? = null, val id: Long = System.nanoTime())
 
 /** Moments saved for the break: at half time of the match being watched, or when the programme ends ([until]). */
 data class BreakQueue(val moments: List<LiveSport.MatchMoment>, val halfTime: Boolean, val until: Long, val offered: Boolean = false,
@@ -701,8 +701,7 @@ class LiveActivity : ComponentActivity() {
                     ch != null -> { { session.tune(ch, immediate = true); showBanner() } }
                     else -> null
                 }
-                val small = a.look == nl.boschtv.tv.data.sport.AlertLook.LINE
-                note(LiveNote(title, line, action, small), if (small) nl.boschtv.tv.ui.ALERT_LINE_MS else 20_000)
+                note(LiveNote(title, line, action, a), if (a.look == nl.boschtv.tv.data.sport.AlertLook.LINE) nl.boschtv.tv.ui.ALERT_LINE_MS else 20_000)
             }
         }
         // A reminder ("Remind me") for another channel: a note, OK goes there. On that channel already: nothing to say.
@@ -756,7 +755,11 @@ class LiveActivity : ComponentActivity() {
             ui.note?.let { n ->
                 val right = ui.panel in setOf(LivePanel.SETTINGS, LivePanel.INFO, LivePanel.MATCH, LivePanel.MOMENTS, LivePanel.NOTICES, LivePanel.CAMERAS)
                 val at = Modifier.align(if (right) Alignment.TopStart else Alignment.TopEnd)
-                if (n.small) nl.boschtv.tv.ui.AlertLine(n.title, n.text, at) else NoteCard(n, at)
+                when {
+                    n.alert == null -> NoteCard(n, at)
+                    n.alert.look == nl.boschtv.tv.data.sport.AlertLook.LINE -> nl.boschtv.tv.ui.AlertLine(n.alert, at)
+                    else -> nl.boschtv.tv.ui.AlertCard(n.alert, opens = n.action != null, at)
+                }
             }
             AnimatedVisibility(ui.panel == LivePanel.MOMENTS, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
                 nl.boschtv.tv.ui.MomentsPanel(ui.moments, current = s.current?.family, queued = ui.queue?.moments.orEmpty().mapTo(HashSet()) { it.key },

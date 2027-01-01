@@ -1357,13 +1357,15 @@ private fun LiveTileMenu(
         is MatchTile -> listOf(item.m.event.leagueName, ch.name, hm(item.m.event.start)).filter { it.isNotBlank() }.joinToString(" · ")
         else -> a?.let { "${ch.name} · ${hm(it.start)} – ${hm(it.stop)}" }
     }
-    // Alerts: a match on the scoreboard that is not over; else a sport programme still to come named by its
-    // two sides (or a race), found on the scoreboard on its day.
+    // Alerts: a match on the scoreboard that is not over; else a sport programme still to come that can be the match
+    // itself (or a race), not one shown again, found on the scoreboard on its day.
     val sport = a != null && GuideGenre.any(a.genres, GuideGenre.SPORT)
-    val twoSides = sport && !aired && a != null && (Regex("""\s(-|–|vs\.?|v)\s""").containsMatchIn(a.title) || Regex("""(?i)\b(race|grand prix|gp)\b""").containsMatchIn(a.title))
+    val mayBeLive = sport && !aired && a != null && match == null && repeatOf(item) == null &&
+        nl.boschtv.tv.data.sport.MatchFinder.mayBeLive(a.title, a.subtitle, a.categories, a.start, a.stop)
+    val firstTime by produceState(false, mayBeLive, a) { value = mayBeLive && a != null && withContext(Dispatchers.IO) { runCatching { !c.sport.shownBefore(a) }.getOrDefault(true) } }
     val alert: Triple<String, Long, nl.boschtv.tv.data.sport.SportEvent?>? = when {
         match != null && match.event.state != EventState.DONE -> Triple(nl.boschtv.tv.data.sport.MatchAlerts.key(match.event), nl.boschtv.tv.data.sport.MatchAlerts.until(match.event), match.event)
-        twoSides && a != null -> Triple(nl.boschtv.tv.data.sport.MatchAlerts.key(ch.family, a.start), a.stop + 3 * 3_600_000L, null)
+        mayBeLive && firstTime && a != null -> Triple(nl.boschtv.tv.data.sport.MatchAlerts.key(ch.family, a.start), a.stop + 3 * 3_600_000L, null)
         else -> null
     }
     val again = (item as? MatchTile)?.m?.again?.takeIf { item.m.over }
@@ -1380,9 +1382,10 @@ private fun LiveTileMenu(
         if (a != null && item !is MatchTile && ch.archive && (aired || onAir)) add(Act(Texts.get(R.string.watch_from_start), Sym.Replay, run = go { onReplay(ch, a.start) }))
         alert?.takeIf { match == null || !c.alerts.followed(match.event, follows) }?.let { (key, until, event) ->
             val name = listOfNotNull(event?.title ?: a?.title, ch.name, (event?.start ?: a?.start)?.let(::hm)).joinToString(" · ")
-            // On at once, and the panel with what to tell and how in place of this one.
+            // On at once, and the panel with what to tell and how in place of this one. That has the remote before
+            // this one goes: the row underneath stays where it is.
             val kind = if (event == null) SportTile.kindOf(a?.categories?.split('|').orEmpty(), a?.title) else null
-            add(Act(Texts.get(R.string.alerts_for_match), Sym.Notifications, key in alertsOn, bg { AlertPanel.start(c, AlertPanel.Shown(key, until, event, name, kind)); onDone() }, opens = true))
+            add(Act(Texts.get(R.string.alerts_for_match), Sym.Notifications, key in alertsOn, bg { AlertPanel.start(c, AlertPanel.Shown(key, until, event, name, kind)); delay(50); onDone() }, opens = true))
         }
         // Its clubs: their matches first from now on. Alerts for all of them are a switch of their own, in the panel.
         if (match != null) for ((key, t) in nl.boschtv.tv.data.sport.Follows.clubs(match.event))

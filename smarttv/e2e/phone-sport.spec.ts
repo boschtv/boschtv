@@ -38,15 +38,14 @@ test('a match: the numbers, and both line-ups', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('a tournament: its results only once they are asked for', async ({ page }) => {
+test('darts: its results without asking', async ({ page }) => {
   const errors = await open(page, 'tournament?phone=1')
   const at = page.getByTestId('sport-page')
   await expect(at.getByTestId('sport-watch')).toHaveCount(1)
   await expect(at).toContainText('Joe Cullen')
-  await expect(at).not.toContainText('97.0')
-  await page.screenshot({ path: SHOTS + 'tournament.png' })
-  await at.getByTestId('sport-results').click()
+  await expect(at.getByTestId('sport-results')).toHaveCount(0)
   await expect(at).toContainText('97.0')
+  await page.screenshot({ path: SHOTS + 'tournament.png' })
   expect(errors).toEqual([])
 })
 

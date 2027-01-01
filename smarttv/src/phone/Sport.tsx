@@ -544,12 +544,12 @@ const MOST = 32
 
 /**
  * The channels it is on ([onPick]; the player leaves them out), what is played now and next, the averages and the
- * rounds. What is over stays hidden until it is asked for: you may still want to watch it.
+ * rounds. What is over stays hidden until it is asked for, as you may still want to watch it; darts always shows it.
  */
 export function TournamentBody(p: { m: LiveSport.Match; onPick?: (v: LiveSport.Version) => void }): JSX.Element | null {
   const c = useContainer()
   const [match, setMatch] = useState(p.m)
-  const [shown, setShown] = useState(false)
+  const [asked, setAsked] = useState(false)
   useLaunched(
     async (s) => {
       let cur = p.m
@@ -564,6 +564,8 @@ export function TournamentBody(p: { m: LiveSport.Match; onPick?: (v: LiveSport.V
   const e = match.event
   const tour = e.tournament
   if (tour === null) return null
+  const darts = tour.kind === SportKind.DARTS
+  const shown = darts || asked
   const now = Date.now()
   const session = tour.sessions.find((it) => it.start === e.start) ?? tour.session(now)
   const played = session?.bouts ?? []
@@ -585,7 +587,7 @@ export function TournamentBody(p: { m: LiveSport.Match; onPick?: (v: LiveSport.V
       <h2 className={css.title}>{tour.name}</h2>
       {tour.place !== null ? <span className={css.muted}>{tour.place}</span> : null}
       {p.onPick ? <Versions m={match} onPick={p.onPick} /> : null}
-      {tour.known ? <SheetLine icon="Trophy" label={t('results_show')} detail={shown ? undefined : t('results_hidden')} on={shown} onTap={() => setShown(!shown)} testId="sport-results" /> : null}
+      {tour.known && !darts ? <SheetLine icon="Trophy" label={t('results_show')} detail={shown ? undefined : t('results_hidden')} on={shown} onTap={() => setAsked(!shown)} testId="sport-results" /> : null}
       {bouts.length > 0 ? <SheetSection title={t(card ? 'fight_card' : 'tournament_session')} /> : null}
       {bouts.map((b, i) => {
         const top = card && i === 0

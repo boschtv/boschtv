@@ -4,13 +4,14 @@ import { Mutex } from '../../kit/scope'
 import { isBlank, lines as linesOf, toLongOrNull } from '../../kit/strings'
 import type { Prefs } from '../Prefs'
 import type { Profiles } from '../Profiles'
-import { EventState, Leagues, SportKind, type SportEvent, type Team } from './Model'
+import { EventState, Leagues, SportKind, type League, type SportEvent, type Team } from './Model'
 import { Names } from './Names'
 import { SportTile } from './SportTile'
 
 const SPORT = 'SPORT:'
+const LEAGUE = 'LEAGUE:'
 
-/** A club or driver someone follows ([profile]). [alerts]: also told about the matches; off until switched on. */
+/** A club, a driver or a whole competition someone follows ([profile]). [alerts]: also told about the matches; off until switched on. */
 export interface Follow {
   readonly profile: number
   readonly key: string
@@ -32,7 +33,7 @@ function line(f: Follow): string {
 }
 
 /**
- * The sports, clubs and drivers a profile follows: their matches come first on the Live TV page, and with alerts on every
+ * The sports, competitions, clubs and drivers a profile follows: their matches come first on the Live TV page, and with alerts on every
  * match of theirs tells you about its goals without switching it on match by match.
  */
 export class Follows {
@@ -86,8 +87,20 @@ export class Follows {
     return [e.home!, e.away!].filter((it) => !isBlank(it.id)).map((it): [string, Team] => [Follows.key(kindOf(e), it), it])
   }
 
-  /** Whether one of [follows] plays or drives in [e]. A driver drives in every session. */
+  /** Whether one of [follows] plays or drives in [e], or is its competition. A driver drives in every session. */
   static concerns(e: SportEvent, follows: Follow[]): boolean {
+    return Follows.plays(e, follows) || follows.some((it) => it.key === LEAGUE + e.league)
+  }
+
+  /** Which of [follows] [e] is for: its clubs and drivers, and only without those its competition. */
+  static closest(e: SportEvent, follows: Follow[]): Follow[] {
+    const all = follows.filter((it) => Follows.concerns(e, [it]))
+    const own = all.filter((it) => !Follows.isLeague(it))
+    return own.length > 0 ? own : all
+  }
+
+  /** The same as [concerns] for the clubs and drivers alone. */
+  private static plays(e: SportEvent, follows: Follow[]): boolean {
     if (e.f1 !== null) return follows.some((it) => it.key.indexOf('DRIVER:') === 0)
     return Follows.clubs(e).some(([k]) => follows.some((it) => it.key === k))
   }
@@ -96,13 +109,28 @@ export class Follows {
     return SPORT + kind.name
   }
 
-  /** Whether [f] is a whole sport, not a club or driver. */
-  /** The sport of a club or driver you follow. */
+  static leagueKey(l: League): string {
+    return LEAGUE + l.code
+  }
+
+  /** Whether [f] is a whole competition: every match of it. */
+  static isLeague(f: Follow): boolean {
+    return f.key.indexOf(LEAGUE) === 0
+  }
+
+  /** The competition [f] is, null for anything else. */
+  static leagueOf(f: Follow): League | null {
+    return Leagues.toFollow.find((it) => Follows.leagueKey(it) === f.key) ?? null
+  }
+
+  /** The sport of a club, driver or competition you follow. */
   static sportOf(f: Follow): SportKind | null {
     if (f.key.indexOf('DRIVER:') === 0) return SportKind.MOTORSPORT
+    if (Follows.isLeague(f)) return Follows.leagueOf(f)?.kind ?? null
     return SportKind.entries.find((it) => f.key.indexOf(it.name + ':') === 0) ?? null
   }
 
+  /** Whether [f] is a whole sport, not a competition, club or driver. */
   static isSport(f: Follow): boolean {
     return f.key.indexOf(SPORT) === 0
   }
@@ -113,18 +141,19 @@ export class Follows {
   }
 
   /**
-   * Followed clubs and drivers first, until they are over; the rest keeps its order. With sports chosen those
-   * come next, then the other sports, and what is over last.
+   * Followed clubs and drivers first, then followed competitions, until they are over; the rest keeps its order.
+   * With sports chosen those come next, then the other sports, and what is over last.
    */
   static first<T>(list: T[], follows: Follow[], event: (item: T) => SportEvent): T[] {
     if (follows.length === 0) return list
     const chosen = Follows.sports(follows)
     return sortedBy(list, (it) => {
       const e = event(it)
-      if (e.state !== EventState.DONE && Follows.concerns(e, follows)) return 0
-      if (chosen.size === 0) return 1
-      if (e.state === EventState.DONE) return 3
-      return chosen.has(SportTile.kindOfEvent(e)) ? 1 : 2
+      if (e.state !== EventState.DONE && Follows.plays(e, follows)) return 0
+      if (e.state !== EventState.DONE && Follows.concerns(e, follows)) return 1
+      if (chosen.size === 0) return 2
+      if (e.state === EventState.DONE) return 4
+      return chosen.has(SportTile.kindOfEvent(e)) ? 2 : 3
     })
   }
 

@@ -547,7 +547,9 @@
     <string name="clubs">Jouw sporten</string>
     <string name="clubs_detail">Live TV toont wat je kiest. De rest staat onder Alle sporten.</string>
     <string name="clubs_choose">Volg een club of coureur</string>
+    <string name="clubs_whole">De hele competitie</string>
     <string name="clubs_alerts">Meldingen bij hun wedstrijden</string>
+    <string name="clubs_whole_alerts">Meldingen bij deze competitie</string>
     <string name="clubs_alerts_detail">Aftrap, doelpunten en eindstand</string>
     <string name="clubs_alerts_on">Meldingen aan</string>
     <string name="clubs_none">Kan nu niet geladen worden</string>
@@ -666,6 +668,7 @@
     <string name="alert_kickoff">Aftrap</string>
     <string name="alert_started">Begonnen</string>
     <string name="alert_goal">Doelpunt</string>
+    <string name="alert_red_card">Rode kaart</string>
     <string name="alert_won">%1$s wint</string>
     <string name="alerts_for_match">Meldingen voor deze wedstrijd</string>
     <string name="alerts_tell">Wat wil je horen</string>

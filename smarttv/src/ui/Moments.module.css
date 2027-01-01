@@ -54,6 +54,35 @@
   padding-bottom: 4dp;
 }
 
+/* A competition's logo: the version for a light background only on a line that is selected. */
+.league {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+}
+
+.onDark,
+.onLight {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.leaguePicture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.onLight,
+[data-focused] .two .onDark {
+  opacity: 0;
+}
+
+[data-focused] .two .onLight {
+  opacity: 1;
+}
+
 .crest {
   width: 26dp;
   height: 26dp;

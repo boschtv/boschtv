@@ -6,7 +6,7 @@
  *     #bench/match-panel     the match panel (?replay=0: without the list of moments)
  *     #bench/moments         the Watch again panel
  *     #bench/notifications   the list of notifications, opened from a button
- *     #bench/alert-toast     keys 1 to 7 send an alert of each kind; OK and Back as a screen sends them
+ *     #bench/alert-toast     keys 0 to 9 send an alert of each kind (9: an evening of darts; 8 and 0: as a small line); OK and Back as a screen sends them
  *     #bench/alert-panel     the bell of a match (?race=1: a race), its panel, and key 8: a goal as a small line
  *     #bench/reminder-card   a reminder that is due
  *     #bench/replay-card     a replay being fetched (key f: it failed)
@@ -16,6 +16,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { AppContainer } from '../App'
 import type { LiveChannel } from '../data/LiveChannels'
 import { Due } from '../data/Reminders'
+import { DartsParser } from '../data/sport/DartsParser'
+import quarters from '../data/sport/fixtures/quarters.txt?raw'
 import { EspnParser } from '../data/sport/EspnParser'
 import { fixture } from '../data/sport/Fixtures'
 import { LiveSport } from '../data/sport/LiveSport'
@@ -49,10 +51,13 @@ const log = (line: string): void => {
 }
 
 const NOW = Date.now()
+/** During the quarter-finals of the recorded darts page. */
+const EVENING = Date.parse('2027-01-01T15:50:00Z')
 
 // ESPN's own crest pictures, as the real data has them.
 const crest = (id: string): string => 'https://a.espncdn.com/i/teamlogos/soccer/500/' + id + '.png'
-const team = (id: string, name: string, short: string, score: number | null): Team => new Team(id, name, short, short, [], crest(id), score)
+const team = (id: string, name: string, short: string, score: number | null, color: string | null = null, second: string | null = null): Team =>
+  new Team(id, name, name, short, [], crest(id), score, color, second)
 
 /** Two live matches, the first with goals and cards that can be watched again (ESPN's wallclock as [Moment.at]). */
 function matches(): SportEvent[] {
@@ -63,7 +68,7 @@ function matches(): SportEvent[] {
     new Moment(MomentKind.RED, "58'", 'Declan Rice', true, NOW - 3 * 60_000),
   ]
   const a = new SportEvent('arsenal-real', Sport.SOCCER, 'uefa.champions', 'UEFA Champions League', NOW - 70 * 60_000, NOW + 40 * 60_000, EventState.LIVE, "61'",
-    team('359', 'Arsenal', 'ARS', 1), team('86', 'Real Madrid', 'RMA', 1), null, null, moments)
+    team('359', 'Arsenal', 'ARS', 1, 'e20520', '132257'), team('86', 'Real Madrid', 'RMA', 1, 'ffffff', 'fcbf00'), null, null, moments)
   const b = new SportEvent('az-heracles', Sport.SOCCER, 'ned.1', 'Eredivisie', NOW - 50 * 60_000, NOW + 60 * 60_000, EventState.LIVE, "44'",
     team('1', 'AZ Alkmaar', 'AZ', 2), team('2', 'Heracles Almelo', 'HER', 0), null, null,
     [new Moment(MomentKind.GOAL, "12'", 'Pavlidis', true, NOW - 31 * 60_000), new Moment(MomentKind.GOAL, "30'", 'Parrott', true, NOW - 14 * 60_000, true)])
@@ -86,7 +91,7 @@ async function channels(c: AppContainer): Promise<LiveChannel[]> {
 function withSport(c: AppContainer, ms: LiveSport.Match[]): AppContainer {
   const fake = Object.create(c) as AppContainer
   Object.defineProperty(fake, 'sport', {
-    value: { fresh: async (m: LiveSport.Match) => ms.find((it) => it.event.id === m.event.id) ?? m, stats: async () => stats() },
+    value: { fresh: async (m: LiveSport.Match) => ms.find((it) => it.event.id === m.event.id) ?? m, stats: async () => stats(), faces: async () => new Map() },
   })
   return fake
 }
@@ -178,15 +183,15 @@ const later = (fn: () => void): void => {
   setTimeout(fn, 100)
 }
 
-/** The page the alert cards lie over: keys as a screen passes them on, 1 to 7 send an alert of each kind. */
+/** The page the alert cards lie over: keys as a screen passes them on, 0 to 9 send an alert of each kind. */
 class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top: boolean; bell?: SportEvent }> {
   override onCreate(): void {
     this.setContent(() => <ToastScreen c={this.intent.c} top={this.intent.top} bell={this.intent.bell} />)
   }
 
   override dispatchKeyEvent(e: KeyEvent): boolean {
-    if (e.action === 'down' && e.key.length === 1 && e.key >= '1' && e.key <= '8') {
-      this.send(Number(e.key))
+    if (e.action === 'down' && e.key.length === 1 && e.key >= '0' && e.key <= '9') {
+      this.send(Number(e.key) || 10)
       return true
     }
     if (e.key === Key.PROG_RED) return true
@@ -208,7 +213,7 @@ class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top:
     const f1 = race()
     const Change = MatchAlerts.Change
     const alerts: MatchAlerts.Alert[] = [
-      new MatchAlerts.Alert(ev.copy({ clock: "1'", home: team('359', 'Arsenal', 'ARS', 0), away: team('86', 'Real Madrid', 'RMA', 0) }), Change.KickOff, ch, true),
+      new MatchAlerts.Alert(ev.copy({ clock: "1'", home: team('359', 'Arsenal', 'ARS', 0, 'e20520', '132257'), away: team('86', 'Real Madrid', 'RMA', 0, 'ffffff', 'fcbf00') }), Change.KickOff, ch, true),
       new MatchAlerts.Alert(ev, new Change.Scored(goal), ch, true),
       new MatchAlerts.Alert(ev, new Change.SentOff(red), ch, true),
       new MatchAlerts.Alert(ev, Change.HalfTime, ch, true),
@@ -217,10 +222,14 @@ class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top:
       // The guide names only the league: the channel is a guess, so nothing to open.
       new MatchAlerts.Alert(ev, new Change.Scored(goal), ch, false),
       new MatchAlerts.Alert(ev, new Change.Scored(goal), ch, true, 'LINE', false),
+      new MatchAlerts.Alert(darts(), Change.KickOff, ch, true),
+      new MatchAlerts.Alert(f1, new Change.Finished(new Driver(1, 'Max Verstappen', 'VER', null)), ch, true, 'LINE'),
     ]
     ;(c.alerts as unknown as { _alerts: { emit(a: MatchAlerts.Alert): void } })._alerts.emit(alerts[n - 1])
   }
 }
+
+const darts = (): SportEvent => DartsParser.worlds(2027, quarters, EVENING, EVENING - 5 * 60_000)!.event(EVENING)!
 
 const race = (): SportEvent =>
   new SportEvent('f1', Sport.F1, 'f1', 'Formula 1', NOW, NOW, EventState.DONE, '', null, null, new F1Session('Abu Dhabi Grand Prix', SessionKind.RACE, NOW, 'Race', null, []))
@@ -229,7 +238,7 @@ function ToastScreen(p: { c: AppContainer; top: boolean; bell?: SportEvent }): J
   return (
     <LocalContainer.Provider value={p.c}>
       <div className="text-bodyLarge" style={{ position: 'absolute', left: 120, top: 120, color: '#C3C8E0', ...fontSize(14) }}>
-        Keys 1-8 send an alert. OK opens it, Back puts it away.
+        Keys 0-9 send an alert. OK opens it, Back puts it away.
         <div data-testid="behind" />
       </div>
       {p.bell ? (
@@ -284,7 +293,9 @@ export const benches: Benches = {
   'alert-toast': async (params, c) => {
     const chs = await channels(c)
     AlertOnScreen.shown.value = null
-    later(() => startActivity(ToastActivity, { c, chs, top: params.get('top') === '1' }))
+    // The players' photos come from Wikipedia: only with ?photos=1, so that the test needs no network.
+    const shown = params.get('photos') === '1' ? c : withSport(c, liveMatches(chs))
+    later(() => startActivity(ToastActivity, { c: shown, chs, top: params.get('top') === '1' }))
     return null
   },
 

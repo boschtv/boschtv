@@ -124,7 +124,7 @@ export class Espn {
   /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */
   async teams(league: League): Promise<Team[]> {
     const path = league.path.length > 0 ? league.path : `soccer/${league.code}`
-    return (await this.cached(`${SITE}/${path}/teams?limit=100`, () => 24 * HOUR, (it) => {
+    return (await this.cached(`${SITE}/${path}/teams?limit=200`, () => 24 * HOUR, (it) => {
       const teams = EspnParser.teams(it)
       return teams.length > 0 ? teams : null
     })) ?? []

@@ -3,6 +3,7 @@ package nl.boschtv.tv.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,19 +22,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import nl.boschtv.tv.R
+import nl.boschtv.tv.data.sport.League
 import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.Scores
+import nl.boschtv.tv.data.sport.SportKind
 
 /**
  * Goals and cards of today's matches on the viewer's channels with catch-up, per match. Nothing is fetched
@@ -111,6 +118,23 @@ fun MomentsPanel(
                 }
             }
         }
+    }
+}
+
+/**
+ * A competition's own logo, or the sign of its sport ([kind]) without one. On a line that is selected, which is light,
+ * the logo made for a light background. Both are loaded, so going over a line does not wait for a picture.
+ */
+@Composable
+internal fun LeagueLogo(league: League?, kind: SportKind = league?.kind ?: SportKind.OTHER, size: Dp = 20.dp) {
+    val dark = league?.logo(dark = true)
+    val light = league?.logo(dark = false)
+    var failed by remember(league) { mutableStateOf(false) }
+    if (dark == null || light == null || failed) return Icon(signOf(kind).vector(), null, Modifier.size(size * 0.8f))
+    val onLight = LocalContentColor.current == Ink.Bg
+    Box(Modifier.size(size)) {
+        AsyncImage(dark, null, contentScale = ContentScale.Fit, onError = { failed = true }, modifier = Modifier.size(size).alpha(if (onLight && light != dark) 0f else 1f))
+        if (light != dark) AsyncImage(light, null, contentScale = ContentScale.Fit, modifier = Modifier.size(size).alpha(if (onLight) 1f else 0f))
     }
 }
 
