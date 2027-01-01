@@ -72,8 +72,8 @@ describe('CatalogDao', () => {
       core('1', { search: 'the matrix', lang: 0, rating: 5 }), core('2', { search: 'matrix reloaded', lang: 1, rating: 9 }),
       core('3', { search: 'a matrix', lang: 0, rating: 9 }), core('4', { search: 'none' }), core('5', { search: 'caf\u00e9', rating: 1 }),
     ])
-    expect((await dao.rows({ text: 'matrix' })).map((r) => r.key)).toEqual(['2', '3', '1'])
-    expect((await dao.rows({ text: 'MATRIX' })).map((r) => r.key)).toEqual(['2', '3', '1'])
+    expect((await dao.rows({ text: 'matrix', sort: 'MATCH' })).map((r) => r.key)).toEqual(['2', '3', '1'])
+    expect((await dao.rows({ text: 'MATRIX', sort: 'MATCH' })).map((r) => r.key)).toEqual(['2', '3', '1'])
     expect(await dao.count({ text: 'matrix' })).toBe(3)
     expect((await dao.rows({ text: 'caf\u00c9' })).length).toBe(0)
     expect((await dao.rows({ text: 'caf\u00e9' })).length).toBe(1)
