@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{title}}: every step, and what to do when something goes wrong.">
+<meta name="theme-color" content="#0a0d22">
+<link rel="canonical" href="https://boschtv.github.io/boschtv/install/{{id}}/">
+<link rel="icon" href="../../logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../style.css">
+<script src="../../page.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the steps</a>
+<header class="bar wrap">
+  <a class="brand" href="../../"><img src="../../logo.svg" alt="" width="36" height="36">BoschTV</a>
+  <nav aria-label="Site"><a href="../../#features">What it does</a><a href="../../#questions">Questions</a></nav>
+</header>
+<div class="wrap">
+  <nav class="guides" aria-label="Guides">
+{{guides}}
+  </nav>
+  <main class="guide">
+    <h1>{{title}}</h1>
+    <nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ul>
+{{sections}}
+    </ul></details></nav>
+    <script>if (matchMedia('(max-width: 899px)').matches) document.querySelector('.toc details').open = false</script>
+    <article class="text" id="text">
+{{content}}
+    </article>
+  </main>
+</div>
+<footer class="wrap foot">
+  <p>Something not right? <a href="https://github.com/boschtv/boschtv/issues/new/choose">Tell the project on GitHub</a>. Leave out your username and password.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "boschtv-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "marked": "18.4.4"
+  }
+}

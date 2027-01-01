@@ -7,7 +7,7 @@ Writes two files:
   docs/install/lg.json             the list (one app). Homebrew Channel loads it from
                                    https://raw.githubusercontent.com/<repo>/main/docs/install/lg.json
                                    or, shorter to type on a TV, https://boschtv.github.io/boschtv/lg.json
-                                   (.github/workflows/lg-list.yml), once someone adds that address under
+                                   (.github/workflows/website.yml), once someone adds that address under
                                    Settings > Add repository.
   dist/boschtv-lg.manifest.json    the same app description on its own, attached to the release.
 

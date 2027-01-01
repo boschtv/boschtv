@@ -6,7 +6,8 @@
 > also run the app, but their menus differ more; those were not checked step by step.
 
 BoschTV is a player. It has no channels, films or series. You need your own IPTV subscription
-(server address, username and password). Your login, history and list stay on the TV.
+(server address, username and password). Your login stays on the TV. So do your history and list, unless you choose to
+use them on your other devices too (see "Where your data goes").
 
 ## What you need
 
@@ -68,9 +69,13 @@ sources" stay as you set them.
 
 ## Where your data goes
 
-- Your login, history, list and progress are kept on the TV only.
-- The app talks to your provider, to TMDB (posters, descriptions), to TheIntroDB and IntroDB (skip
-  times) and to GitHub (update check). Nothing goes to this project.
+- Your login, history, list and progress are kept on the TV.
+- If you choose to use your profiles and history on your other devices too, they are encrypted on the TV
+  first and then kept on BoschTV's own server. Your username and password are not sent there. You can stop
+  this, and delete everything on that server, in Settings.
+- The app talks to your provider, and to public services for posters and descriptions (TMDB), skip times
+  (TheIntroDB, IntroDB), TV guides, sport scores, subtitles (OpenSubtitles), trailers (YouTube) and new
+  versions (GitHub).
 
 ## Sources
 

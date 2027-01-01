@@ -12,7 +12,8 @@
 > works and is used every day.
 
 BoschTV is a player. It has no channels, films or series. You need your own IPTV subscription
-(server address, username and password). Your login, history and list stay on the TV.
+(server address, username and password). Your login stays on the TV. So do your history and list, unless you choose to
+use them on your other devices too (see "Where your data goes").
 
 ## Why VIDAA is different
 
@@ -142,9 +143,14 @@ Your saved data stays, as long as the address is exactly the same. **[Not tried 
 ## Where your data goes
 
 - Your login, history and list are kept in the TV's browser storage, under your host's address. They
-  are not sent to your host or to this project.
-- The app talks to your provider, to TMDB (posters, descriptions), to TheIntroDB and IntroDB (skip
-  times). Your web host only serves the app's files.
+  are not sent to your host.
+- If you choose to use your profiles and history on your other devices too, they are encrypted on the TV
+  first and then kept on BoschTV's own server. Your username and password are not sent there. You can stop
+  this, and delete everything on that server, in Settings.
+- The app talks to your provider, and to public services for posters and descriptions (TMDB), skip times
+  (TheIntroDB, IntroDB), TV guides, sport scores, subtitles (OpenSubtitles), trailers (YouTube) and new
+  versions (GitHub).
+- Your web host only serves the app's files.
 
 ## Sources
 

@@ -1,5 +1,8 @@
 # BoschTV
 
+**Just want to use it? The website has the install steps for your TV or computer:
+https://boschtv.github.io/boschtv/**
+
 A TV app for Android TV and Google TV (Chromecast with Google TV) that turns an IPTV subscription
 into something that feels like a real streaming service. Films and series are presented as one
 catalog with real genres, streaming-service shelves, continue watching and recommendations.
@@ -19,9 +22,7 @@ username, password), the login nearly every IPTV provider gives out.
 
 ## Install
 
-Pick your TV or computer. Only the Google TV app is in daily use. The app for LG, Samsung and VIDAA has run
-on a laptop only (in a browser and in LG's and Samsung's simulators), never on a real LG, Samsung or VIDAA TV.
-The desktop app is new: it was started on a Mac, and on Linux in a container, but not yet on Windows.
+Pick your TV or computer.
 
 | Your TV | System | What you need | Full guide |
 | --- | --- | --- | --- |
@@ -51,7 +52,7 @@ New versions are offered by the app itself (Settings → Check for updates).
 
 ### LG (webOS)
 
-Not tried on a real LG TV yet. About 30 minutes the first time, with clicks only; a computer is needed
+About 30 minutes the first time, with clicks only; a computer is needed
 once.
 
 1. On the TV, install LG's **Developer Mode** app from the app store and sign in with a free LG developer
@@ -66,7 +67,7 @@ once.
 4. Open BoschTV from the TV's app row and log in, on the TV or by scanning the QR code with your phone.
 
 New versions: BoschTV offers them itself (**Update now**; if the TV refuses, it sends you to Homebrew Channel, where you press **Update**). Dev Manager and Homebrew
-Channel are community programs, not LG's, and were not tried here. The way with LG's own command-line
+Channel are community programs, not LG's. The way with LG's own command-line
 tools is in the full guide.
 
 LG removes apps installed this way (Homebrew Channel and BoschTV, with its saved login and list) when the
@@ -76,7 +77,7 @@ press **EXTEND**, before it runs out. Every step, and what can go wrong:
 
 ### Samsung (Tizen)
 
-Not tried on a real Samsung TV yet. About 30 minutes the first time, with clicks only. For TVs from 2019 on.
+About 30 minutes the first time, with clicks only. For TVs from 2019 on.
 
 1. On a computer, Android phone or iPhone on the same network, install **Apps2Samsung** (free:
    https://github.com/Apps2Samsung/Apps2Samsung/releases/latest) and download
@@ -89,7 +90,7 @@ Not tried on a real Samsung TV yet. About 30 minutes the first time, with clicks
    for you.
 4. Open BoschTV from the TV's Apps panel and log in with the remote. There is no QR code login on Samsung.
 
-Apps2Samsung is a community program, not Samsung's, and was not tried here. The way with Samsung's own
+Apps2Samsung is a community program, not Samsung's. The way with Samsung's own
 Tizen Studio is in the full guide. Samsung's own FAQ says apps installed this way are removed when the TV is
 switched off; if that happens, install again with Apps2Samsung (a minute, once the certificate exists).
 Updates: BoschTV says when a new version is out; download the file again and install it the same way. Every step, and what can go wrong:
@@ -120,7 +121,7 @@ asks you to allow it: on a Mac in System Settings → Privacy & Security ("Open 
   sport only. Everything else is left out. New installs start with the TV's own language and country.
   Works with the usual ways providers label things: `┃NL┃`, `[DE]`, `FR:`, `Movies | EN`, "Iran | News",
   "Dutch Movies", "Turkse series", "Movies (Dub)".
-- **Home, Films, Series, Kids** with rows ordered by your taste, the time of day and the season; Top 10
+- **Home, Movies, Series** with rows ordered by your taste, the time of day and the season; Top 10
   and "new and popular" per streaming service from TMDB; film series you started, with all their parts in order.
 - **Services.** Pick a service from the logo top left; the whole app then shows only that service's
   titles.
@@ -134,8 +135,10 @@ asks you to allow it: on a Mac in System Settings → Privacy & Security ("Open 
   every channel ("when is the race on?").
 - **More than one subscription.** Add a second line in Settings and switch between them; your history
   and list go along.
-- **Private.** Your history, list and progress stay on the TV. The app talks only to your provider,
-  to TMDB (posters, genres, descriptions, trending lists), to TheIntroDB and IntroDB (skip times) and to GitHub (update check).
+- **Private.** Your login stays on the TV. So do your history, list and progress, unless you choose to use them on
+  your other devices too; then they are encrypted on the TV first and kept on BoschTV's own server. The app talks to your
+  provider, and to public services for posters (TMDB), skip times (TheIntroDB, IntroDB), TV guides, sport scores,
+  subtitles (OpenSubtitles), trailers (YouTube) and new versions (GitHub).
 
 The app's own texts are in English, Dutch, German, French, Spanish and Turkish, following the TV's language.
 

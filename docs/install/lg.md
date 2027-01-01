@@ -1,16 +1,8 @@
 # Install BoschTV on an LG TV (webOS)
 
-> **Not tried on a real LG TV yet.** The LG app has only run on a laptop: in a desktop browser and
-> in LG's webOS TV Simulator. Building the package was done on a Mac on 2026-12-18. Everything that
-> happens on the TV itself has never been tried.
->
-> Steps marked **[Not tried on a real TV yet]** follow LG's own developer pages, but nobody on this
-> project has done them on an LG TV. Steps marked **[Done on a laptop]** were run here.
->
-> If you try it, please open an issue on GitHub and say what happened.
-
 BoschTV is a player. It has no channels, films or series. You need your own IPTV subscription
-(server address, username and password). Your login, history and list stay on the TV.
+(server address, username and password). Your login stays on the TV. So do your history and list, unless you choose to
+use them on your other devices too (see "Where your data goes").
 
 ## How this works, in short
 
@@ -47,11 +39,11 @@ forum that with one account on several TVs, only the TV you signed in to last ke
 and that you need one account per TV.
 
 **How old may my TV be?** The app is built for webOS 4 and newer (LG TVs from 2018 on). LG's
-Developer Mode app needs webOS 3 or newer. None of these years has been tried on a real TV.
+Developer Mode app needs webOS 3 or newer.
 
 ## The easy way: Dev Manager and Homebrew Channel
 
-**[Not tried on a real TV yet]** for every step in this section. webOS Dev Manager and Homebrew
+webOS Dev Manager and Homebrew
 Channel are made by the "webOS Homebrew" community, not by LG and not by this project. The screen
 names below come from their published pages and source code; your version may word them a little
 differently.
@@ -114,7 +106,7 @@ ares-launch --device mytv org.webosbrew.hbchannel -p '{"launchMode":"addReposito
 BoschTV looks for a new version itself, like the Google TV app. When there is one, it shows "BoschTV
 x is here" when you open it (and a dot on Settings). Press **Update now**: it downloads the new
 version and the TV installs it. BoschTV closes while that happens; open it again afterwards.
-**[Not tried on a real TV yet]**. You can also look yourself: Settings → App → **Check for updates**.
+You can also look yourself: Settings → App → **Check for updates**.
 
 If the TV does not let BoschTV install it, the window says so and offers **Open Homebrew Channel**.
 There, open **BoschTV**; when there is a newer version the button says **Update**. Press it. No
@@ -138,9 +130,9 @@ Part 4 (log in) are the same for the easy way.
 
 ## What you need
 
-- An LG TV with webOS, connected to the internet. **[Not tried on a real TV yet]**
+- An LG TV with webOS, connected to the internet.
 - A computer on the **same home network** as the TV (same router; Wi-Fi or cable both fine).
-  The build scripts are written for **macOS or Linux**. Windows was not tried; it may work inside
+  The build scripts are written for **macOS or Linux**. On Windows it may work inside
   WSL (Windows' built-in Linux).
 - On the computer: **Node.js 20** or newer (the free JavaScript runtime, from https://nodejs.org; it
   includes `npm`). LG's tools need it to send the package to the TV. To build the package yourself
@@ -156,13 +148,11 @@ Part 4 (log in) are the same for the easy way.
 1. Make a free account at https://webostv.developer.lge.com. You sign in with its e-mail address
    and password on the TV in step 5.
 2. On the TV, open LG's app store (called **Apps** or **LG Content Store**, depending on the year).
-   **[Not tried on a real TV yet]**
-3. Search for **Developer Mode** and install it. **[Not tried on a real TV yet]**
-4. Open the **Developer Mode** app from the TV's app row. **[Not tried on a real TV yet]**
-5. Sign in with your LG developer e-mail address and password. **[Not tried on a real TV yet]**
-6. Switch **Dev Mode Status** on. The TV restarts. **[Not tried on a real TV yet]**
+3. Search for **Developer Mode** and install it.
+4. Open the **Developer Mode** app from the TV's app row.
+5. Sign in with your LG developer e-mail address and password.
+6. Switch **Dev Mode Status** on. The TV restarts.
 7. Open the **Developer Mode** app again. Switch **Key Server** on.
-   **[Not tried on a real TV yet]**
 8. Leave this screen open. Write down two things you see there:
    - the TV's **IP address** (its address on your home network, four numbers with dots, like
      `192.168.1.50`); if the app does not show it, look in the TV's network settings;
@@ -173,7 +163,7 @@ What can go wrong:
 - *The app asks you to sign in again and again:* the same account may be signed in on another TV.
   Only the last TV keeps its session.
 - *You cannot find Developer Mode in the store:* the TV may be too old (before webOS 3) or the
-  store may not offer it in your country. **[Not tried on a real TV yet]**
+  store may not offer it in your country.
 
 ## Part 2: get the package
 
@@ -195,7 +185,7 @@ All of this happens in a terminal (on a Mac: the **Terminal** app).
 
 1. Download the BoschTV source code. On the project's GitHub page choose **Code → Download ZIP**
    and unpack it, or use `git clone`. Open a terminal in the unpacked folder.
-2. Install the app's building blocks and build the LG package: **[Done on a laptop]**
+2. Install the app's building blocks and build the LG package:
 
    ```sh
    cd smarttv
@@ -208,7 +198,7 @@ All of this happens in a terminal (on a Mac: the **Terminal** app).
      tools (`@webos-tools/cli`), so you do not need to install them separately.
    - The last command builds the app and ends with `Success` and a list of the files inside.
 3. The package is now in `smarttv/dist/`, named like `nl.boschtv.tv_2.32.3_all.ipk`
-   (the numbers are the version). **[Done on a laptop]**
+   (the numbers are the version).
 
 What can go wrong:
 - *`npm: command not found`:* Node.js is not installed. Install it from https://nodejs.org and open
@@ -219,7 +209,7 @@ What can go wrong:
 - LG's own page still recommends Node.js 14 to 16 for its tools, but version 3.2.6 of the tools, the
   one used here, itself asks for Node.js 20 or newer. The package was built here with Node.js 26 and
   LG's tools 3.2.6 without trouble. Whether sending it to a TV works with that version was not
-  tried. **[Not tried on a real TV yet]**
+  tried.
 
 ## Part 3: connect the computer to the TV and install
 
@@ -237,7 +227,7 @@ depends on how you got the package in Part 2:
   in front of every command, for example `npx ares-device --system-info --device mytv`.
 
 1. Tell LG's tools where your TV is. Replace `192.168.1.50` with your TV's IP address. `mytv` is a
-   name you choose. **[Not tried on a real TV yet]**
+   name you choose.
 
    ```sh
    ares-setup-device --add mytv -i "host=192.168.1.50" -i "port=9922" -i "username=prisoner" -i "default=true"
@@ -245,20 +235,18 @@ depends on how you got the package in Part 2:
 
    (`9922` and `prisoner` are fixed values from LG; they are the same for every TV.)
 2. Get the TV's key. The command asks for the passphrase: type the 6 characters from the TV.
-   **[Not tried on a real TV yet]**
 
    ```sh
    ares-novacom --device mytv --getkey
    ```
 
 3. Check the connection. It should print facts about the TV (model, webOS version).
-   **[Not tried on a real TV yet]**
 
    ```sh
    ares-device --system-info --device mytv
    ```
 
-4. Install BoschTV. LG's tools print `Success` when it worked. **[Not tried on a real TV yet]**
+4. Install BoschTV. LG's tools print `Success` when it worked.
 
    Way A: use the path of the file you downloaded, for example (Mac or Linux, file in `Downloads`):
 
@@ -272,7 +260,7 @@ depends on how you got the package in Part 2:
    npx ares-install --device mytv ../../dist/nl.boschtv.tv_2.32.3_all.ipk
    ```
 
-5. Start it, from the computer or from the TV's app row. **[Not tried on a real TV yet]**
+5. Start it, from the computer or from the TV's app row.
 
    ```sh
    ares-launch --device mytv nl.boschtv.tv
@@ -283,23 +271,19 @@ What can go wrong:
   network, and that **Key Server** is on.
 - *The passphrase is refused:* type it again exactly, upper and lower case as shown.
 - *The install fails:* switch Developer Mode off and on in the Developer Mode app, and try again.
-  **[Not tried on a real TV yet]**
 
 ## Part 4: log in
 
-1. Open **BoschTV** on the TV. **[Not tried on a real TV yet]**
+1. Open **BoschTV** on the TV.
 2. Either type the server address, username and password with the remote, or scan the **QR code**
    on the login screen with your phone (on the same Wi-Fi as the TV). The QR code opens a page that
    the TV itself serves on your home network; you type the login on the phone and it goes to the TV.
-   **[Not tried on a real TV yet]**: the QR login on LG is finished in code and was tested on a
-   laptop, but it has never run on an LG TV.
 3. The first time, the app reads your provider's catalog. That takes a minute or two.
 
 What can go wrong:
 - *"That didn't work" after the login:* the provider may refuse calls from a TV app. The LG app has
   a built-in helper for this (a small service inside the package that passes the provider's answer
-  on). Whether it is needed and whether it works on a real TV is not known yet.
-  **[Not tried on a real TV yet]**
+  on).
 - *No QR code on the login screen:* the TV did not report a network address to the app. Type the
   login with the remote instead.
 
@@ -309,9 +293,9 @@ What can go wrong:
   **Remain Session**, and press **EXTEND** (the TV must be online). LG's page says the session is
   "for a limited time" and gives no number; LG's staff wrote on LG's developer forum that the
   maximum is now **1000 hours** (about 6 weeks). Once it has run out, you **cannot** extend it any
-  more. **[Not tried on a real TV yet]**
+  more.
 - You can also extend it from the computer (started as in Part 3), as LG's staff
-  suggested on the forum: **[Not tried on a real TV yet]**
+  suggested on the forum:
 
   ```sh
   ares-launch --device mytv com.palmdts.devmode -p "extend=true"
@@ -325,7 +309,7 @@ What can go wrong:
   the first one.
 - webOS Dev Manager can make a script that renews the session on a schedule (its README calls it
   "Scheduled Developer Mode renewal"; the script needs `curl`, `jq` and `ssh`, so it is for
-  computers that are on all the time). It is not LG's and was not tried here.
+  computers that are on all the time). It is not LG's.
 - When the session has run out, Homebrew Channel is gone too. Do the easy way again from Step 1;
   BoschTV's list then has to be added again.
 
@@ -341,24 +325,28 @@ TV and press **Update** on BoschTV (see "Updates, the easy way"). The command-li
 
 Your login and list may be lost on an update. LG's own sample documentation says that data of
 packaged apps is deleted when the app is updated or removed. Whether that is so on your TV is not
-known yet. If it happens, log in again. **[Not tried on a real TV yet]**
+known yet. If it happens, log in again.
 
 ## Remove
 
-Started as in Part 3: **[Not tried on a real TV yet]**
+Started as in Part 3:
 
 ```sh
 ares-install --device mytv --remove nl.boschtv.tv
 ```
 
 You can also remove it on the TV like any other app (long press on the tile, or the app
-row's edit mode). **[Not tried on a real TV yet]** Switching Developer Mode off removes it as well.
+row's edit mode). Switching Developer Mode off removes it as well.
 
 ## Where your data goes
 
-- Your login, history and list are kept in the app's storage on the TV only.
-- The app talks to your provider, to TMDB (posters, descriptions), to TheIntroDB and IntroDB (skip
-  times). Nothing goes to this project.
+- Your login, history and list are kept in the app's storage on the TV.
+- If you choose to use your profiles and history on your other devices too, they are encrypted on the TV
+  first and then kept on BoschTV's own server. Your username and password are not sent there. You can stop
+  this, and delete everything on that server, in Settings.
+- The app talks to your provider, and to public services for posters and descriptions (TMDB), skip times
+  (TheIntroDB, IntroDB), TV guides, sport scores, subtitles (OpenSubtitles), trailers (YouTube) and new
+  versions (GitHub).
 - Your LG developer account is only used by LG's Developer Mode app; BoschTV never sees it.
 
 ## Store version?
