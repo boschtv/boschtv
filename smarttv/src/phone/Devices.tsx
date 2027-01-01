@@ -6,8 +6,9 @@ import { useContainer } from '../ui/Components'
 import { setupPage } from '../ui/household/setupPage'
 import { stateText, useDevices } from '../ui/household/useDevices'
 import { t } from '../ui/Texts'
+import { longDate, moment } from '../ui/dates'
 import { useDevicesWindow } from '../ui/household/useDevicesWindow'
-import { Button, Icon, PhoneIcon, Sheet } from './parts'
+import { Button, Icon, PhoneIcon, Sheet, SheetLine } from './parts'
 import { Confirm } from './Profiles'
 import { Row, Section } from './rows'
 import css from './Devices.module.css'
@@ -75,12 +76,13 @@ function SetupSheet(p: { setup: HouseholdSetup }): JSX.Element | null {
 }
 
 /** Settings > Your devices, as on the TV (ui/household/DevicesSection.tsx). */
-export function DevicesPart(p: { time: (ms: number) => string; date: (ms: number) => string }): JSX.Element {
+export function DevicesPart(): JSX.Element {
   const c = useContainer()
   const scope = useScope()
   const m = useDevices()
   const [setup, setSetup] = useState<HouseholdSetup | null>(null)
   const [ask, setAsk] = useState<{ title: string; text?: string; yes: string; run: () => void } | null>(null)
+  const [stopping, setStopping] = useState(false)
   const view = useFlow(setup?.view ?? NONE)
   useLaunched((s) => void s.invokeOnCancel(() => setup?.close()), [setup])
   useLaunched(() => {
@@ -103,7 +105,7 @@ export function DevicesPart(p: { time: (ms: number) => string; date: (ms: number
         <SetupSteps setup={setup} />
       </div>
     )
-  const line = stateText(m.state, p.time)
+  const line = stateText(m.state, moment)
   if (!m.state.on)
     return (
       <div className={css.inSettings}>
@@ -134,9 +136,9 @@ export function DevicesPart(p: { time: (ms: number) => string; date: (ms: number
                 key={d.id}
                 icon={<PhoneIcon name="devices" size={20} />}
                 label={name}
-                hint={t('devices_last_used', p.date(d.used))}
-                value={t('devices_remove')}
-                onTap={() => setAsk({ title: t('devices_remove') + ' ' + name, text: t('devices_keep'), yes: t('devices_remove'), run: () => m.remove(d) })}
+                hint={t('devices_last_used', longDate(d.used))}
+                chevron
+                onTap={() => setAsk({ title: t('remove_named', name), text: t('remove_device_hint'), yes: t('devices_remove'), run: () => m.remove(d) })}
               />
             )
           })}
@@ -153,19 +155,14 @@ export function DevicesPart(p: { time: (ms: number) => string; date: (ms: number
       </div>
       <Section title="">
         <Row icon={<Icon sym="Replay" size={20} filled />} label={t('devices_new_code')} hint={t('devices_new_code_hint')} onTap={m.makeCode} />
-        <Row
-          icon={<PhoneIcon name="logout" size={20} />}
-          danger
-          label={t('devices_stop')}
-          onTap={() => setAsk({ title: t('devices_stop'), text: t('devices_keep'), yes: t('devices_stop'), run: m.stop })}
-        />
-        <Row
-          icon={<Icon sym="Delete" size={20} filled />}
-          danger
-          label={t('devices_erase')}
-          onTap={() => setAsk({ title: t('devices_erase'), text: t('devices_keep'), yes: t('devices_erase'), run: m.erase })}
-        />
+        <Row icon={<PhoneIcon name="logout" size={20} />} danger label={t('stop_syncing')} hint={t('stop_syncing_hint')} onTap={() => setStopping(true)} />
       </Section>
+      {stopping ? (
+        <Sheet title={t('stop_syncing')} subtitle={t('devices_keep')} onClose={() => setStopping(false)}>
+          <SheetLine label={t('devices_stop')} on={false} onTap={m.stop} />
+          <SheetLine label={t('devices_erase')} on={false} onTap={m.erase} />
+        </Sheet>
+      ) : null}
       {ask !== null ? (
         <Confirm
           title={ask.title}

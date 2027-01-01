@@ -12,16 +12,37 @@
   color: var(--ink-muted);
 }
 
+/* Above a list of the viewer's own: what it is, and what it is for. */
+.listTitle {
+  margin: 0;
+  padding: 0 var(--phone-edge);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.listHint {
+  margin: 4px 0 10px;
+  padding: 0 var(--phone-edge);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.report {
+  margin: 0;
+  padding: 4px 12px 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-line;
+  color: var(--ink-soft);
+}
+
 /* The rows sit on a surface, a thin line between them. */
 .rows {
   margin: 0 var(--phone-edge);
   border-radius: 14px;
   background: var(--ink-surface);
   overflow: hidden;
-}
-
-.group {
-  display: contents;
 }
 
 .row {
@@ -35,15 +56,8 @@
   color: var(--ink-text);
 }
 
-.rows > .row + .row,
-.rows > .group > .row,
-.rows > .group + .row,
-.rows > .row + .group {
+.rows > * + .row {
   border-top: 1px solid var(--ink-line);
-}
-
-.rows > .group:first-child > .row:first-child {
-  border-top: 0;
 }
 
 button.row:active {
@@ -67,10 +81,6 @@ button.row:active {
   font-size: 16px;
 }
 
-.muted {
-  color: var(--ink-muted);
-}
-
 .rowHint {
   font-size: 13px;
   line-height: 1.35;
@@ -81,13 +91,6 @@ button.row:active {
   flex: 0 0 auto;
   font-size: 15px;
   color: var(--ink-muted);
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 14px 4px;
 }
 
 .hint {

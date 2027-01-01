@@ -2,14 +2,16 @@
  * ui/Profiles.kt: the avatars, "Who's watching?" and the profile editor.
  */
 import { Emoji as EmojiPicture, preloadEmoji } from '../kit/Emoji'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { avatarArt, avatarUrl } from '../gen/assets'
 import { ProfileEntity } from '../data/db/UserDatabase'
 import { Profiles } from '../data/Profiles'
 import { useBackHandler } from '../kit/focus/back'
-import { Cancel } from '../kit/focus/engine'
+import { Cancel, type FocusProps } from '../kit/focus/engine'
 import { useFocusRequester } from '../kit/focus/react'
-import { useFlow, useLaunched, useScope } from '../kit/hooks'
+import { sortedBy } from '../kit/collections'
+import { useConst, useFlow, useLatest, useLaunched, useScope } from '../kit/hooks'
+import { Key, type KeyEvent } from '../kit/keys'
 import { LazyRow } from '../kit/lazy'
 import { VerticalScroll } from '../kit/scroll'
 import { px } from '../kit/stage'
@@ -155,31 +157,75 @@ export function Avatar(p: { avatar: string; color: number; size: number; name?: 
 
 const TILE = 112
 
+/** What OK on a profile does in the picker: watch with it, change it, or pick it up to give it another place. */
+export type Picker = 'watch' | 'manage' | 'order'
+
+/** From one tile to the next, in the row of the picker. */
+const STEP = TILE + 20
+
+/** How much larger a profile is while it is picked up. */
+const HELD = 1.22
+const ARROW = 30
+/** The arrows lie halfway over the edge of the picked up tile, which is larger than its place. */
+const ARROW_OUT = TILE * ((HELD - 1) / 2) + ARROW / 2
+
 /**
- * "Who's watching?": pick a profile, add one, or switch to managing them. Shown when the app opens and
- * more than one person uses it, and from the avatar in the top bar. With [onClose] Back closes it;
- * without (when the app opens) Back leaves the app.
+ * "Who's watching?": pick a profile, add one, or switch to managing or reordering them. Shown from the avatar in
+ * the top bar. With [onClose] Back closes it; without, Back leaves the app.
  */
-export function ProfilesScreen(p: { onClose: (() => void) | null; onPicked: () => void; /** For the workbench: opens on "Manage profiles". */ startManaging?: boolean }): JSX.Element | null {
+export function ProfilesScreen(p: { onClose: (() => void) | null; onPicked: () => void; /** For the workbench: what it opens on. */ start?: Picker }): JSX.Element | null {
   const c = useContainer()
   const scope = useScope()
   const list = useFlow(c.profiles.all)
   const active = useFlow(c.profiles.active)
-  const [managing, setManaging] = useState(p.startManaging ?? false)
+  const [mode, setMode] = useState<Picker>(p.start ?? 'watch')
   const [editing, setEditing] = useState<ProfileEntity | null>(null)
-  // The tile the remote lands on: the one watching, or the one just made or changed.
+  // The tile the remote lands on: the one watching, or the one just made, changed or moved.
   const [focusId, setFocusId] = useState<number | null>(active?.id ?? null)
+  // While reordering: the profiles as they stand on the screen, the one picked up, and how they stood before that.
+  const [order, setOrder] = useState<number[]>([])
+  const [held, setHeld] = useState<number | null>(null)
+  const [before, setBefore] = useState<number[]>([])
   const first = useFocusRequester()
   // The editor's grid and every tile draw these: have the pictures in the cache before they open.
   useLaunched(async () => preloadEmoji(Avatars.emoji), [])
   useLaunched(async (s) => {
     await s.delay(80)
     first.requestFocus()
-  }, [managing, list.length, editing === null])
+  }, [mode, list.length, editing === null])
 
-  useBackHandler(editing !== null || managing || p.onClose !== null, () => {
+  const shown = mode === 'order' ? Profiles.arranged(list, order) : list
+  const placeOf = (id: number) => shown.findIndex((x) => x.id === id)
+  const carry = (id: number, to: number): void => {
+    if (to >= 0 && to < shown.length) setOrder(Profiles.moved(shown, id, to + 1).map((x) => x.id))
+  }
+  const press = (id: number): void => {
+    if (held === null) {
+      setBefore(shown.map((x) => x.id))
+      setHeld(id)
+      setFocusId(id)
+    } else if (held === id) {
+      setHeld(null)
+      const at = placeOf(id)
+      if (at !== before.indexOf(id)) scope.launch(() => c.profiles.move(id, at + 1))
+    } else carry(held, placeOf(id)) // with a mouse: put it where that one is
+  }
+  const onHeldKey = useLatest((e: KeyEvent): boolean => {
+    if (held === null || e.action !== 'down') return false
+    if (e.key === Key.DPAD_LEFT) carry(held, placeOf(held) - 1)
+    else if (e.key === Key.DPAD_RIGHT) carry(held, placeOf(held) + 1)
+    // In the hand it does not leave the row.
+    else return e.key === Key.DPAD_UP || e.key === Key.DPAD_DOWN
+    return true
+  })
+  const onPreviewKey = useConst(() => (e: KeyEvent) => onHeldKey.current(e))
+
+  useBackHandler(editing !== null || mode !== 'watch' || p.onClose !== null, () => {
     if (editing !== null) setEditing(null)
-    else if (managing) setManaging(false)
+    else if (held !== null) {
+      setOrder(before)
+      setHeld(null)
+    } else if (mode !== 'watch') setMode('watch')
     else p.onClose?.()
   })
 
@@ -189,7 +235,7 @@ export function ProfilesScreen(p: { onClose: (() => void) | null; onPicked: () =
       <div className={css.screen}>
         <ProfileEditor
           start={editing}
-          canDelete={editing.id !== 0 && list.length > 1}
+          others={list.length > 1}
           onDone={(saved) => {
             if (saved !== null) setFocusId(saved)
             setEditing(null)
@@ -199,47 +245,91 @@ export function ProfilesScreen(p: { onClose: (() => void) | null; onPicked: () =
     )
   }
   const target = list.find((x) => x.id === focusId)?.id ?? list[0].id
+  const adds = mode !== 'order' && list.length < Profiles.MAX
   return (
     <div className={css.screen}>
       <div className={css.picker}>
-        <span className={'text-displayMedium ' + css.heading}>{t(managing ? 'manage_profiles' : 'whos_watching')}</span>
-        <div className={css.tiles}>
-          {list.map((x) => (
-            <ProfileTile
-              key={x.id}
-              p={x}
-              managing={managing}
-              requester={x.id === target ? first : null}
-              onClick={() => {
-                if (managing) setEditing(x)
-                else
-                  scope.launch(async () => {
-                    await c.profiles.select(x.id)
-                    p.onPicked()
-                  })
-              }}
-            />
-          ))}
-          {list.length < Profiles.MAX ? <AddTile onClick={() => setEditing(Avatars.fresh(list))} /> : null}
+        <span className={'text-displayMedium ' + css.heading}>{t(mode === 'watch' ? 'whos_watching' : mode === 'manage' ? 'manage_profiles' : 'reorder')}</span>
+        <div className={css.tiles} style={{ width: px(STEP * (list.length + (adds ? 1 : 0)) - (STEP - TILE)) }}>
+          {/* Always in the order they were made, each put at its place: a tile that moves keeps the remote, and slides there. */}
+          {sortedBy(list, (x) => x.id).map((x) => {
+            const at = placeOf(x.id)
+            return (
+              <ProfileTile
+                key={x.id}
+                p={x}
+                managing={mode === 'manage'}
+                held={held === x.id}
+                dimmed={held !== null && held !== x.id}
+                back={at > 0 ? () => carry(x.id, at - 1) : null}
+                forward={at < shown.length - 1 ? () => carry(x.id, at + 1) : null}
+                at={at}
+                focus={{ requester: x.id === target ? first : undefined, onPreviewKey: held === x.id ? onPreviewKey : undefined }}
+                onClick={() => {
+                  if (mode === 'manage') setEditing(x)
+                  else if (mode === 'order') press(x.id)
+                  else
+                    scope.launch(async () => {
+                      await c.profiles.select(x.id)
+                      p.onPicked()
+                    })
+                }}
+              />
+            )
+          })}
+          {adds ? <AddTile at={list.length} onClick={() => setEditing(Avatars.fresh(list))} /> : null}
         </div>
-        <Pill text={t(managing ? 'done' : 'manage_profiles')} onClick={() => setManaging(!managing)} selected icon={managing ? Sym.Check : Sym.Edit} />
-        <span className={'text-bodyMedium ' + css.own}>{t('profile_own')}</span>
+        {mode === 'watch' ? (
+          <div className={css.pills}>
+            <Pill text={t('manage_profiles')} onClick={() => setMode('manage')} selected icon={Sym.Edit} />
+            {list.length > 1 ? (
+              <Pill
+                text={t('reorder')}
+                onClick={() => {
+                  setOrder(list.map((x) => x.id))
+                  setHeld(null)
+                  setMode('order')
+                }}
+                selected
+                icon={Sym.SwapHoriz}
+              />
+            ) : null}
+          </div>
+        ) : (
+          <Pill text={t('done')} onClick={() => setMode('watch')} selected icon={Sym.Check} />
+        )}
+        <span className={'text-bodyMedium ' + css.own + (held !== null ? ' ' + css.ownHeld : '')}>{t(mode !== 'order' ? 'profile_own' : held === null ? 'reorder_pick' : 'reorder_move')}</span>
       </div>
     </div>
   )
 }
 
-function ProfileTile(p: { p: ProfileEntity; managing: boolean; requester: ReturnType<typeof useFocusRequester> | null; onClick: () => void }): JSX.Element {
+/** Where tile number [at] of the picker lies. */
+const placed = (at: number) => ({ transform: 'translateX(' + px(STEP * at) + ')' })
+
+/** A profile in the picker. [held]: picked up, so larger than the others ([dimmed]) and with an arrow to each side it can go to. */
+function ProfileTile(p: {
+  p: ProfileEntity
+  managing: boolean
+  held: boolean
+  dimmed: boolean
+  back: (() => void) | null
+  forward: (() => void) | null
+  at: number
+  focus: FocusProps
+  onClick: () => void
+}): JSX.Element {
   return (
-    <div className={css.profile}>
+    <div className={css.profile + (p.held ? ' ' + css.held : '') + (p.dimmed ? ' ' + css.dimmed : '')} style={placed(p.at)}>
       <Tile
         onClick={p.onClick}
         className={css.profileTile}
-        focus={p.requester ? { requester: p.requester } : undefined}
+        focus={p.focus}
         shape={TILE * 0.28}
-        scale={1.1}
+        scale={p.held ? HELD : 1.1}
         color="transparent"
         focusedColor="transparent"
+        testId={p.held ? 'held' : undefined}
       >
         <div className={css.centred}>
           <Avatar avatar={p.p.avatar} color={p.p.color} size={TILE} name={p.p.name} />
@@ -251,13 +341,24 @@ function ProfileTile(p: { p: ProfileEntity; managing: boolean; requester: Return
         </div>
       </Tile>
       <span className={'text-titleMedium ' + css.name}>{p.p.name}</span>
+      {p.held && p.back ? <MoveArrow turn={90} style={{ left: px(-ARROW_OUT) }} onClick={p.back} /> : null}
+      {p.held && p.forward ? <MoveArrow turn={-90} style={{ right: px(-ARROW_OUT) }} onClick={p.forward} /> : null}
     </div>
   )
 }
 
-function AddTile(p: { onClick: () => void }): JSX.Element {
+/** The remote moves a picked up profile with its arrow keys; these show where to, and are there for a mouse. */
+function MoveArrow(p: { turn: number; style: CSSProperties; onClick: () => void }): JSX.Element {
   return (
-    <div className={css.profile}>
+    <div className={css.moveArrow} style={p.style} onClick={p.onClick}>
+      <SymIcon sym={Sym.ExpandMore} size={24} style={{ transform: 'rotate(' + p.turn + 'deg)' }} />
+    </div>
+  )
+}
+
+function AddTile(p: { at: number; onClick: () => void }): JSX.Element {
+  return (
+    <div className={css.profile} style={placed(p.at)}>
       <Tile onClick={p.onClick} className={css.profileTile} shape={TILE * 0.28} scale={1.1}>
         <div className={css.addBox}>
           <SymIcon sym={Sym.Add} size={44} />
@@ -269,11 +370,12 @@ function AddTile(p: { onClick: () => void }): JSX.Element {
 }
 
 /** Name, emoji and colour of a profile; a new one when its id is 0. [onDone] gets the saved id, or null. */
-function ProfileEditor(p: { start: ProfileEntity; canDelete: boolean; onDone: (id: number | null) => void }): JSX.Element {
+function ProfileEditor(p: { start: ProfileEntity; others: boolean; onDone: (id: number | null) => void }): JSX.Element {
   const c = useContainer()
   const scope = useScope()
   const start = p.start
   const isNew = start.id === 0
+  const canDelete = !isNew && p.others
   const [name, setName] = useState(start.name)
   const [emoji, setEmoji] = useState(start.avatar)
   const [color, setColor] = useState(start.color)
@@ -306,8 +408,7 @@ function ProfileEditor(p: { start: ProfileEntity; canDelete: boolean; onDone: (i
                 nameField.requestFocus()
               } else
                 scope.launch(async () => {
-                  const id = await c.profiles.save({ ...start, name, avatar: emoji, color, kids })
-                  p.onDone(id)
+                  p.onDone(await c.profiles.save({ ...start, name, avatar: emoji, color, kids }))
                 })
             }}
             className={css.wide}
@@ -316,7 +417,7 @@ function ProfileEditor(p: { start: ProfileEntity; canDelete: boolean; onDone: (i
             icon={Sym.Check}
           />
           <Pill text={t('cancel')} onClick={() => p.onDone(null)} className={css.wide} selected />
-          {p.canDelete ? (
+          {canDelete ? (
             <Pill
               text={t(confirmDelete ? 'sure_again' : 'delete_profile')}
               onClick={() => {

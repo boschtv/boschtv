@@ -30,6 +30,26 @@ const focusedBox = (page: Page) =>
 
 const nav = (page: Page) => page.evaluate(() => (window as unknown as { __nav: Array<{ name: string; arg: unknown }> }).__nav)
 
+/** The search page with its keyboard open: OK on the field, and the remote is on A. */
+async function openKeys(page: Page, bench: string): Promise<void> {
+  await open(page, bench)
+  await expect(page.locator('[data-testid="search-field"][data-focused]')).toHaveCount(1, { timeout: 15_000 })
+  await page.waitForTimeout(800)
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => (await focusedBox(page))?.text).toBe('A')
+}
+
+/** Right from the keys until the remote is in the results. */
+async function intoResults(page: Page): Promise<void> {
+  for (let i = 0; i < 10; i++) {
+    const f = await focusedBox(page)
+    if (f && f.x > 600) break
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(250)
+  }
+  expect((await focusedBox(page))!.x).toBeGreaterThan(600)
+}
+
 /** Walks the remote over the search keyboard to the key with this label (the keyboard starts on A) and presses OK. */
 async function typeKey(page: Page, key: string): Promise<void> {
   for (let i = 0; i < 40; i++) {
@@ -86,44 +106,56 @@ test('the grid shows the films and the remote moves through them', async ({ page
   expect(errors).toEqual([])
 })
 
-test('a filter header opens and a choice narrows the grid', async ({ page }) => {
+test('a genre from the page, a filter with its panel, and everything cleared again', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)
-  await open(page, 'browse-filters')
-  await expect(page.getByText(/\d+ titles?/)).toBeVisible({ timeout: 20_000 })
-  await page.waitForTimeout(1500)
-  const before = await page.getByText(/\d+ titles?/).first().textContent()
-  const start = await focusedBox(page)
-  // The filter rail is 232 dp wide from the left edge: the remote starts in it.
-  expect(start!.x).toBeLessThan(500)
-  await page.screenshot({ path: SHOTS + 'e2e-filters-before.png' })
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('ArrowLeft')
+  await open(page, 'search')
+  const field = page.locator('[data-testid="search-field"][data-focused]')
+  await expect(field).toHaveCount(1, { timeout: 15_000 })
+  const genres = page.getByText('Genres', { exact: true })
+  await expect(genres).toHaveCount(2, { timeout: 15_000 }) // the filter, and the heading above the tiles
+  await page.waitForTimeout(1000)
+  await page.screenshot({ path: SHOTS + 'e2e-search-start.png' })
+
+  // Down from the field: type, genres. The panel opens on the choice that is on and says how many titles each gives.
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('[data-testid="filter-GENRES"][data-focused]')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="choice-any"][data-focused]')).toHaveCount(1)
+  await page.keyboard.press('ArrowDown')
+  const first = page.locator('[data-testid^="choice-"][data-focused]')
+  await expect(first).not.toHaveAttribute('data-testid', 'choice-any')
+  const titles = Number(/(\d+)$/.exec(((await first.textContent()) ?? '').trim())![1])
+  expect(titles).toBeGreaterThan(0)
   await page.keyboard.press('Enter')
   await page.waitForTimeout(800)
-  const after = await page.getByText(/\d+ titles?/).first().textContent()
-  await page.screenshot({ path: SHOTS + 'e2e-filters-after.png' })
-  expect(after).not.toBeNull()
-  expect(before).not.toBeNull()
+  await page.screenshot({ path: SHOTS + 'e2e-filter-panel.png' })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="filter-GENRES"][data-focused]')).toHaveCount(1)
+  // The page has as many as the panel said, and says so.
+  await expect(page.getByTestId('search-count')).toHaveText(new RegExp('^' + titles + ' '))
+  await page.screenshot({ path: SHOTS + 'e2e-filters-on.png' })
+
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+  await expect(page.locator('[data-testid="filter-clear"][data-focused]')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(field).toHaveCount(1)
+  await expect(page.getByTestId('search-count')).toHaveCount(0)
+  await expect(genres).toHaveCount(2)
   expect(errors).toEqual([])
 })
 
 test('typing "big" finds Big Buck Bunny, OK opens it', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)
-  await open(page, 'search')
-  await page.waitForTimeout(1500)
+  await openKeys(page, 'search')
   for (const k of ['b', 'i', 'g']) await typeKey(page, k)
-  // Posters carry no text: the results are found by the remote moving onto the first one (right of the 300 dp keyboard).
+  // Posters carry no text: the results are found by the remote moving onto the first one (right of the keyboard).
   await page.waitForTimeout(2500)
   await page.screenshot({ path: SHOTS + 'e2e-search-big.png' })
-  for (let i = 0; i < 10; i++) {
-    const f = await focusedBox(page)
-    if (f && f.x > 600) break
-    await page.keyboard.press('ArrowRight')
-    await page.waitForTimeout(200)
-  }
-  expect((await focusedBox(page))!.x).toBeGreaterThan(600)
+  await intoResults(page)
+  await expect(page.locator('[data-poster-line] [data-focused]')).toHaveCount(1)
   await page.keyboard.press('Enter')
   await page.waitForTimeout(300)
   const calls = await nav(page)
@@ -135,29 +167,23 @@ test('typing "big" finds Big Buck Bunny, OK opens it', async ({ page }) => {
 })
 
 // Live TV is found after the films and goes above them. While the remote is not in the results the list is
-// scrolled back to the top, so "Channels" and "On now" show; the films are below them.
-test('typing "sin": live rows arrive above the films and the list shows them from the top; with the remote in the results the list stays', async ({ page }) => {
+// scrolled back to the top, so the live block shows; the films are below it.
+test('typing "sin": live TV arrives above the films and the list shows it from the top; the remote walks down to the films', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)
-  await open(page, 'search?guide=full')
-  await page.waitForTimeout(1500)
+  await openKeys(page, 'search?guide=full')
   for (const k of ['s', 'i', 'n']) await typeKey(page, k)
-  // The first live row ("Channels") is in sight at the top of the results, the films are further down.
-  const channels = page.getByText('Channels', { exact: true })
-  await expect(channels).toBeVisible({ timeout: 15_000 })
+  const live = page.getByTestId('search-live')
+  await expect(live).toBeVisible({ timeout: 15_000 })
+  await expect(live).toContainText('Live TV')
   await page.waitForTimeout(2500)
   await page.screenshot({ path: SHOTS + 'e2e-search-sin.png' })
-  await expect(channels).toBeVisible()
-  expect((await channels.boundingBox())!.y).toBeLessThan(300)
-  await expect(page.locator('[data-poster-line] [data-key]')).toHaveCount(0)
+  const top = (await live.boundingBox())!.y
+  expect(top).toBeLessThan(300)
+  for (const poster of await page.locator('[data-poster-line] [data-key]').all()) expect((await poster.boundingBox())!.y).toBeGreaterThan(top)
 
   // Right from the last key of the row goes into the results, and the remote walks down to the films.
-  for (let i = 0; i < 8; i++) {
-    const f = await focusedBox(page)
-    if (f && f.x > 600) break
-    await page.keyboard.press('ArrowRight')
-    await page.waitForTimeout(250)
-  }
+  await intoResults(page)
   await page.waitForTimeout(700)
   for (let i = 0; i < 30 && (await page.locator('[data-poster-line] [data-focused]').count()) === 0; i++) {
     await page.keyboard.press('ArrowDown')
@@ -167,41 +193,23 @@ test('typing "sin": live rows arrive above the films and the list shows them fro
   expect(errors).toEqual([])
 })
 
-test('typing "sint": from the only film, Left and Down go to the key nearest by place, not to the key used last', async ({ page }) => {
+test('typing "sint": Right from the keys is the only film, Left from it is the text field, and Down stays on it', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)
-  await open(page, 'search')
-  await page.waitForTimeout(1500)
+  await openKeys(page, 'search')
   for (const k of ['s', 'i', 'n', 't']) await typeKey(page, k)
   await expect(page.locator('[data-poster-line] [data-key]')).toHaveCount(1, { timeout: 15_000 })
   await page.waitForTimeout(1500)
-  // Into the results along the row of M to R: the key used last is then R, and not the key beside the film.
-  await page.keyboard.press('ArrowUp')
-  await page.waitForTimeout(250)
-  expect((await focusedBox(page))!.text).toBe('N')
-  for (let i = 0; i < 8; i++) {
-    const f = await focusedBox(page)
-    if (f && f.x > 600) break
-    await page.keyboard.press('ArrowRight')
-    await page.waitForTimeout(250)
-  }
-  await page.waitForTimeout(500)
-  const film = (await focusedBox(page))!
-  expect({ x: Math.round(film.x), y: Math.round(film.y), w: Math.round(film.w), h: Math.round(film.h) }).toEqual({ x: 656, y: 212, w: 274, h: 354 })
-  // As on Android: the keyboard's own memory of its last key does not count when the remote comes from the results.
-  await page.keyboard.press('ArrowLeft')
-  await page.waitForTimeout(400)
-  expect((await focusedBox(page))!.text).toBe('L')
-  await page.keyboard.press('ArrowRight')
-  await page.waitForTimeout(500)
-  expect(Math.round((await focusedBox(page))!.x)).toBe(656)
-  // Nothing is under the only film: Down goes to the keyboard as well, to the last key of the first row below it.
+  await intoResults(page)
+  const film = page.locator('[data-poster-line] [data-focused]')
+  await expect(film).toHaveCount(1)
   await page.keyboard.press('ArrowDown')
   await page.waitForTimeout(400)
-  expect((await focusedBox(page))!.text).toBe('X')
-  await page.keyboard.press('ArrowUp')
-  await page.waitForTimeout(400)
-  expect((await focusedBox(page))!.text).toBe('R')
+  await expect(film).toHaveCount(1)
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('[data-testid="search-field"][data-focused]')).toHaveCount(1)
+  await page.keyboard.press('ArrowRight')
+  await expect(film).toHaveCount(1)
   expect(errors).toEqual([])
 })
 
@@ -318,7 +326,7 @@ test('holding OK on an episode sets its checkmark, takes it off again, and the r
   await hold()
   expect((await focusedBox(page))!.text).toContain('Play')
   await page.screenshot({ path: SHOTS + 'e2e-episode-menu.png' })
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(200)
   expect((await focusedBox(page))!.text).toContain('Mark as watched')
   await page.keyboard.press('Enter')
@@ -329,7 +337,7 @@ test('holding OK on an episode sets its checkmark, takes it off again, and the r
   expect(after.text.slice(0, 10)).toBe(tile.text.slice(0, 10))
   expect(after.text).toContain('watched')
   await hold()
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(200)
   expect((await focusedBox(page))!.text).toContain('Mark as not watched')
   // Back closes the menu and changes nothing.
@@ -354,11 +362,10 @@ test('the live search panel shows the keyboard and the hint', async ({ page }) =
   expect(errors).toEqual([])
 })
 
-test('the microphone key opens an input in the place of the typed text; typing there is the search; Enter and Back end it on the key', async ({ page }) => {
+test('the microphone key opens an input in the text field; typing there is the search; Enter and Back end it on the key', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)
-  await open(page, 'search')
-  await page.waitForTimeout(1500)
+  await openKeys(page, 'search')
   // The bottom row has four keys of 59 x 38 dp (speak, space, delete, clear), as wide as the six letter keys.
   const row = await page.evaluate(() => {
     const keys = Array.from(document.querySelectorAll('[data-testid="search-speak"]'))
@@ -407,15 +414,18 @@ test('with Persian among the languages one more key switches the letters: they r
   await open(page, 'search')
   await page.reload()
   const key = page.locator('[data-testid="search-alphabet"]')
-  await expect(key).toHaveText('فا', { timeout: 15_000 })
-  await page.waitForTimeout(1000)
+  await expect(page.locator('[data-testid="search-field"][data-focused]')).toHaveCount(1, { timeout: 15_000 })
+  await page.waitForTimeout(800)
+  await page.keyboard.press('Enter')
+  await expect(key).toHaveText('فا')
+  await expect.poll(async () => (await focusedBox(page))?.text).toBe('A')
   await page.screenshot({ path: SHOTS + 'e2e-search-latin.png' })
   // The five keys are as wide as the six letters above them.
   const box = await page.evaluate(() => {
     const row = document.querySelector('[data-testid="search-alphabet"]')!.parentElement!
     const line = row.previousElementSibling!
     const right = (e: Element) => e.lastElementChild!.getBoundingClientRect().right
-    const first = row.parentElement!.children[1]!
+    const first = row.parentElement!.children[0]!
     return { keys: row.children.length, right: right(row), letters: right(first), bottom: row.getBoundingClientRect().bottom, line: line.children.length }
   })
   expect(box.keys).toBe(5)
@@ -431,11 +441,43 @@ test('with Persian among the languages one more key switches the letters: they r
   // Seven rows now: they still fit on the screen, and the first letter is at the right.
   const persian = await page.evaluate(() => {
     const row = document.querySelector('[data-testid="search-alphabet"]')!.parentElement!
-    const first = row.parentElement!.children[1]!
-    return { bottom: row.getBoundingClientRect().bottom, first: Array.from(first.children).map((e) => e.textContent), typed: row.parentElement!.children[0]!.textContent }
+    const first = row.parentElement!.children[0]!
+    return { bottom: row.getBoundingClientRect().bottom, first: Array.from(first.children).map((e) => e.textContent) }
   })
   expect(persian.bottom).toBeLessThan(1080)
   expect(persian.first).toEqual(['ج', 'ث', 'ت', 'پ', 'ب', 'ا'])
-  expect(persian.typed).toBe('a')
+  await expect(page.getByTestId('search-field')).toHaveText('a')
+  expect(errors).toEqual([])
+})
+
+test('a series is ticked off as a whole from its page, and back again', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await open(page, 'detail-series')
+  await expect(page.getByText(/^Season 1/).first()).toBeVisible({ timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  for (let i = 0; i < 8; i++) {
+    const f = await focusedBox(page)
+    if (f && /mark as watched/i.test(f.label ?? f.text)) break
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(120)
+  }
+  await page.screenshot({ path: SHOTS + 'e2e-series-watched-button.png' })
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(700)
+  const line = page.getByTestId('watched-1')
+  await expect(line).toHaveAttribute('data-focused', /.*/)
+  const before = await line.textContent()
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(600)
+  await page.screenshot({ path: SHOTS + 'e2e-series-watched-panel.png' })
+  // The press back is the same as never having pressed: the line reads as it did.
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(600)
+  expect(await line.textContent()).toBe(before)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(500)
+  await expect(line).toHaveCount(0)
+  expect((await focusedBox(page))!.label ?? '').toMatch(/mark as watched/i)
   expect(errors).toEqual([])
 })

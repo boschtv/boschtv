@@ -2,14 +2,13 @@
  * ui/Popup.kt: what the side panels and pop-ups are built of: a picture running into the panel, buttons side by
  * side, chips, and the window that asks.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AlertChoice, type AlertLook } from '../data/sport/AlertChoice'
 import type { SportKind } from '../data/sport/Model'
 import type { StringKey } from '../gen/strings'
 import type { FocusRequester } from '../kit/focus/engine'
 import { Focusable, useFocusRequester } from '../kit/focus/react'
-import { MutableStateFlow } from '../kit/flow'
-import { useFlow, useLaunched } from '../kit/hooks'
+import { useLaunched } from '../kit/hooks'
 import { Image } from '../kit/Image'
 import { Lines } from '../kit/Lines'
 import { DP } from '../kit/stage'
@@ -272,7 +271,7 @@ export function WindowButton(p: { text: string; onClick: () => void; first?: Foc
   )
 }
 
-/** What is asked, and where the remote goes back to when the answer is no. */
+/** What is asked before something that cannot be undone. */
 export interface Question {
   readonly title: string
   readonly about: string | null
@@ -280,45 +279,4 @@ export interface Question {
   readonly goes?: readonly string[]
   readonly stays?: readonly string[]
   readonly picture: ReactNode
-  readonly back?: FocusRequester
-}
-
-/** The question over the whole page (Kotlin: the panels of Settings); an answer closes it first. */
-export const Questions = {
-  shown: new MutableStateFlow<Question | null>(null),
-  ask(q: Question): void {
-    this.shown.value = q
-  },
-}
-
-export function QuestionHost(): JSX.Element | null {
-  const q = useFlow(Questions.shown)
-  useEffect(() => () => {
-    Questions.shown.value = null
-  }, [])
-  if (q === null) return null
-  const close = () => {
-    Questions.shown.value = null
-  }
-  return (
-    <QuestionWindow
-      title={q.title}
-      about={q.about}
-      onDone={() => {
-        close()
-        if (q.back) setTimeout(() => q.back?.requestFocus(), 60)
-      }}
-      answers={q.answers.map((a) => ({
-        label: a.label,
-        red: a.red,
-        onYes: () => {
-          close()
-          setTimeout(a.onYes, 60)
-        },
-      }))}
-      goes={q.goes}
-      stays={q.stays}
-      picture={q.picture}
-    />
-  )
 }

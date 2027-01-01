@@ -40,11 +40,12 @@ import { DevicesPrompt } from './ui/household/DevicesPrompt'
 import { useDevicesWindow } from './ui/household/useDevicesWindow'
 import { HoldPacer, NavItem, Pill, ServiceCard, Tile, useContainer } from './ui/Components'
 import { DetailScreen } from './ui/Detail'
+import { FilmSeriesScreen } from './ui/FilmSeries'
 import { BrowseArgs, HomeScreen, Nav, serviceLogoOf } from './ui/Home'
 import { LiveTvScreen } from './ui/LiveHome'
 import { CatalogProgress, LoginScreen } from './ui/Login'
 import { NotificationsPanel } from './ui/Notifications'
-import { MiddleWindow, noteLines, QuestionHost, WindowButton, WindowHeader } from './ui/Popup'
+import { MiddleWindow, noteLines, WindowButton, WindowHeader } from './ui/Popup'
 import popup from './ui/Popup.module.css'
 import { Avatar, ProfilesScreen } from './ui/Profiles'
 import { ProgrammePage } from './ui/ProgrammePage'
@@ -138,7 +139,7 @@ function MainContent(p: { activity: MainActivity }): JSX.Element {
   )
 }
 
-type TabName = 'SEARCH' | 'HOME' | 'MOVIES' | 'SERIES' | 'GENRES' | 'MYLIST' | 'LIVE' | 'SETTINGS'
+type TabName = 'SEARCH' | 'HOME' | 'MOVIES' | 'SERIES' | 'MYLIST' | 'LIVE' | 'SETTINGS'
 
 export class Tab extends KEnum<TabName> {
   static readonly entries: Tab[] = []
@@ -150,7 +151,6 @@ export class Tab extends KEnum<TabName> {
   static readonly HOME = new Tab('HOME', 'tab_home')
   static readonly MOVIES = new Tab('MOVIES', 'tab_movies')
   static readonly SERIES = new Tab('SERIES', 'tab_series')
-  static readonly GENRES = new Tab('GENRES', 'tab_genres')
   static readonly MYLIST = new Tab('MYLIST', 'tab_my_list')
   static readonly LIVE = new Tab('LIVE', 'tab_live')
   static readonly SETTINGS = new Tab('SETTINGS', 'settings')
@@ -312,7 +312,7 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
       new Nav(
         (key) => {
           const series = SeriesList.idOf(key)
-          setLayers((l) => l.concat([series !== null ? new Layer.Browse(new BrowseArgs('', new TitleQuery(), false, null, series)) : new Layer.Detail(key)]))
+          setLayers((l) => l.concat([series !== null ? new Layer.Browse(new BrowseArgs('', new TitleQuery(), null, series)) : new Layer.Detail(key)]))
         },
         // "Continue watching" plays right away, with the title's page underneath: Back from the player lands there.
         (key) => {
@@ -383,18 +383,19 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   )
   // Coming back from a detail page lands on the tile you left from.
   const depth = layers.length
+  // Only asked for when the remote is not on the page yet: asked again, it goes to the first tile of a short row.
   useLaunched(
     async (s) => {
       if (depth === 0) {
         await s.delay(60)
-        content.requestFocus()
+        if (!content.hasFocus) content.requestFocus()
       }
     },
     [depth],
   )
   // Returning from the player or live TV: put the remote back where it was.
   useLifecycleEventEffect('ON_RESUME', () => {
-    if (layersRef.current.length === 0 && !covered && !asking) content.requestFocus()
+    if (layersRef.current.length === 0 && !covered && !asking && !content.hasFocus) content.requestFocus()
   })
 
   // Down in the rows of a home page the menu bar steps aside (see HomeScreen); any other page shows it.
@@ -438,17 +439,6 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
   // The same function every time: the bar going away does not draw the page under it again.
   const onDeep = useCallback((deep: boolean) => setBarHidden(deep), [])
 
-  // Kotlin builds these anew on every drawing, equal by content; here one object per scope.
-  const genresArgs = useMemo(
-    () =>
-      new BrowseArgs(
-        t('tab_genres'),
-        // Held apart from the genre filters, so choosing genres never brings the rest back.
-        new TitleQuery({ services: scope?.bit ?? 0, genresAny: kids ? Genre.KIDS.bit : 0 }),
-        true,
-      ),
-    [scope, kids],
-  )
   let page: ReactNode
   switch (tab) {
     // A child's profile sees only children's titles; nobody else gets a separate Kids tab.
@@ -461,17 +451,14 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
     case Tab.SERIES:
       page = <HomeScreen kind={KIND_SERIES} service={scope} nav={nav} focus={content} kids={kids} active={front} onDeep={onDeep} />
       break
-    case Tab.GENRES:
-      page = <BrowseScreen args={genresArgs} nav={nav} focus={content} />
-      break
     case Tab.MYLIST:
       page = <MyList nav={nav} focus={content} />
       break
     case Tab.SEARCH:
-      page = <SearchScreen nav={nav} focus={content} service={scope} initial={searchFor} />
+      page = <SearchScreen nav={nav} focus={content} service={scope} kids={kids} initial={searchFor} onDeep={onDeep} />
       break
     case Tab.SETTINGS:
-      page = <SettingsScreen focus={content} />
+      page = <SettingsScreen nav={nav} focus={content} onDeep={onDeep} />
       break
     default:
       page = <LiveTvScreen focus={content} active={front} onDeep={onDeep} />
@@ -498,14 +485,14 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
           hidden={hiddenBelow(i)}
           onOpaque={(on) => setOpaque((o) => (on ? (o.indexOf(layer) < 0 ? o.concat([layer]) : o) : o.filter((x) => x !== layer)))}
         >
-          {(own, back) =>
+          {(own, back, top) =>
             layer.kind === 'detail' ? (
               <DetailScreen key_={layer.key} nav={nav} focus={own} back={back} atEpisode={layer.atEpisode} />
             ) : layer.kind === 'browse' ? (
               layer.args.person != null ? (
                 <PersonTitles args={layer.args} nav={nav} focus={own} back={back} />
               ) : layer.args.series != null ? (
-                <SeriesFilms args={layer.args} nav={nav} focus={own} back={back} />
+                <FilmSeriesScreen id={layer.args.series} nav={nav} focus={own} back={back} active={top} />
               ) : layer.args.calendar ? (
                 <EpisodeCalendarScreen nav={nav} focus={own} back={back} />
               ) : (
@@ -526,7 +513,6 @@ function Main(p: { deepLink: string | null; onDeepLinkHandled: () => void; profi
       <CardMenuHost nav={nav} library={c.library} />
       <EpisodePanelHost />
       <AlertPanelHost />
-      <QuestionHost />
       <ReminderCard />
       <AlertToast />
       <ReplayCard />
@@ -667,7 +653,7 @@ function LayerView(p: {
   leaving: boolean
   hidden: boolean
   onOpaque: (on: boolean) => void
-  children: (own: FocusRequester, back: FocusRequester) => ReactNode
+  children: (own: FocusRequester, back: FocusRequester, top: boolean) => ReactNode
 }): JSX.Element {
   const [shown, setShown] = useState(false)
   const own = useFocusRequester()
@@ -718,7 +704,7 @@ function LayerView(p: {
       focus={{ onFocusChanged: (f) => (holds.current = f.hasFocus) }}
       data={{ 'data-testid': 'layer', 'data-layer': p.layer.kind }}
     >
-      {p.children(own, back)}
+      {p.children(own, back, p.top)}
     </FocusGroup>
   )
 }
@@ -755,7 +741,7 @@ function TopBar(p: {
         <ScopeButton scope={p.scope} onClick={p.onScope} focus={{ requester: firstItem, left: lastItem }} />
         <span className={css.spacer8} />
         <NavItem label="" selected={selected === Tab.SEARCH} icon="Search" description={t('search')} focus={at(Tab.SEARCH)} onClick={() => p.onSelect(Tab.SEARCH)} testId="tab-SEARCH" />
-        {[Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.GENRES, Tab.MYLIST].map((tb) => (
+        {[Tab.HOME, Tab.MOVIES, Tab.SERIES, Tab.MYLIST].map((tb) => (
           <span key={tb.name} className={css.item}>
             <NavItem label={t(tb.label)} selected={selected === tb} focus={at(tb)} onClick={() => p.onSelect(tb)} testId={'tab-' + tb.name} />
           </span>
@@ -884,21 +870,6 @@ function PersonTitles(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; ba
     [p.args],
   )
   return cards != null ? <BrowseScreen args={p.args} nav={p.nav} focus={p.focus} fixed={cards} back={p.back} /> : null
-}
-
-/** The films of one film series, in the order they came out. */
-function SeriesFilms(p: { args: BrowseArgs; nav: Nav; focus: FocusRequester; back: FocusRequester }): JSX.Element | null {
-  const c = useContainer()
-  const [found, setFound] = useState<[string, Card[]] | null>(null)
-  useLaunched(
-    async (s) => {
-      setFound(await s.guard(c.recommender.seriesFilms(p.args.series ?? 0)))
-    },
-    [p.args],
-  )
-  const name = found?.[0]
-  const args = useMemo(() => new BrowseArgs(name ?? '', p.args.query, p.args.filters, p.args.person, p.args.series, p.args.calendar), [name]) // eslint-disable-line react-hooks/exhaustive-deps
-  return found != null ? <BrowseScreen args={args} nav={p.nav} focus={p.focus} fixed={found[1]} back={p.back} /> : null
 }
 
 function MyList(p: { nav: Nav; focus: FocusRequester }): JSX.Element | null {

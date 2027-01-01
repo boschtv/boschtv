@@ -212,7 +212,7 @@ export class LiveScreenUi {
   /** A page inside the match panel (the line-ups): Back goes to the panel first. */
   readonly panelBack = new PanelBack()
   readonly banner = new MutableStateFlow(false)
-  /** The playback bar (the film player's): while paused, behind live or watching from the start. */
+  /** The playback bar (the film player's): while paused, and a few seconds after a key. */
   readonly bar = new MutableStateFlow(false)
   readonly digits = new MutableStateFlow('')
   /** A programme whose actions are open (Watch later, Remind me, Follow). */
@@ -327,10 +327,8 @@ export class LiveActivity extends Activity<LiveIntent> {
         // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
         if (this.c.sleep.due()) platform.exit()
         const ui = this.ui
-        // A clip has its own small label instead of the bar (unless paused).
-        if (ui.clipShow.value === null && (s.paused.value || (s.behind.value && s.clip.value === null) || s.replay.value !== null)) {
-          if (!ui.bar.value && ui.panel.value === LivePanel.NONE) this.showBar()
-        }
+        // Paused, the bar is there, also after a panel closes. Playing it stays away until a key, behind live too.
+        if (ui.clipShow.value === null && s.paused.value && !ui.bar.value && ui.panel.value === LivePanel.NONE) this.showBar()
       }
     })
   }
@@ -971,7 +969,8 @@ export class LiveActivity extends Activity<LiveIntent> {
             return true
           }
           ui.bar.value = false
-          if (shifted) {
+          // Playing behind live it only puts the bar away, as in a film; the next Back goes to live.
+          if (shifted && (s.paused.value || focusEngine.mouse === 'touch')) {
             session.goLive()
             this.showBanner()
           }
@@ -1523,6 +1522,8 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
   const span = pr !== null ? Math.max(pr.stop - pr.start, 1) : null
   const pos = pr !== null && span !== null ? Math.min(Math.max((at - pr.start) / span, 0), 1) : 1
   const live = pr !== null && span !== null ? Math.min(Math.max((now - pr.start) / span, 0), 1) : 1
+  // How far behind live; of a programme that is over, how much of it is left.
+  const left = replay !== null && replay.stop <= now ? replay.stop - at : Math.max(now - at, 0)
   const camera = broadcast !== null ? Cameras.read(ch.name) : null
   const sub = (camera !== null ? [camera.team?.title, race !== null ? spotLine(race, race.spot(camera.driver)) : null, pr?.title] : [pr?.episode, pr?.subtitle]).filter((it): it is string => !!it).join(' · ')
   const top = [camera !== null ? (broadcast?.name ?? null) : ch.name, pr !== null ? `${hm(pr.start)} – ${hm(pr.stop)}` : null].filter((it) => it !== null).join(' · ').toUpperCase()
@@ -1565,9 +1566,9 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
           </div>
           {!behind && replay === null ? (
             <LiveBadge className={css.barBadge} />
-          ) : (
-            <span className={'text-titleMedium ' + css.soft + ' ' + css.barBadge} data-testid="bar-behind">{'−' + clock(Math.max(now - at, 0))}</span>
-          )}
+          ) : left >= 0 ? (
+            <span className={'text-titleMedium ' + css.soft + ' ' + css.barBadge} data-testid="bar-behind">{'−' + clock(left)}</span>
+          ) : null}
         </div>
         <div className={css.barActions}>
           {/* Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide

@@ -423,6 +423,8 @@ export function ChoiceRow(p: {
   iconOn?: boolean
   detail?: string | null
   value?: string | null
+  /** How wide the value may get, in dp (150 when left out). */
+  valueMax?: number
   toggle?: boolean | null
   opens?: boolean
   /** What it is in a word or two each ("5.1", "HDR"), as chips before the tick. */
@@ -460,7 +462,7 @@ export function ChoiceRow(p: {
           <div className={'text-bodyMedium ' + css.stepValue}>{p.value}</div>
           <StepArrow step={1} on={p.steps} />
         </>
-      ) : p.value && p.value.trim() !== '' ? <div className={'text-labelMedium ' + css.chip + ' ' + css.oneLine}>{p.value}</div> : null}
+      ) : p.value && p.value.trim() !== '' ? <div className={'text-labelMedium ' + css.chip + ' ' + css.oneLine} style={p.valueMax ? { maxWidth: p.valueMax * DP + 'px' } : undefined}>{p.value}</div> : null}
       {(p.badges ?? []).map((b, i) => (
         <div key={i} className={'text-labelMedium ' + css.chip + ' ' + css.oneLine} style={i > 0 ? { marginLeft: 5 * DP + 'px' } : undefined}>
           {b}
@@ -562,7 +564,7 @@ export function PanelTabs(p: {
 /** An on/off switch at the end of a [ChoiceRow]. The knob slides with Compose's default spring (CSS). */
 export function PanelSwitch(p: { on: boolean }): JSX.Element {
   return (
-    <span className={css.switch + (p.on ? ' ' + css.switchOn : '')}>
+    <span className={css.switch + (p.on ? ' ' + css.switchOn : '')} role="switch" aria-checked={p.on}>
       <span className={css.knob} />
     </span>
   )
@@ -754,6 +756,8 @@ export const PANEL_ALPHA = 0.74
  * with `focus={floatingPanelFocus}` on its group.
  */
 export const floatingPanel = css.floatingPanel
+/** Beside [floatingPanel], over a page full of words, not a picture: nothing shows through. */
+export const solidPanel = css.solidPanel
 /** The remote stays in the panel: Down past the last line does not land on something behind it. */
 export const floatingPanelFocus: FocusProps = { exit: () => Cancel }
 

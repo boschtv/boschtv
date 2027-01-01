@@ -282,11 +282,40 @@ describe('LiveSession', () => {
     session.replay(A, p)
     await run()
     expect(session.state.replay.value).toBe(p)
+    // The time is the programme's own, not the clock's.
+    engine.currentPosition = 90_000
+    expect(session.position()).toBe(p.start + 90_000)
+    engine.currentPosition = 0
     expect(opened()[1]).toBe(`${HOST}/timeshift/u/pw/65/2026-12-17:18-00/1.m3u8`)
     engine.state('ready')
     session.skip(30_000)
     expect(engine.callsOf('seekTo')).toEqual(['seekTo 30000'])
     engine.fail(network)
+    expect(session.state.problem.value).toBe(t('replay_failed'))
+  })
+
+  it('aReplayThatPlayedToItsEndGoesToLive', async () => {
+    const start = Date.now() - 2 * 3600_000
+    const p = { channelId: 1, start, stop: start + 3600_000, title: 'News', subtitle: null } as ProgrammeEntity
+    session.replay(A, p)
+    await run()
+    engine.state('ready')
+    engine.currentPosition = 3600_000
+    engine.state('ended')
+    await run()
+    expect(session.state.problem.value).toBeNull()
+    expect(session.state.replay.value).toBeNull()
+    expect(opened()[opened().length - 1]).not.toContain('/timeshift/')
+  })
+
+  it('aReplayThatStopsHalfwayIsAProblem', async () => {
+    const start = Date.now() - 2 * 3600_000
+    const p = { channelId: 1, start, stop: start + 3600_000, title: 'News', subtitle: null } as ProgrammeEntity
+    session.replay(A, p)
+    await run()
+    engine.state('ready')
+    engine.currentPosition = 600_000
+    engine.state('ended')
     expect(session.state.problem.value).toBe(t('replay_failed'))
   })
 

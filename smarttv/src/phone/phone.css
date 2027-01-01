@@ -64,6 +64,12 @@ body,
   touch-action: none;
 }
 
+/* A tile a finger carries to another place (Reorder, Profiles.tsx): the page stays where it is. */
+#app [data-carries],
+#app [data-carries] * {
+  touch-action: none;
+}
+
 body {
   font-size: 15px;
   -webkit-tap-highlight-color: transparent;

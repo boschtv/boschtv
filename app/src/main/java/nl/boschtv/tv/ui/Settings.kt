@@ -102,7 +102,7 @@ fun SettingsScreen(nav: Nav, focus: FocusRequester, onDeep: (Boolean) -> Unit) {
             }
             // To the right is the first line of the subject, whatever stands beside the remote; only a closing panel goes back to its own.
             val first = remember(section) { FocusRequester() }
-            val own = section == Section.DEVICES || section == Section.STATS
+            val own = section == Section.DEVICES
             androidx.compose.runtime.key(section) {
                 Column(
                     Modifier.weight(1f).focusProperties { enter = { if (own || panels.going) FocusRequester.Default else first } }.focusGroup()
@@ -112,7 +112,7 @@ fun SettingsScreen(nav: Nav, focus: FocusRequester, onDeep: (Boolean) -> Unit) {
                     when (section) {
                         Section.CONTENT -> ContentSection(panels, moving, first)
                         Section.PLAYBACK -> PlaybackSection(panels, first)
-                        Section.STATS -> StatsSection(nav)
+                        Section.STATS -> StatsSection(nav, first)
                         Section.SUBSCRIPTION -> SubscriptionSection(panels, first)
                         Section.DEVICES -> DevicesSection(panels)
                         Section.APP -> AppSection(panels, first)

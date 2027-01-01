@@ -204,7 +204,7 @@ describe('behind live or in a replay', () => {
 })
 
 describe('the playback bar', () => {
-  it('on Play, Left and Right skip; Back closes it, and behind live goes live too', () => {
+  it('on Play, Left and Right skip; Back closes it, and paused behind live goes live too', () => {
     const a = make()
     a.ui.bar.value = true
     a.barOnPlay = true
@@ -219,6 +219,31 @@ describe('the playback bar', () => {
     press(a, Key.BACK)
     expect(a.ui.bar.value).toBe(false)
     expect(session.goLive).toHaveBeenCalledTimes(1)
+  })
+
+  it('playing behind live, Back only puts it away; the next Back goes live', () => {
+    const a = make()
+    session.state.behind.value = true
+    a.ui.bar.value = true
+    press(a, Key.BACK)
+    expect(a.ui.bar.value).toBe(false)
+    expect(session.goLive).not.toHaveBeenCalled()
+    press(a, Key.BACK)
+    expect(session.goLive).toHaveBeenCalledTimes(1)
+    expect(a.finish).not.toHaveBeenCalled()
+  })
+
+  it('goes away by itself behind live too, and stays while paused', async () => {
+    const a = make()
+    session.state.behind.value = true
+    press(a, Key.DPAD_LEFT)
+    expect(a.ui.bar.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(6_100)
+    expect(a.ui.bar.value).toBe(false)
+    session.state.paused.value = true
+    a.showBar()
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(a.ui.bar.value).toBe(true)
   })
 
   it('channel keys behind live are swallowed: zapping would lose your place', () => {

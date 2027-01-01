@@ -470,6 +470,11 @@
     linear-gradient(to bottom, rgba(21, 21, 60, 0.74), rgba(10, 10, 34, 0.82));
 }
 
+/* Over a page full of words, not a picture: nothing shows through. */
+.solidPanel {
+  background-color: var(--ink-bg);
+}
+
 /* ---- artwork and text ------------------------------------------------------------------------ */
 
 .art {
@@ -582,6 +587,16 @@
 .poster {
   width: 118dp;
   height: 177dp;
+}
+
+.poster.smallPoster {
+  width: 104dp;
+  height: 156dp;
+}
+
+.poster.statsPoster {
+  width: 92dp;
+  height: 138dp;
 }
 
 /* The wide look: the selected tile is 16:9 at the posters' height, at once (no animation, as on Android). */

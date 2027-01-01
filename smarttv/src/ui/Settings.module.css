@@ -16,7 +16,7 @@
 .subjects {
   width: 230dp;
   flex-shrink: 0;
-  margin-right: 40dp;
+  margin-right: 28dp;
   display: flex;
   flex-direction: column;
 }
@@ -25,25 +25,30 @@
   margin-top: 4dp;
 }
 
-.heading1 {
+.heading {
   color: var(--ink-text);
   padding-bottom: 12dp;
 }
 
 .subject {
   width: 100%;
-  height: 38dp;
+  height: 40dp;
 }
 
 .subjectBox {
   width: 100%;
   height: 100%;
-  padding-left: 14dp;
-  padding-right: 14dp;
+  padding-left: 12dp;
+  padding-right: 12dp;
   display: flex;
   align-items: center;
+}
+
+.subjectText {
+  margin-left: 12dp;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The chosen subject on the right */
@@ -62,82 +67,59 @@
 }
 
 .stack > * + * {
-  margin-top: 8dp;
+  margin-top: 2dp;
 }
 
-.heading {
-  padding-top: 18dp;
-  color: var(--ink-muted);
-}
-
-.info {
-  display: flex;
-  flex-direction: row;
-}
-
-.infoLabel {
-  width: 150dp;
-  flex-shrink: 0;
-  color: var(--ink-muted);
-}
-
-.infoValue {
-  color: var(--ink-text);
-}
-
-.toggle {
-  align-self: stretch;
+.group {
+  width: 100%;
+  padding: 18dp 12dp 4dp;
   display: flex;
   flex-direction: row;
   align-items: center;
 }
 
-.toggle > * + * {
-  margin-left: 16dp;
+.firstGroup {
+  padding-top: 0;
 }
 
-.on {
-  width: 72dp;
-}
-
-.line {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-}
-
-.line > * + * {
-  margin-left: 16dp;
-}
-
-.buttons {
-  display: flex;
-  flex-direction: row;
-}
-
-.buttons > * + * {
-  margin-left: 8dp;
-}
-
-.flow {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  margin-right: -6dp;
-  margin-bottom: -6dp;
-}
-
-.flow > * {
-  margin-right: 6dp;
-  margin-bottom: 6dp;
-}
-
-.text {
-  color: var(--ink-text);
-}
-
-.soft {
+.groupText {
+  flex: 1;
+  min-width: 0;
   color: var(--ink-soft);
+}
+
+.groupEnd {
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+.sides {
+  width: 100%;
+  padding: 0 12dp;
+}
+
+.full {
+  width: 100%;
+}
+
+.rule {
+  height: 1dp;
+  margin: 18dp 0;
+  background: var(--ink-line);
+}
+
+.lastRule {
+  margin-bottom: 10dp;
+}
+
+.side {
+  padding-left: 12dp;
+  padding-right: 12dp;
+}
+
+.problem {
+  padding-top: 4dp;
+  padding-bottom: 4dp;
 }
 
 .muted {
@@ -148,49 +130,29 @@
   color: var(--ink-accent-soft);
 }
 
-.note {
-  padding-top: 8dp;
+/* In a panel */
+.pad4 {
+  padding-top: 4dp;
 }
 
-.padTop8 {
-  margin-top: 8dp;
+.pad6 {
+  padding-top: 6dp;
 }
 
-/* OpenSubtitles sign-in */
-.signIn {
-  padding-top: 8dp;
-  display: flex;
-  flex-direction: row;
-  align-self: stretch;
+.status {
+  display: block;
+  padding: 4dp 14dp;
 }
 
-.signInForm {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.signInForm > * + * {
-  margin-top: 10dp;
-}
-
-/* The markup adds text-bodySmall. */
-.small {
-  color: var(--ink-muted);
-}
-
-/* The phone card: Column(width 200 dp, centred, spacedBy 8 dp), 32 dp right of the fields (the Row's spacedBy). */
 .phoneCard {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  width: 200dp;
-  flex-shrink: 0;
-  margin-left: 32dp;
+  min-height: 110dp;
+  padding: 12dp 0 0 14dp;
 }
 
-.phoneCard > * + * {
-  margin-top: 8dp;
+.phoneText {
+  margin-left: 14dp;
+  color: var(--ink-muted);
 }

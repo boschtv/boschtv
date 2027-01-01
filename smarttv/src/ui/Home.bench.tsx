@@ -3,9 +3,11 @@ import { useEffect } from 'react'
 import { Service } from '../core/Taxonomy'
 import type { AppContainer } from '../App'
 import { TitleQuery } from '../data/Catalog'
+import { SeriesList } from '../data/SeriesList'
 import { today, type DatedEpisode } from '../data/EpisodeDates'
 import { useFocusRequester } from '../kit/focus/react'
 import type { Benches } from '../workbench'
+import { FilmSeriesScreen } from './FilmSeries'
 import { HomeScreen, Nav, Splash } from './Home'
 
 const say = (what: string) => {
@@ -35,6 +37,17 @@ function HomeBench(p: { kind: number | null; service: Service | null }): JSX.Ele
   )
 }
 
+function FilmSeriesBench(): JSX.Element {
+  const focus = useFocusRequester()
+  const back = useFocusRequester()
+  return (
+    <div style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', background: 'var(--ink-bg)' }}>
+      <FilmSeriesScreen id={4242} nav={benchNav} focus={focus} back={back} active />
+      <div data-bench-log="" style={{ position: 'absolute', right: 16, bottom: 8, color: '#C4C8E6', font: '20px monospace' }} />
+    </div>
+  )
+}
+
 /**
  * A made-up film series of the demo provider's first four films (none of them is in a series at TMDB), with
  * the first one half watched: what a film series row needs. Stored the way Trends.collection stores TMDB's
@@ -57,6 +70,16 @@ export const benches: Benches = {
   'home-series': async (_params, c) => {
     await madeUpFilmSeries(c)
     return <HomeBench kind={null} service={null} />
+  },
+  /** #bench/film-series?at=2: the page of the made-up film series; the films before place [at] are watched. */
+  'film-series': async (params, c) => {
+    const keys = await madeUpFilmSeries(c, false)
+    await c.db.trends().saveCollections([{ titleKey: SeriesList.KEY + 4242, id: 4242, name: 'Open Movie Collection', parts: keys.join(','), at: Date.now() }])
+    for (const key of keys.slice(0, Number(params.get('at') ?? 0))) {
+      const t = await c.catalog.title(key)
+      if (t) await c.library.saveMovie(t, t.sourceId, t.container, 90 * 60_000, 90 * 60_000)
+    }
+    return <FilmSeriesBench />
   },
   /** #bench/home-calendar: Home with the row of new episodes (made-up dates; films stand in for series), which ends in the episode calendar. */
   'home-calendar': async (_params, c) => {

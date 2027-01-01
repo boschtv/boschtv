@@ -147,6 +147,31 @@ test('OK on a tile opens the title over Home; Back closes it with the remote on 
   expect(errors).toEqual([])
 })
 
+// A second request for the page's remote put it on another tile of a row that is not full.
+test('Back to a short row: the remote is on the tile it left from and stays there', async ({ page }) => {
+  const errors = watchErrors(page)
+  await openMain(page)
+  const row = () => focused(page).evaluate((e) => e.closest('[data-row]')?.getAttribute('data-row') ?? '')
+  for (let i = 0; i < 12 && (await row()) !== 'genre-DRAMA'; i++) {
+    await page.keyboard.press('ArrowDown')
+    await page.waitForTimeout(600)
+  }
+  expect(await row()).toBe('genre-DRAMA')
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(300)
+  const key = await focusedKey(page)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-testid="layer"][data-layer="detail"]')).toHaveCount(1)
+  await page.waitForTimeout(800)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-testid="layer"]')).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(await focusedKey(page)).toBe(key)
+  expect(errors).toEqual([])
+})
+
 // Android (seen on the emulator, 2.32.3): the menu closes, the page opens; Back from the page gives the remote
 // back to the tile the menu was opened on. (MainActivity asks Home's column for the remote again when the
 // last page closes: the column holds it already, so nothing moves.)
@@ -522,6 +547,39 @@ test('Live TV from the bar: Down lands on the first tile, and so does the wheel'
   await page.mouse.wheel(0, 120)
   await expect.poll(row).not.toBe(before)
   expect(await inLive()).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('the page of a film series is made like Home, and opens at the film you are at', async ({ page }) => {
+  const errors = watchErrors(page)
+  // Two of its four films have been watched.
+  await page.goto('/#bench/film-series?at=2')
+  const row = page.getByTestId('row-film-series')
+  await expect(row).toContainText('Open Movie · 4 films', { timeout: 30_000 })
+  const tiles = row.locator('[data-key]')
+  await expect(tiles).toHaveCount(4)
+  const keys = await tiles.evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))
+  await expect.poll(() => focusedKey(page)).toBe(keys[2])
+  // The film the remote is on is the large one, and the big area is about it.
+  const hero = page.getByTestId('film-series')
+  await expect.poll(async () => (await tiles.nth(2).boundingBox())!.width).toBeGreaterThan(250 * DP)
+  expect((await tiles.nth(1).boundingBox())!.width).toBeCloseTo(118 * DP, 0)
+  await expect(hero).not.toContainText('watched')
+  await page.waitForTimeout(900)
+  await page.screenshot({ path: SHOTS + 'film-series.png' })
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(() => focusedKey(page)).toBe(keys[1])
+  await expect(hero).toContainText('watched')
+  // It has a first and a last film: it does not go round.
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(250)
+  }
+  expect(await focusedKey(page)).toBe(keys[3])
+  await page.waitForTimeout(900)
+  await page.screenshot({ path: SHOTS + 'film-series-last.png' })
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-bench-log]')).toHaveText('open ' + keys[3])
   expect(errors).toEqual([])
 })
 

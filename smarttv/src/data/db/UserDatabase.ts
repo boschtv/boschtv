@@ -27,7 +27,7 @@ export interface ProfileEntity {
   avatar: string
   color: number
   createdAt: number
-  /** A child's profile: Home, Films, Series and Genres only show titles from children's categories. */
+  /** A child's profile: Home, Films, Series and Search only show titles from children's categories. */
   kids: boolean
   /** Who this is on every TV of the household; [id] only counts on this one. Never changes. */
   syncId: string

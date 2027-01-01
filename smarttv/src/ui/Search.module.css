@@ -1,4 +1,5 @@
-/* ui/Search.kt: the keyboard at the left (300 dp wide with 48 dp before it), the results taking the rest. */
+/* ui/Search.kt: the field with the filters (or the keyboard) at the left, 248 dp wide like six keys; what is
+   found takes the rest: five posters of 104 dp, 16 dp apart. */
 
 .page {
   position: absolute;
@@ -6,17 +7,121 @@
   top: 0;
   width: 100%;
   height: 100%;
-  padding-top: 84dp;
+  padding-top: 88dp;
   display: flex;
   flex-direction: row;
 }
 
-.keyboard {
-  width: 300dp;
-  padding-left: 48dp;
-  flex-shrink: 0;
+.side {
   position: relative;
+  width: 248dp;
+  margin-left: 48dp;
+  flex-shrink: 0;
 }
+
+.keys {
+  padding-top: 8dp;
+}
+
+.filters {
+  padding-top: 15dp;
+}
+
+.filter {
+  margin-bottom: 6dp;
+}
+
+.divider {
+  height: 1dp;
+  margin: 5dp 12dp 11dp 12dp;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* ---- the field ------------------------------------------------------------------------------- */
+
+.field {
+  width: 100%;
+  height: 44dp;
+}
+
+/* The keyboard is open under it, and the remote is there. */
+.open:not([data-focused]) {
+  border-radius: var(--shape);
+  box-shadow: 0 0 0 1.5dp var(--ink-accent-soft);
+}
+
+.fieldRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 14dp;
+}
+
+.fieldRow > svg {
+  flex-shrink: 0;
+}
+
+.fieldHint,
+.fieldText {
+  min-width: 0;
+  margin-left: 12dp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fieldHint {
+  color: var(--ink-muted);
+}
+
+.fieldKeys {
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+
+.field[data-focused] .fieldKeys {
+  color: var(--ink-bg);
+}
+
+.field[data-focused] .fieldHint {
+  color: var(--ink-bg);
+}
+
+/* Too long: the end stays in sight, where the next letter comes. */
+.fieldText {
+  direction: rtl;
+  text-align: left;
+}
+
+.fieldText > span {
+  direction: ltr;
+  unicode-bidi: embed;
+  white-space: pre;
+}
+
+.fieldInput {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  margin-left: 12dp;
+  display: flex;
+}
+
+.caret {
+  width: 1.5dp;
+  height: 20dp;
+  margin-left: 2dp;
+  flex-shrink: 0;
+  background: var(--ink-accent-soft);
+}
+
+.field[data-focused] .caret {
+  background: var(--ink-bg);
+}
+
+/* ---- what is found --------------------------------------------------------------------------- */
 
 .results {
   position: relative;
@@ -34,26 +139,194 @@
 }
 
 .heading {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  padding-bottom: 2dp;
+}
+
+.headingText {
+  min-width: 0;
   color: var(--ink-text);
-  padding-top: 10dp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.count {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  padding-left: 12dp;
+  padding-bottom: 3dp;
+}
+
+.sub {
+  color: var(--ink-soft);
+}
+
+.sub[data-top='12'] {
+  padding-top: 12dp;
 }
 
 .none {
   color: var(--ink-muted);
 }
 
+.why {
+  color: var(--ink-soft);
+}
+
+.ways {
+  display: flex;
+  flex-direction: row;
+  padding-top: 14dp;
+}
+
+.way {
+  margin-right: 10dp;
+}
+
 .line {
   display: flex;
   flex-direction: row;
-  height: 177dp;
+  height: 156dp;
 }
 
 .cell {
   position: relative;
   flex-shrink: 0;
-  width: 118dp;
-  height: 177dp;
+  width: 104dp;
+  height: 156dp;
+  margin-right: 16dp;
+}
+
+.cell:last-child {
+  margin-right: 0;
+}
+
+.popular {
+  position: relative;
+  width: 100%;
+  height: 156dp;
+}
+
+.genresHeading {
+  padding-top: 8dp;
+}
+
+.genreLine {
+  display: flex;
+  flex-direction: row;
+  margin-right: -16dp;
+}
+
+.genreLine + .genreLine {
+  margin-top: 16dp;
+}
+
+.genre {
+  width: calc(33.333% - 16dp);
+  height: 64dp;
+  margin-right: 16dp;
+}
+
+.genreFace {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.genreArt {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 72%;
+  height: 100%;
+}
+
+/* The picture runs out of the tile's own colour, from the name to the right. */
+.genreShade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(to right, var(--ink-surface), rgba(20, 26, 64, 0.6) 45%, rgba(20, 26, 64, 0.2));
+}
+
+.genreName {
+  position: relative;
+  width: 72%;
+  margin-left: 14dp;
+  color: var(--ink-text);
+}
+
+/* ---- live TV above it ------------------------------------------------------------------------ */
+
+.live {
+  padding-bottom: 10dp;
+}
+
+.part {
+  color: var(--ink-soft);
+  padding-top: 12dp;
+}
+
+.two {
+  display: flex;
+  flex-direction: row;
+  padding-top: 12dp;
+  margin-right: -12dp;
+}
+
+.liveTile {
+  width: calc(50% - 12dp);
+  height: 58dp;
   margin-right: 12dp;
+}
+
+.liveFace {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 12dp;
+}
+
+.logo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52dp;
+  height: 32dp;
+  flex-shrink: 0;
+}
+
+.liveText {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 12dp;
+}
+
+.bar {
+  height: 2dp;
+  margin-top: 4dp;
+  background: rgba(144, 152, 184, 0.3);
+}
+
+.bar > div {
+  height: 2dp;
+  background: var(--ink-accent);
+}
+
+.showAll {
+  display: flex;
+  padding-top: 12dp;
 }
 
 /* The keys: 38 dp squares, 4 dp apart; under them speak, space, delete and clear at 59 x 38 dp,

@@ -48,7 +48,6 @@
     <string name="choose_service">Kies streamingdienst</string>
     <string name="what_to_watch">Wat wil je zien?</string>
     <string name="catalog_updating">Catalogus bijwerken… %1$d%%</string>
-    <string name="all_years">Alle jaren</string>
     <string name="years_2010s">Jaren 10</string>
     <string name="years_2000s">Jaren 00</string>
     <string name="years_1990s">Jaren 90</string>
@@ -57,7 +56,6 @@
     <string name="filter_sort">Sorteren</string>
     <string name="filter_year">Jaar</string>
     <string name="filter_genres">Genres</string>
-    <string name="filter_mixes">Combinaties</string>
     <string name="n_chosen">%1$d gekozen</string>
     <string name="all_genres">Alle genres</string>
     <string name="nothing_found_filter">Niets gevonden met deze keuze.</string>
@@ -68,7 +66,6 @@
     <string name="sort_top">Populair</string>
     <string name="search_prompt">Wat wil je kijken?</string>
     <string name="search_in">Zoek op %1$s</string>
-    <string name="search_hint">Zoek films, series en tv</string>
     <string name="key_space">Spatie</string>
     <string name="key_delete">Wissen</string>
     <string name="key_clear">Leeg</string>
@@ -105,17 +102,14 @@
     <string name="version_other">Andere versie</string>
     <string name="version_multi">Meerdere talen</string>
     <string name="version_copy">Andere kopie</string>
-    <string name="settings_changed">Aangepast. De catalogus wordt opnieuw opgebouwd.</string>
     <string name="subscription">Abonnement</string>
     <string name="server">Server</string>
     <string name="user">Gebruiker</string>
-    <string name="valid_until">Geldig tot</string>
     <string name="trial_suffix">%1$s (proef)</string>
     <string name="unknown">onbekend</string>
     <string name="screens">Tegelijk kijken</string>
     <string name="catalog">Catalogus</string>
     <string name="failed_msg">Mislukt: %1$s</string>
-    <string name="last_updated">Laatst bijgewerkt %1$s</string>
     <string name="not_updated">Nog niet bijgewerkt</string>
     <string name="update_catalog">Nu bijwerken</string>
     <string name="auto_updates">Bijwerken gaat vanzelf, een paar keer per dag.</string>
@@ -338,7 +332,7 @@
     <string name="reorder_move">Verplaats het met links en rechts en druk op OK om het neer te zetten.</string>
     <string name="reorder_drag">Sleep een profiel naar zijn nieuwe plek.</string>
     <string name="kids_profile">Kinderprofiel</string>
-    <string name="kids_profile_hint">Home, Films, Series en Genres tonen alleen titels voor kinderen.</string>
+    <string name="kids_profile_hint">Home, Films, Series en Zoeken tonen alleen titels voor kinderen.</string>
     <string name="save">Opslaan</string>
     <string name="cancel">Annuleren</string>
     <string name="delete_profile">Profiel verwijderen</string>
@@ -369,7 +363,6 @@
     <string name="films_and_series">Films en series</string>
     <string name="add_subscription">Abonnement toevoegen</string>
     <string name="add_subscription_title">Nog een IPTV-abonnement toevoegen</string>
-    <string name="switch_to">Wissel naar %1$s</string>
     <string name="forget">Vergeten</string>
     <string name="building_catalog">Je catalogus wordt opgebouwd</string>
     <string name="key_speak">Inspreken</string>
@@ -685,6 +678,7 @@
     <string name="clear_seen">Wat er gekeken is</string>
     <string name="clear_stats">Cijfers</string>
     <string name="clear_about">Op elk apparaat. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="clear_what">Verder kijken, wat gezien is en de cijfers van dit profiel verdwijnen, op elk apparaat. Mijn lijst blijft.</string>
     <string name="info_short">Info</string>
     <string name="alerts_short">Meldingen</string>
     <string name="alerts_short_card">Kaart</string>
@@ -771,9 +765,6 @@
     <string name="countries_hint">Live-tv toont de zenders van deze landen, in deze volgorde.</string>
     <string name="sport_only">Alleen sport</string>
     <string name="add_choice">Toevoegen</string>
-    <string name="remove_choice">Verwijderen</string>
-    <string name="other_languages">Meer talen</string>
-    <string name="more_countries">Meer landen</string>
     <string name="version_audio">%1$s gesproken</string>
     <string name="version_dubbed_in">%1$s (nagesynchroniseerd)</string>
     <string name="version_subs_in">%1$s ondertiteld</string>

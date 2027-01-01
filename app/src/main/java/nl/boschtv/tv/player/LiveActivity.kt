@@ -129,7 +129,7 @@ class LiveScreenUi {
     /** A page inside the match panel (the line-ups): Back goes to the panel first. */
     val panelBack = nl.boschtv.tv.ui.PanelBack()
     var banner by mutableStateOf(false)
-    /** The playback bar (the film player's): while paused, behind live or watching from the start. */
+    /** The playback bar (the film player's): while paused, and a few seconds after a key. */
     var bar by mutableStateOf(false)
     var digits by mutableStateOf("")
     /** A programme whose actions are open (Watch later, Remind me, Follow). */
@@ -219,8 +219,8 @@ class LiveActivity : ComponentActivity() {
                 delay(1000)
                 // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
                 if (c.sleep.due()) finishAffinity()
-                // A clip has its own small label instead of the bar (unless paused).
-                if (ui.clipShow == null && (s.paused || (s.behind && s.clip == null) || s.replay != null)) { if (!ui.bar && ui.panel == LivePanel.NONE) showBar() }
+                // Paused, the bar is there, also after a panel closes. Playing it stays away until a key, behind live too.
+                if (ui.clipShow == null && s.paused && !ui.bar && ui.panel == LivePanel.NONE) showBar()
             }
         }
     }
@@ -587,7 +587,8 @@ class LiveActivity : ComponentActivity() {
         // The playback bar is up: its buttons take OK and the arrows; Left and Right on Play skip.
         if (ui.bar) {
             when (code) {
-                KeyEvent.KEYCODE_BACK -> { ui.bar = false; if (shifted) { session.goLive(); showBanner() }; return true }
+                // Playing behind live it only puts the bar away, as in a film; the next Back goes to live.
+                KeyEvent.KEYCODE_BACK -> { ui.bar = false; if (shifted && s.paused) { session.goLive(); showBanner() }; return true }
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (event.repeatCount == 0) session.togglePause(); showBar(); return true }
                 KeyEvent.KEYCODE_MEDIA_REWIND -> { session.skip(-30_000); showBar(); return true }
                 KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { session.skip(30_000); showBar(); return true }
@@ -883,7 +884,12 @@ class LiveActivity : ComponentActivity() {
                         }
                     }
                     if (!s.behind && s.replay == null) LiveBadge()
-                    else Text("−" + clock((now - at).coerceAtLeast(0)), style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
+                    // How far behind live; of a programme that is over, how much of it is left.
+                    else {
+                        val over = s.replay?.takeIf { it.stop <= now }
+                        val left = if (over != null) over.stop - at else (now - at).coerceAtLeast(0)
+                        if (left >= 0) Text("−" + clock(left), style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide

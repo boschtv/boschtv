@@ -26,7 +26,7 @@ data class ProfileEntity(
     val avatar: String,
     val color: Int,
     val createdAt: Long = nl.boschtv.tv.data.Clock.now(),
-    /** A child's profile: Home, Films, Series and Genres only show titles from children's categories. */
+    /** A child's profile: Home, Films, Series and Search only show titles from children's categories. */
     @androidx.room.ColumnInfo(defaultValue = "0") val kids: Boolean = false,
     /** Who this is on every TV of the household; [id] only counts on this one. Never changes. */
     @androidx.room.ColumnInfo(defaultValue = "") val syncId: String = newSyncId(),
