@@ -534,7 +534,9 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
               /** An on/off setting: a switch instead of a tick. */ toggle: Boolean? = null,
               /** Goes somewhere or opens a list: a chevron at the end. */ opens: Boolean = false,
               /** In place of [icon]: a picture of its own (a club crest). */ leading: (@Composable () -> Unit)? = null,
-              /** How wide [value] may get before it is cut off. */ valueMax: Dp = 150.dp) {
+              /** How wide [value] may get before it is cut off. */ valueMax: Dp = 150.dp,
+              /** What it is in a word or two each ("5.1", "HDR"), as chips before the tick. */ badges: List<String> = emptyList(),
+              /** [value] goes up and down with right and left: an arrow on either side of it. */ steps: Boolean = false) {
     val h = if (detail.isNullOrBlank()) 34.dp else 42.dp
     var focused by remember { mutableStateOf(false) }
     val on = toggle ?: selected
@@ -562,9 +564,17 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
                 if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp, lineHeight = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.graphicsLayer { alpha = 0.7f })
             }
-            if (!value.isNullOrBlank()) Text(value, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 0.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 10.dp).widthIn(max = valueMax).clip(RoundedCornerShape(6.dp))
+            @Composable fun Chip(text: String, start: Dp) = Text(text, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, letterSpacing = 0.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = start).widthIn(max = valueMax).clip(RoundedCornerShape(6.dp))
                     .background(if (focused) Ink.Bg.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 3.dp))
+            if (steps && value != null) {
+                @Composable fun Arrow(turn: Float) = Icon(Sym.ExpandMore.vector(), contentDescription = null, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn; alpha = 0.6f })
+                Arrow(90f)
+                Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                    textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(52.dp))
+                Arrow(-90f)
+            } else if (!value.isNullOrBlank()) Chip(value, 10.dp)
+            badges.forEachIndexed { i, b -> Chip(b, if (i == 0) 10.dp else 5.dp) }
             when {
                 toggle != null -> PanelSwitch(toggle, focused, Modifier.padding(start = 10.dp))
                 selected -> Icon(Sym.Check.vector(), contentDescription = null, modifier = Modifier.padding(start = 10.dp).size(18.dp),
@@ -608,6 +618,61 @@ fun PanelHeader(title: String, subtitle: String? = null, modifier: Modifier = Mo
 fun PanelSection(text: String, modifier: Modifier = Modifier) {
     Text(text.uppercase(), style = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp, letterSpacing = 1.2.sp), color = Ink.Muted,
         modifier = modifier.padding(start = 14.dp, top = 14.dp, bottom = 4.dp))
+}
+
+/** One of [PanelTabs]: what it is about, small, over what is set there now ("Subtitles", "Dutch"). Without [title]: a plain choice. */
+class PanelTab(val title: String?, val value: String)
+
+/**
+ * The remote on a row of tabs: [enter] sends it to the open one when it comes in from elsewhere, [go] to a
+ * certain one (left and right from the lines below). Without [going] the row would send that to the open one as well.
+ */
+class TabFocus(count: Int) {
+    val requesters = List(count) { FocusRequester() }
+    private var going: Int? = null
+    fun enter(open: Int): FocusRequester = requesters.getOrNull(going ?: open) ?: FocusRequester.Default
+    fun go(i: Int) {
+        going = i
+        runCatching { requesters.getOrNull(i)?.requestFocus() }
+        going = null
+    }
+}
+
+/** The height of [PanelTabs] with titles. */
+val PANEL_TABS = 46.dp
+
+/**
+ * A row of equal buttons at the top of a panel. [onFocus]: the remote only has to be on one for it to count
+ * (pages of a panel); without it OK chooses. Coming in from elsewhere goes to the one that is [open].
+ */
+@Composable
+fun PanelTabs(tabs: List<PanelTab>, open: Int, onClick: (Int) -> Unit, focus: TabFocus, modifier: Modifier = Modifier, onFocus: ((Int) -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().focusProperties { enter = { focus.enter(open) } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        tabs.forEachIndexed { i, tab ->
+            var focused by remember { mutableStateOf(false) }
+            val on = i == open
+            val h = if (tab.title != null) PANEL_TABS else 38.dp
+            Surface(
+                onClick = { onClick(i) },
+                modifier = Modifier.weight(1f).height(h).focusRequester(focus.requesters[i])
+                    .onFocusChanged { if (it.isFocused && !focused) onFocus?.invoke(i); focused = it.isFocused },
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = if (on) Ink.SurfaceHi else Color.White.copy(alpha = 0.06f), focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
+                    contentColor = if (on) Ink.Text else Ink.Soft, focusedContentColor = Ink.Bg,
+                ),
+            ) {
+                val value = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                if (tab.title == null) Box(Modifier.fillMaxWidth().height(h), contentAlignment = Alignment.Center) { Text(tab.value, style = value, maxLines = 1) }
+                else Column(Modifier.fillMaxWidth().height(h).padding(horizontal = 10.dp), verticalArrangement = Arrangement.Center) {
+                    Text(tab.title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 10.sp, lineHeight = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer { alpha = 0.7f })
+                    Text(tab.value, style = value, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 }
 
 private val tmdbSize = Regex("""(image\.tmdb\.org/t/p/)[^/]+/""")

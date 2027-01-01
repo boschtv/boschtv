@@ -170,7 +170,7 @@ export function TracksPanel(p: { activity: PlayerActivity; big: boolean; onClose
     return (
       <>
         {shown.map((o, i) => (
-          <Line key={i + '/' + o.label} big={big} label={o.label} detail={o.detail} on={o.selected} onTap={pick(o)} testId={testId} />
+          <Line key={i + '/' + o.label} big={big} label={o.label} detail={o.line} on={o.selected} onTap={pick(o)} testId={testId} />
         ))}
         {hidden > 0 ? <Line big={big} label={t('more_languages', hidden)} on={null} onTap={onOpen} /> : null}
       </>
@@ -199,7 +199,7 @@ export function TracksPanel(p: { activity: PlayerActivity; big: boolean; onClose
             {searching ? <Line big={big} label={t('searching_online')} on={false} onTap={() => {}} /> : null}
             {!searching && results.every((it) => it.files.length === 0) ? <Line big={big} label={t('online_none_found')} on={false} onTap={() => {}} /> : null}
             {!searching ? results.flatMap((tab) => tab.files.map((o, i) => (
-              <Line key={tab.language + '/' + i} big={big} label={o.label} detail={[results.length > 1 ? tab.language : null, o.detail].filter((it) => it).join(' · ')} on={false} onTap={pick(o)} />
+              <Line key={tab.language + '/' + i} big={big} label={o.label} detail={[results.length > 1 ? tab.language : null, o.line].filter((it) => it).join(' · ')} on={false} onTap={pick(o)} />
             ))) : null}
           </>
         )
@@ -285,7 +285,7 @@ export function VersionsPanel(p: { activity: PlayerActivity; big: boolean; onClo
             key={i + '/' + o.label}
             big={p.big}
             label={o.label}
-            detail={line(i, o.detail)}
+            detail={line(i, o.line)}
             on={o.selected}
             testId="option-version"
             onTap={() => {

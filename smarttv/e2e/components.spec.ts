@@ -247,8 +247,8 @@ test('holding OK on a tile opens the card menu; Back closes it and gives the til
   await expect(page.getByTestId('card-menu-0')).toHaveAttribute('data-focused', '')
   await page.screenshot({ path: REFERENCE + 'card-menu.png' })
   // My List switches on and the menu stays.
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
   await page.waitForTimeout(300)
   await expect(page.getByTestId('side-panel')).toBeVisible()

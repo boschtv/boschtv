@@ -5,6 +5,7 @@ import { useFocusRequester } from '../kit/focus/react'
 import type { Panels } from './Choices'
 import { ChoiceRow } from './Components'
 import { SidePanel, panelNote } from './Notifications'
+import { QuestionWindow, type Question } from './Popup'
 import type { Sym } from './Sym'
 import { t } from './Texts'
 import css from './Settings.module.css'
@@ -35,17 +36,25 @@ export function Opens(p: {
   )
 }
 
-/** Asks before something that cannot be undone: what it does, then the way out first. */
-export function SurePanel(p: { title: string; about: string; yes: string; onDone: () => void; onYes: () => void }): JSX.Element {
-  const first = useFocusRequester()
+/**
+ * A line that asks first: what it does and what stays, with the way out under the remote. Answered, the remote is on
+ * the line again, or on [after] when the line goes away with what it was for.
+ */
+export function Asks(p: { panels: Panels; text: string; detail?: string | null; question: Question; after?: FocusRequester }): JSX.Element {
+  const answers = p.question.answers.map((a) => ({
+    ...a,
+    onYes: () => {
+      p.panels.close(p.after)
+      a.onYes()
+    },
+  }))
   return (
-    <SidePanel title={p.title} onDone={p.onDone} first={first}>
-      {[
-        panelNote(p.about),
-        <ChoiceRow key="cancel" text={t('cancel')} selected={false} onClick={p.onDone} focus={{ requester: first }} />,
-        <ChoiceRow key="yes" text={p.yes} selected={false} onClick={p.onYes} />,
-      ]}
-    </SidePanel>
+    <Opens
+      panels={p.panels}
+      text={p.text}
+      detail={p.detail}
+      panel={() => <QuestionWindow {...p.question} onDone={() => p.panels.close()} answers={answers} />}
+    />
   )
 }
 

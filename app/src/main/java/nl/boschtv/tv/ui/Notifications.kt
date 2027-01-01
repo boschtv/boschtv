@@ -55,18 +55,20 @@ fun SidePanel(
     startAt: Int = 0,
     /** The first and last lines: with both, Up on the first goes to the last and Down on the last to the first. */
     top: FocusRequester? = null, last: FocusRequester? = null,
+    /** In place of the title and subtitle: a picture with the title over it ([PictureHeader], [ClubsHeader]), up to the edges of the panel. */
+    header: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val frame = remember { FocusRequester() }
     val state = androidx.compose.foundation.lazy.rememberLazyListState()
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val header = 1
+    val above = 1
     LaunchedEffect(ready) {
         // Until its lines are there the panel itself holds the focus, so nothing underneath moves.
         runCatching { frame.requestFocus() }
         if (!ready) return@LaunchedEffect
-        if (startAt > 0) state.scrollToItem((startAt + header - 2).coerceAtLeast(0))
+        if (startAt > 0) state.scrollToItem((startAt + above - 2).coerceAtLeast(0))
         delay(80)
         runCatching { first.requestFocus() }.onFailure { runCatching { frame.requestFocus() } }
     }
@@ -84,10 +86,10 @@ fun SidePanel(
         LazyColumn(
             Modifier.floatingPanel(360.dp, solid = true).focusRequester(frame).focusable(),
             state = state,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 22.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = if (header != null) 0.dp else 22.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            item { PanelHeader(title, subtitle) }
+            item { if (header != null) header() else PanelHeader(title, subtitle) }
             content()
         }
     }

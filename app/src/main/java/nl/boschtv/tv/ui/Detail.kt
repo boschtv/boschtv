@@ -455,15 +455,18 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
 private fun EpisodeMenu(e: EpisodeEntity, watched: Boolean, onPlay: () -> Unit, onDone: () -> Unit) {
     val c = rememberContainer()
     val first = remember { FocusRequester() }
-    SidePanel("${e.number}. ${e.name}", onDone, subtitle = stringResource(R.string.season_n, e.season), first = first, icon = Sym.List) {
-        item("play") {
-            ChoiceRow(stringResource(R.string.play), false, { onDone(); onPlay() }, Modifier.focusRequester(first), icon = Sym.PlayArrow.vector(false), opens = true)
-        }
-        item("watched") {
-            ChoiceRow(stringResource(if (watched) R.string.mark_not_watched else R.string.mark_watched), false, {
-                c.scope.launch { if (watched) c.library.markNotWatched(e) else c.library.markWatched(e) }
-                onDone()
-            }, icon = (if (watched) Sym.Replay else Sym.Check).vector(false))
+    SidePanel("${e.number}. ${e.name}", onDone, subtitle = stringResource(R.string.season_n, e.season), first = first, header = {
+        PictureHeader("${e.number}. ${e.name}", listOfNotNull(stringResource(R.string.season_n, e.season), e.durationSecs.takeIf { it > 0 }?.let(::duration)).joinToString(" · "),
+            picture = e.image?.let { url -> { AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } })
+    }) {
+        item("buttons") {
+            PanelButtons(listOf(
+                PanelButton(Texts.get(R.string.play), Sym.PlayArrow) { onDone(); onPlay() },
+                PanelButton(Texts.get(if (watched) R.string.mark_not_watched else R.string.mark_watched), if (watched) Sym.Replay else Sym.Check) {
+                    c.scope.launch { if (watched) c.library.markNotWatched(e) else c.library.markWatched(e) }
+                    onDone()
+                },
+            ), first)
         }
     }
 }

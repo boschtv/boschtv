@@ -464,7 +464,7 @@ describe('LiveSession', () => {
     }
     const audio = session.state.audio.value
     expect(audio.map((it) => it.label)).toEqual(['English', 'Dutch'])
-    expect(audio.map((it) => it.detail)).toEqual(['AAC Stereo', 'Dolby Digital 5.1'])
+    expect(audio.map((it) => it.badges)).toEqual([['Stereo'], ['Dolby', '5.1']])
     expect(audio[1]?.selected).toBe(true)
     const text = session.state.text.value
     expect(text.map((it) => it.label)).toEqual([t('off'), 'English (CC)'])

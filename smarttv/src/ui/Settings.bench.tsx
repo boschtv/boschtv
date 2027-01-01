@@ -24,7 +24,9 @@ function Bench(): JSX.Element {
   useEffect(() => {
     focus.requestFocus()
   }, [focus])
-  return <SettingsScreen nav={nav} focus={focus} onDeep={nothing} />
+  return (
+    <SettingsScreen nav={nav} focus={focus} onDeep={nothing} />
+  )
 }
 
 export const benches: Benches = {

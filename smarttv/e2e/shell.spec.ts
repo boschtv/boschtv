@@ -185,7 +185,7 @@ test('holding OK on a tile, More info, Back: the remote is on that tile again an
   await page.waitForTimeout(900)
   await page.keyboard.up('Enter')
   await expect(page.getByTestId('card-menu-0')).toHaveAttribute('data-focused', '')
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
   await expect(page.getByTestId('card-menu-1')).toHaveAttribute('data-focused', '')
   await expect(page.getByTestId('card-menu-1')).toContainText('More info')
   await page.keyboard.press('Enter')
@@ -494,7 +494,7 @@ test('rows built again draw their new cards; a row that comes back slid along la
   await page.waitForTimeout(900)
   await page.keyboard.up('Enter')
   await page.waitForTimeout(800)
-  for (const k of ['ArrowDown', 'ArrowDown', 'Enter', 'Escape']) {
+  for (const k of ['ArrowRight', 'ArrowRight', 'Enter', 'Escape']) {
     await page.keyboard.press(k)
     await page.waitForTimeout(500)
   }

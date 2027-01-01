@@ -326,7 +326,7 @@ test('holding OK on an episode sets its checkmark, takes it off again, and the r
   await hold()
   expect((await focusedBox(page))!.text).toContain('Play')
   await page.screenshot({ path: SHOTS + 'e2e-episode-menu.png' })
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(200)
   expect((await focusedBox(page))!.text).toContain('Mark as watched')
   await page.keyboard.press('Enter')
@@ -337,7 +337,7 @@ test('holding OK on an episode sets its checkmark, takes it off again, and the r
   expect(after.text.slice(0, 10)).toBe(tile.text.slice(0, 10))
   expect(after.text).toContain('watched')
   await hold()
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(200)
   expect((await focusedBox(page))!.text).toContain('Mark as not watched')
   // Back closes the menu and changes nothing.

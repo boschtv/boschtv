@@ -457,12 +457,30 @@
   margin-top: 3dp;
 }
 
+/* A panel whose top stays where it is while the lines under it scroll. */
+.panelColumn {
+  display: flex;
+  flex-direction: column;
+}
+
+.panelColumn > * {
+  flex-shrink: 0;
+}
+
+.panelColumn > .panelList {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.belowTabs {
+  margin-top: 8dp;
+}
+
 /* The languages above what OpenSubtitles has: FlowRow, 6.dp apart. */
 .onlineTabs {
   display: flex;
   flex-wrap: wrap;
-  padding: 4dp 0;
-  margin: -3dp;
+  margin: 3dp -3dp 5dp -1dp;
 }
 
 .onlineTabs > * {

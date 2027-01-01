@@ -148,17 +148,6 @@ internal fun Opens(panels: Panels, text: String, detail: String? = null, value: 
     ChoiceRow(text, selected, { panels.show(me, panel) }, modifier.focusRequester(me), icon = icon?.vector(), detail = detail, value = value, opens = true)
 }
 
-/** Asks before something that cannot be undone: what it does, then the way out first. */
-@Composable
-internal fun SurePanel(title: String, about: String, yes: String, onDone: () -> Unit, onYes: () -> Unit) {
-    val first = remember { FocusRequester() }
-    SidePanel(title, onDone, first = first) {
-        panelNote(about)
-        item { ChoiceRow(stringResource(R.string.cancel), false, onDone, Modifier.focusRequester(first)) }
-        item { ChoiceRow(yes, false, onYes) }
-    }
-}
-
 /** Only something to read. */
 @Composable
 private fun TextPanel(title: String, onDone: () -> Unit, vararg text: String) {
@@ -308,7 +297,8 @@ private fun SubscriptionSection(panels: Panels, first: FocusRequester) {
 
     Group(stringResource(R.string.devices_this))
     Opens(panels, stringResource(R.string.log_out), stringResource(R.string.asks_first)) {
-        SurePanel(stringResource(R.string.log_out_sure), stringResource(R.string.log_out_keeps), stringResource(R.string.log_out), { panels.close() }) { scope.launch { c.logout() } }
+        QuestionWindow(stringResource(R.string.log_out_sure), stringResource(R.string.log_out_keeps), { panels.close() },
+            listOf(Answer(stringResource(R.string.log_out)) { scope.launch { c.logout() } })) { WindowIcon(Sym.Devices) }
     }
 }
 
@@ -354,7 +344,11 @@ private fun AppSection(panels: Panels, first: FocusRequester) {
     Group(stringResource(R.string.history))
     val profile by c.profiles.active.collectAsState()
     Opens(panels, stringResource(R.string.clear_history), stringResource(R.string.asks_first)) {
-        SurePanel(stringResource(R.string.clear_sure, profile?.name.orEmpty()), stringResource(R.string.clear_what), stringResource(R.string.clear_history), { panels.close() }) { panels.close(); scope.launch { c.library.clearHistory() } }
+        QuestionWindow(stringResource(R.string.clear_sure, profile?.name.orEmpty()), stringResource(R.string.clear_about), { panels.close() },
+            listOf(Answer(stringResource(R.string.clear_history)) { panels.close(); scope.launch { c.library.clearHistory() } }),
+            goes = listOf(stringResource(R.string.continue_watching), stringResource(R.string.clear_seen), stringResource(R.string.clear_stats)), stays = listOf(stringResource(R.string.tab_my_list))) {
+            profile?.let { Avatar(it.avatar, it.color, 42.dp, name = it.name) } ?: WindowIcon(Sym.History)
+        }
     }
 
     Group(stringResource(R.string.about))

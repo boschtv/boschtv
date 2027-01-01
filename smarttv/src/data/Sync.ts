@@ -296,7 +296,7 @@ const MAX_COPIES = 4
 const FOR_CHILDREN = maskOfBits(Genre.KIDS.bit, Genre.FAMILY.bit, Genre.ANIMATION.bit)
 
 /** Whole numbers the way `NumberFormat.getIntegerInstance()` writes them for this TV's language. */
-function formatInt(n: number): string {
+export function formatInt(n: number): string {
   try {
     return n.toLocaleString()
   } catch (_e) {

@@ -1286,7 +1286,8 @@ private fun Progress(a: Airing, modifier: Modifier) {
 fun MatchVersions(m: LiveSport.Match, onDone: () -> Unit, onPick: (LiveSport.Version) -> Unit) {
     val first = remember { FocusRequester() }
     // A side panel as the others: the remote stays in it, and a long list scrolls.
-    SidePanel(m.event.title, onDone, subtitle = sportLabel(m.event), first = first, icon = Sym.LiveTv) {
+    SidePanel(m.event.title, onDone, subtitle = sportLabel(m.event), first = first, icon = Sym.LiveTv,
+        header = m.event.home?.let { h -> m.event.away?.let { a -> { ClubsHeader(h, a, startOrScore(m.event), sportLabel(m.event)) } } }) {
         // The guide names only the league: say so, and that it may be on none of these.
         if (m.unsure) panelNote(Texts.get(R.string.channel_unsure_long))
         m.versions.forEachIndexed { i, v ->
@@ -1407,13 +1408,42 @@ private fun LiveTileMenu(
         if (a != null) add(Act(Texts.get(R.string.about_programme), Sym.Info, run = go { onPage(ch, a) }))
         add(Act(Texts.get(R.string.favorite_channel), Sym.LiveTv, ch.family in favorites, bg { c.library.toggleFavorite(ch.copies) }))
     }
+    // The three asked for most as buttons: watch it (or an alert or reminder for what is still to come), what it is, the
+    // channel as a favorite. The rest as lines.
+    val main = lines.firstOrNull { it.icon == Sym.PlayArrow || it.icon == Sym.Replay } ?: lines.firstOrNull { it.icon == Sym.Notifications || it.icon == Sym.Bedtime }
+    val about = lines.firstOrNull { it.icon == Sym.Info }
+    val star = lines.last()
+    val buttons = listOfNotNull(
+        main?.let { PanelButton(if (it.icon == Sym.Notifications) Texts.get(R.string.alerts_short) else it.label, it.icon, it.on, it.run) },
+        about?.let { PanelButton(Texts.get(R.string.info_short), it.icon, null, it.run) },
+        PanelButton(Texts.get(R.string.favorite), Sym.Star, star.on, star.run),
+    )
+    val rest = lines - listOfNotNull(main, about, star).toSet()
+    val next by produceState<ProgrammeEntity?>(null, a) {
+        value = if (a == null) null else withContext(Dispatchers.IO) { runCatching { c.db.channels().programmes(a.channelId, a.stop, 1).firstOrNull()?.takeIf { it.start in a.stop - 60_000L until a.stop + 3_600_000L } }.getOrNull() }
+    }
+    val image = when (item) { is ChannelTile -> item.now?.image; is ProgrammeTile -> item.art?.backdrop ?: item.a.image; else -> null }
+    val sides = match?.event?.let { e -> e.home?.let { h -> e.away?.let { w -> h to w } } }
     val first = remember { FocusRequester() }
-    SidePanel(title, onDone, subtitle, first, icon = Sym.LiveTv) {
-        itemsIndexed(lines) { i, l ->
+    SidePanel(title, onDone, subtitle, first, icon = Sym.LiveTv, header = {
+        if (sides != null) ClubsHeader(sides.first, sides.second, startOrScore(match!!.event), ch.name)
+        else PictureHeader(title, subtitle, a?.start, a?.stop, height = if (image != null) 148.dp else 110.dp, picture = when {
+            image != null -> { { GuideImage(image, wide = true, width = 640, modifier = Modifier.fillMaxSize()) } }
+            match != null -> { { SportPicture(SportTile.kindOf(match.event)) } }
+            !ch.logo.isNullOrBlank() -> { { LogoPicture(ch.logo) } }
+            else -> null
+        })
+    }) {
+        item(key = "buttons") { PanelButtons(buttons, first) }
+        itemsIndexed(rest) { _, l ->
             // A line that switches something shows a tick while it is on; one that goes somewhere, an arrow.
             val switches = !l.opens && l.icon != Sym.PlayArrow && l.icon != Sym.Replay && l.icon != Sym.Info && l.icon != Sym.Leaderboard
-            ChoiceRow(l.label, false, l.run, if (i == 0) Modifier.focusRequester(first) else Modifier, icon = l.icon.vector(l.on),
+            ChoiceRow(l.label, false, l.run, icon = l.icon.vector(l.on),
                 toggle = if (switches) l.on else null, opens = !switches, value = if (l.opens && l.on) stringResource(R.string.on) else null)
+        }
+        next?.let { n ->
+            panelHeading(Texts.get(R.string.popup_after))
+            item(key = "after") { AfterLine(n) }
         }
     }
 }

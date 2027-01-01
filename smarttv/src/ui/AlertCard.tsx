@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import { Circuits } from '../data/sport/Circuits'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
-import { Goal, Leagues, SportKind, type SportEvent, type Team } from '../data/sport/Model'
+import { EventState, Goal, Leagues, SportKind, type SportEvent, type Team } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { Scores } from '../data/sport/Scores'
 import { SportTile } from '../data/sport/SportTile'
@@ -13,6 +13,7 @@ import { useLaunched } from '../kit/hooks'
 import { Image } from '../kit/Image'
 import { Lines } from '../kit/Lines'
 import { ifBlank } from '../kit/strings'
+import { hm } from '../player/TimelineClock'
 import { OkHint } from './Alerts'
 import { CircuitLine, DriverPhoto } from './Cameras'
 import { useContainer } from './Components'
@@ -50,7 +51,7 @@ export function alertWords(a: MatchAlerts.Alert): [string, string] {
 }
 
 /** The darts match an evening is about, whose players are on the card. */
-function boutOf(e: SportEvent): Bout | null {
+export function boutOf(e: SportEvent): Bout | null {
   const b = e.tournament !== null && e.tournament.kind === SportKind.DARTS ? e.tournament.featured(Date.now()) : null
   return b !== null && b.one !== null && b.two !== null ? b : null
 }
@@ -147,18 +148,21 @@ function Middle(p: { what: string; score: [string, string] | null; home: boolean
   )
 }
 
-function clubColours(one: Team, two: Team, home: boolean | null): string {
+export function clubColours(one: Team, two: Team, home: boolean | null): string {
   const [h, a] = SportTile.colours(one, two)
   return halves(home === false ? SportTile.faded(h) : h, home === true ? SportTile.faded(a) : a, false)
 }
 
 /** Both clubs in their own colours; when it is about one of them ([home]), the other one steps back. */
-function ClubsBehind(p: { one: Team; two: Team; home: boolean | null }): JSX.Element {
+/** [fades]: their colours run out at the bottom, into what is under it. */
+function ClubsBehind(p: { one: Team; two: Team; home: boolean | null; fades?: boolean }): JSX.Element {
   const { one, two, home } = p
   return (
-    <div className={css.fill} style={{ background: clubColours(one, two, home) }} data-testid="alert-clubs">
+    <div className={css.fill} data-testid="alert-clubs">
+      <div className={css.fill + (p.fades ? ' ' + css.fades : '')} style={{ background: clubColours(one, two, home) }}>
       {home !== false && one.logo !== null ? <div className={css.faint + ' ' + css.faintLeft}><Image src={one.logo} scale="fit" className={css.faintPicture} /></div> : null}
       {home !== true && two.logo !== null ? <div className={css.faint + ' ' + css.faintRight}><Image src={two.logo} scale="fit" className={css.faintPicture} /></div> : null}
+      </div>
       <Club team={one} back={home === false} className={css.clubLeft} />
       <Club team={two} back={home === true} className={css.clubRight} />
     </div>
@@ -166,6 +170,27 @@ function ClubsBehind(p: { one: Team; two: Team; home: boolean | null }): JSX.Ele
 }
 
 /** A crest on a soft light patch, so a dark one stands out on a dark half too, with the club's short name under it. */
+/** The top of a panel about a match: both clubs on their own colours, with [large] (when it starts, or the score) and [line] between them. */
+export function ClubsHeader(p: { one: Team; two: Team; large: string; line: string | null }): JSX.Element {
+  return (
+    <div className={css.header} data-testid="clubs-header">
+      <ClubsBehind one={p.one} two={p.two} home={null} fades />
+      <div className={css.headerMiddle}>
+        <div className={css.versus}>{p.large}</div>
+        {p.line !== null && p.line.trim() !== '' ? <Lines max={2} className={css.headerLine}>{p.line}</Lines> : null}
+      </div>
+    </div>
+  )
+}
+
+/** When [e] starts; once it is on its score, unless scores are hidden ([visible]). */
+export function startOrScore(e: SportEvent, visible: boolean): string {
+  const one = e.home?.score ?? null
+  const two = e.away?.score ?? null
+  if (e.state === EventState.PRE || e.start > Date.now()) return hm(e.start)
+  return one !== null && two !== null && visible ? `${one} – ${two}` : t('versus')
+}
+
 function Club(p: { team: Team; back: boolean; className: string }): JSX.Element {
   const { team } = p
   return (

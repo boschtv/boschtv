@@ -23,7 +23,9 @@ import { DevicesSection } from './household/DevicesSection'
 import { Field } from './Login'
 import type { Nav } from './Home'
 import { SidePanel, panelNote } from './Notifications'
-import { Group, Opens, SurePanel, TextPanel } from './SettingsParts'
+import { WindowIcon } from './Popup'
+import { Avatar } from './Profiles'
+import { Asks, Group, Opens, TextPanel } from './SettingsParts'
 import { StatsSection } from './StatsPage'
 import { Sym, SymIcon } from './Sym'
 import { Texts, t } from './Texts'
@@ -333,13 +335,16 @@ function SubscriptionSection(p: SectionProps): JSX.Element {
       ) : null}
 
       <Group text={t('devices_this')} />
-      <Opens
+      <Asks
         panels={panels}
         text={t('log_out')}
         detail={t('asks_first')}
-        panel={() => (
-          <SurePanel title={t('log_out_sure')} about={t('log_out_keeps')} yes={t('log_out')} onDone={() => panels.close()} onYes={() => c.scope.launch(async () => c.logout())} />
-        )}
+        question={{
+          title: t('log_out_sure'),
+          about: t('log_out_keeps'),
+          picture: <WindowIcon icon="Devices" />,
+          answers: [{ label: t('log_out'), onYes: () => void c.scope.launch(async () => c.logout()) }],
+        }}
       />
     </>
   )
@@ -377,22 +382,23 @@ function AppSection(p: SectionProps): JSX.Element {
       {c.updater.enabled ? <AppUpdate /> : <ChoiceRow text={t('version')} selected={false} onClick={() => {}} value={BuildConfig.VERSION_NAME} />}
 
       <Group text={t('history')} />
-      <Opens
+      <Asks
         panels={panels}
         text={t('clear_history')}
         detail={t('asks_first')}
-        panel={() => (
-          <SurePanel
-            title={t('clear_sure', profile ? profile.name : '')}
-            about={t('clear_what')}
-            yes={t('clear_history')}
-            onDone={() => panels.close()}
-            onYes={() => {
-              panels.close()
-              c.scope.launch(async () => c.library.clearHistory())
-            }}
-          />
-        )}
+        question={{
+          title: t('clear_sure', profile ? profile.name : ''),
+          about: t('clear_about'),
+          goes: [t('continue_watching'), t('clear_seen'), t('clear_stats')],
+          stays: [t('tab_my_list')],
+          picture: profile !== null ? <Avatar avatar={profile.avatar} color={profile.color} size={42} name={profile.name} /> : <WindowIcon icon="History" />,
+          answers: [
+            {
+              label: t('clear_history'),
+              onYes: () => void c.scope.launch(async () => c.library.clearHistory()),
+            },
+          ],
+        }}
       />
 
       <Group text={t('about')} />

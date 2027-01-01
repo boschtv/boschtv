@@ -236,7 +236,7 @@ function One(p: { f: Follow; onGone: () => void }): JSX.Element {
   const choice = useFlow(c.alerts.choices).get(key) ?? new AlertChoice()
   const hidden = useFlow(Scores.hide)
   const choices: Item[] = f.alerts
-    ? alertChoiceLines(choice, Follows.sportOf(f), hidden, (it) => void scope.launch(() => c.alerts.choose(key, it))).map((node) => ({ key: String(node.key), size: 38, node }))
+    ? alertChoiceLines(choice, Follows.sportOf(f), hidden, null, (it) => void scope.launch(() => c.alerts.choose(key, it))).map((node) => ({ key: String(node.key), size: 38, node }))
     : []
   const items: Item[] = [
     { key: 'title', size: 46, node: <div className={'text-headlineMedium ' + css.title}>{f.name}</div> },

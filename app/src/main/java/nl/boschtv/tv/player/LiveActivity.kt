@@ -1,5 +1,6 @@
 package nl.boschtv.tv.player
 
+import nl.boschtv.tv.ui.LogoPicture
 import nl.boschtv.tv.ui.floatingPanel
 import androidx.compose.foundation.layout.widthIn
 import nl.boschtv.tv.data.sport.LiveSport
@@ -973,7 +974,7 @@ class LiveActivity : ComponentActivity() {
                 SettingsPage.SOUND -> {
                     title(Texts.get(R.string.sound), Sym.Audio)
                     if (s.audio.isEmpty()) item { Text(stringResource(R.string.no_choice), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted, modifier = Modifier.focusRequester(first)) }
-                    itemsIndexed(s.audio) { i, o -> ChoiceRow(o.label, o.selected, { o.select(); close() }, if (o.selected || i == 0 && s.audio.none { it.selected }) Modifier.focusRequester(first) else Modifier, detail = o.detail) }
+                    itemsIndexed(s.audio) { i, o -> ChoiceRow(o.label, o.selected, { o.select(); close() }, if (o.selected || i == 0 && s.audio.none { it.selected }) Modifier.focusRequester(first) else Modifier, badges = o.badges) }
                     // Another language is often another channel, not another track of this one.
                     val others = showing.filter { it.channel.family != ch?.family }
                     if (others.isNotEmpty()) {
@@ -1207,31 +1208,32 @@ private fun InfoPanel(s: LiveState, unknownKey: String?) {
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     val ch = s.current
     val p = s.replay ?: s.programmes.firstOrNull()
+    val st = s.stats
+    val chips = listOfNotNull(
+        s.version?.label, st?.takeIf { it.height > 0 }?.let { "${it.height}p" }, st?.fps?.takeIf { it > 0 }?.let { "%.0f fps".format(it) }, st?.videoCodec,
+        st?.bitrate?.takeIf { it > 0 }?.let { "%.1f Mbit/s".format(it / 1_000_000f) }, st?.audio, st?.let { stringResource(R.string.seconds_buffer, (it.buffered / 1000).toInt()) },
+    ).filter { it.isNotBlank() }.distinct()
     LazyColumn(
         Modifier.floatingPanel(400.dp).focusRequester(first),
-        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            Text(listOfNotNull(ch?.number?.toString(), ch?.name).joinToString("  ").uppercase(), style = MaterialTheme.typography.labelLarge, color = Ink.AccentSoft)
+            val title = p?.title ?: ch?.name.orEmpty()
+            val line = if (p == null) Texts.get(R.string.no_guide_channel)
+                else listOfNotNull(listOfNotNull(ch?.number?.toString(), ch?.name).joinToString(" "), "${dayTime(p.start)} – ${hm(p.stop)}", p.episode, p.subtitle).joinToString(" · ")
+            nl.boschtv.tv.ui.PictureHeader(title, line, p?.start, p?.stop, height = if (p?.image != null) 210.dp else 110.dp, picture = when {
+                p?.image != null -> { { nl.boschtv.tv.ui.GuideImage(p.image, wide = true, width = 800, modifier = Modifier.fillMaxSize()) } }
+                !ch?.logo.isNullOrBlank() -> { { LogoPicture(ch!!.logo!!) } }
+                else -> null
+            })
         }
-        if (p != null) {
-            item { Text(p.title, style = MaterialTheme.typography.headlineSmall, color = Ink.Text) }
-            item {
-                Text(listOfNotNull("${dayTime(p.start)} – ${hm(p.stop)}", p.episode, p.subtitle, p.categories?.replace("|", ", "), p.year?.toString()).joinToString("  ·  "),
-                    style = MaterialTheme.typography.titleSmall, color = Ink.Soft)
-            }
-            p.image?.let { item { nl.boschtv.tv.ui.GuideImage(it, wide = true, width = 640, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) } }
-            p.description?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft) } }
-            s.programmes.getOrNull(1)?.let { n -> item { Text(stringResource(R.string.up_next, hm(n.start), n.title), style = MaterialTheme.typography.titleSmall, color = Ink.Muted) } }
-        } else item { Text(stringResource(R.string.no_guide_channel), style = MaterialTheme.typography.titleMedium, color = Ink.Muted) }
-        item { Text(stringResource(R.string.stream), style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.padding(top = 14.dp)) }
-        val st = s.stats
+        p?.description?.let { item { Text(it, style = nl.boschtv.tv.ui.small(12), color = Ink.Soft, maxLines = 8, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp)) } }
+        item {
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { chips.forEach { Tag(it) } }
+        }
+        // Only when something was wrong: what, for a question about it.
         val lines = buildList {
-            s.version?.let { add(Texts.get(R.string.version) to listOf(it.label, it.copy.name).distinct().joinToString(" · ")) }
-            if (st != null && st.height > 0) add(Texts.get(R.string.picture) to listOfNotNull("${st.width}×${st.height}", st.fps.takeIf { it > 0 }?.let { "%.0f fps".format(it) }, st.videoCodec).joinToString(" · "))
-            if (st != null && st.bitrate > 0) add(Texts.get(R.string.bitrate) to "%.1f Mbit/s".format(st.bitrate / 1_000_000f))
-            st?.audio?.let { add(Texts.get(R.string.sound) to it) }
-            if (st != null) add(Texts.get(R.string.buffer) to Texts.get(R.string.seconds_n, (st.buffered / 1000).toInt()))
+            s.version?.copy?.name?.takeIf { it != ch?.name }?.let { add(Texts.get(R.string.version) to it) }
             if (st != null && st.stalls > 0) add(Texts.get(R.string.stalls) to "${st.stalls}")
             st?.cause?.let { add(Texts.get(R.string.stopped_last) to Texts.get(when (it) {
                 StopCause.NOTHING_CAME -> R.string.stopped_nothing
@@ -1241,10 +1243,13 @@ private fun InfoPanel(s: LiveState, unknownKey: String?) {
             unknownKey?.let { add(Texts.get(R.string.last_unknown_key) to it) }
         }
         items(lines) { (k, v) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(k, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.width(120.dp))
-                Text(v, style = MaterialTheme.typography.bodyMedium, color = Ink.Text)
+            Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(k, style = nl.boschtv.tv.ui.small(12), color = Ink.Muted, modifier = Modifier.width(120.dp))
+                Text(v, style = nl.boschtv.tv.ui.small(12), color = Ink.Text)
             }
+        }
+        if (p != null) s.programmes.firstOrNull { it.start >= p.stop - 60_000L }?.let { n ->
+            item { Column { nl.boschtv.tv.ui.PanelSection(stringResource(R.string.popup_after)); nl.boschtv.tv.ui.AfterLine(n) } }
         }
     }
 }
