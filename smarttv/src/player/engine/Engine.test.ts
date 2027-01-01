@@ -25,6 +25,14 @@ describe('Engine helpers', () => {
     expect(retriedByLoader({ kind: 'http', status: 404, message: '' })).toBe(true)
     expect(retriedByLoader({ kind: 'http', status: 503, message: '' })).toBe(true)
     expect(retriedByLoader({ kind: 'http', status: 416, message: '' })).toBe(false)
+    // A channel: a few, and none when the provider refuses it.
+    const live = new LoadRetry()
+    expect([1, 2, 3, 4].map(() => live.next({ kind: 'network', message: '' }, true))).toEqual([0, 900, 900, null])
+    for (const status of [401, 403]) {
+      expect(new LoadRetry().next({ kind: 'http', status, message: '' }, true)).toBeNull()
+      expect(new LoadRetry().next({ kind: 'http', status, message: '' })).toBe(0)
+    }
+    expect(new LoadRetry().next({ kind: 'http', status: 458, message: '' }, true)).toBe(0)
     expect(retriedByLoader({ kind: 'network', message: '' })).toBe(true)
     expect(retriedByLoader({ kind: 'timeout', message: '' })).toBe(true)
     for (const kind of ['decoder', 'format', 'source', 'behindLiveWindow', 'unknown'] as const) expect(retriedByLoader({ kind, message: '' })).toBe(false)

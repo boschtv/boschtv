@@ -594,7 +594,7 @@ export class NativeEngine implements Engine {
     this.moving = false
     this.gen++
     this.call('stop')
-    const wait = this.retry.next(e)
+    const wait = this.retry.next(e, this.item?.live)
     this.f.isPlaying.value = false
     if (wait === null) {
       this.opened = false

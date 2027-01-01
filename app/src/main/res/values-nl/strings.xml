@@ -173,6 +173,7 @@
     <string name="starts_at">Dit begint pas om %1$s</string>
     <string name="replay_failed">Terugkijken lukt niet voor dit programma</string>
     <string name="channel_down">Deze zender doet het nu niet</string>
+    <string name="channel_refused">Je aanbieder geeft deze zender nu niet door</string>
     <string name="from_start_banner">Vanaf begin  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ 30 seconden spoelen  ·  OK pauze  ·  Terug = live</string>
     <string name="up_next">Straks  %1$s  %2$s</string>
@@ -523,7 +524,8 @@
     <string name="points_short">%1$d ptn</string>
     <string name="race_fastest">Snelste ronde</string>
     <string name="race_climber">Meeste plaatsen gewonnen</string>
-    <string name="channel_line">Zender</string>
+    <string name="others_button">Andere zenders</string>
+    <string name="others_title">Andere zenders met deze wedstrijd</string>
     <string name="other_channels">Ook op deze zenders</string>
     <string name="fight_night">Vechtsportavond</string>
     <string name="row_calendar">Nieuwe afleveringen van je series</string>
@@ -706,7 +708,7 @@
     <string name="favorite_channel">Favoriete zender</string>
     <string name="all_seasons">Alle seizoenen</string>
     <plurals name="n_episodes"><item quantity="one">%d aflevering</item><item quantity="other">%d afleveringen</item></plurals>
-    <string name="channel_unsure">Zender onzeker</string>
+    <string name="channel_unsure">Misschien met deze wedstrijd</string>
     <string name="channel_unsure_long">Je tv-gids noemt alleen de competitie, niet deze wedstrijd. Hij kan op een van deze zenders zijn, of alleen op een zender zonder gids.</string>
     <string name="switching_show">Schakelt tussen alle wedstrijden</string>
     <string name="no_clip_unsure">Niet bekend op welke zender deze wedstrijd is, dus terugkijken kan niet</string>

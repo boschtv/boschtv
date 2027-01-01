@@ -124,7 +124,7 @@ describe('LiveSearch.find', () => {
     } as unknown as LiveSport
     const withSport = new LiveSearch(db, live, sport)
     const hits = await withSport.find('roda', now)
-    expect(hits.later.map((h) => [h.channel.name, h.airing.title, h.airing.subtitle])).toEqual([['Ziggo Sport 2', 'Jong Ajax - Roda JC', 'Keuken Kampioen Divisie · Channel not sure']])
+    expect(hits.later.map((h) => [h.channel.name, h.airing.title, h.airing.subtitle])).toEqual([['Ziggo Sport 2', 'Jong Ajax - Roda JC', 'Keuken Kampioen Divisie · May show this match']])
     expect(hits.later[0]!.airing.genres).toBe(GuideGenre.SPORT)
     expect((await withSport.find('ajax 2 roda', now)).later.map((h) => h.airing.title)).toEqual(['Jong Ajax - Roda JC'])
     expect((await plain.find('roda', now)).isEmpty).toBe(true)

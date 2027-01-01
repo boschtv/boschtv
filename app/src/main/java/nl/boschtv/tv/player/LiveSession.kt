@@ -55,6 +55,13 @@ private const val STEADY_S = 10
 private const val GIVE_UP = 6
 /** The wait between attempts from then on: a provider that is asked too often shuts the whole line. */
 private const val DOWN_WAIT_MS = 20_000L
+/**
+ * A channel the provider refuses (403) is asked for this many times, its versions included, and then no more: the
+ * first two because the channel before it may still count for a moment.
+ */
+private const val REFUSALS = 5
+/** Opened again this long after the app moved to a lighter version by itself, a channel starts on its sharpest one again. */
+private const val SHARP_AGAIN_MS = 120_000L
 
 /**
  * How far the picture runs behind ESPN's clock: ESPN gives the moment a goal fell, the TV shows it later
@@ -87,6 +94,8 @@ class LiveState {
      */
     var started by mutableStateOf(false)
     var problem by mutableStateOf<String?>(null)
+    /** The provider refuses this channel: nothing is tried any more until the viewer asks for it ([LiveSession.tryAgain]). */
+    var refused by mutableStateOf(false)
     /** The stream is on another device, or wanted there: a question, and nothing else on screen. */
     var elsewhere by mutableStateOf<ElsewhereWindow?>(null)
     /** Set while watching a programme from its beginning instead of live. */
@@ -128,6 +137,10 @@ class LiveSession(private val c: AppContainer) {
     private var made: ExoPlayer? = null
     private var tuneJob: Job? = null
     private var attempt = 0
+    /** Times in a row the provider refused the channel. */
+    private var refusals = 0
+    /** When the app last moved to another version by itself; 0 on the one the channel started with. */
+    private var movedAt = 0L
     private var tried = HashSet<Long>()
     private var ext = "ts"
     /** The container a picture last came in on this line: the other one may be refused for every channel. */
@@ -170,17 +183,18 @@ class LiveSession(private val c: AppContainer) {
                 others?.playback(s)
                 // It came after all, while the next try was waiting: that one is off.
                 if (s == Player.STATE_READY && state.replay == null && shiftStart == null) { retryJob?.cancel(); ext = opened }
-                if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.started = true; wasReady = true; state.opened++; if (state.replay == null && shiftStart == null) works = opened }
+                if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.refused = false; state.started = true; wasReady = true; state.opened++; if (state.replay == null && shiftStart == null) works = opened }
                 if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
                 if (s == Player.STATE_ENDED) { if (replayDone()) goLive() else { if (state.started) cause = StopCause.NOTHING_CAME; retry() } }
             }
             override fun onPlayerError(error: PlaybackException) {
                 val others = others
                 if (error.errorCode in undecodable) beyondBox()
-                else if (others == null || !maybeRefused(error)) retry()
+                else if (!maybeRefused(error)) retry()
+                else if (others == null) askAgain(error)
                 else {
                     val ch = state.current
-                    scope.launch { if (!others.refusal() && p.playbackState == Player.STATE_IDLE && state.current == ch) retry() }
+                    scope.launch { if (!others.refusal() && p.playbackState == Player.STATE_IDLE && state.current == ch) askAgain(error) }
                 }
             }
             override fun onTracksChanged(tracks: Tracks) {
@@ -206,7 +220,10 @@ class LiveSession(private val c: AppContainer) {
         others?.seen()
         if (watching && others?.wanted() == true) return
         if (state.elsewhere != null) return
-        if (first && made?.playbackState == Player.STATE_IDLE) state.current?.let { ch -> if (state.replay == null) { attempt = 0; scope.launch { open(ch) } } }
+        if (first && made?.playbackState == Player.STATE_IDLE) state.current?.let { ch -> if (state.replay == null) {
+            attempt = 0
+            if (movedAt != 0L) tune(ch, immediate = true, broadcast = state.broadcast) else scope.launch { open(ch) }
+        } }
     }
 
     /** The screen went. When none is left (checked once the next screen had its chance to come up) the stream closes. */
@@ -233,6 +250,8 @@ class LiveSession(private val c: AppContainer) {
         if (!now && counted) { counted = false; Watching.stopped() }
     }
 
+    private fun sharpAgain() = movedAt != 0L && System.currentTimeMillis() - movedAt > SHARP_AGAIN_MS && state.replay == null && !state.behind
+
     /** The channel to show when live TV opens: [channelId] if given, else the last one watched, else the first. */
     suspend fun start(channelId: Long? = null) {
         val snap = c.live.snapshot()
@@ -246,7 +265,7 @@ class LiveSession(private val c: AppContainer) {
         val list = channelsOf(group)
         if (list.any { it.family == ch.family }) { state.zapGroup = group; state.zapList = list }
         else { state.zapGroup = GROUP_ALL; state.zapList = snap.listed }
-        if (ch.family == state.current?.family && made?.playbackState != Player.STATE_IDLE && wanted?.let { ch.has(it.main.id) } != false) return
+        if (ch.family == state.current?.family && made?.playbackState != Player.STATE_IDLE && wanted?.let { ch.has(it.main.id) } != false && !sharpAgain()) return
         tune(ch, immediate = true)
     }
 
@@ -268,8 +287,8 @@ class LiveSession(private val c: AppContainer) {
         if (state.current?.family != ch.family) state.current?.let { state.previous = it }
         state.replay = null; others?.dismiss(); toLive()
         state.broadcast = broadcast
-        state.current = ch; state.problem = null; state.buffering = true; state.started = false; state.hint = null
-        if (version == null || state.version?.copy?.id != version.copy.id) { tried.clear(); stalls.clear(); wasReady = false; cause = null; incoming.patient = false }
+        state.current = ch; state.problem = null; state.refused = false; refusals = 0; state.buffering = true; state.started = false; state.hint = null
+        if (version == null || state.version?.copy?.id != version.copy.id) { tried.clear(); stalls.clear(); movedAt = 0; wasReady = false; cause = null; incoming.patient = false }
         tuneJob?.cancel(); retryJob?.cancel()
         tuneJob = scope.launch {
             val main = broadcast ?: c.live.broadcastOf(ch)
@@ -344,10 +363,45 @@ class LiveSession(private val c: AppContainer) {
         tried += cur.copy.id
         val next = state.versions.firstOrNull { it.copy.id !in tried } ?: return retry()
         android.util.Log.i("BoschTV", "live: ${cur.label} is beyond this box, ${next.label} instead")
-        attempt = 0
+        attempt = 0; movedAt = System.currentTimeMillis()
         state.version = next
         state.hint = Texts.get(R.string.version_moved, next.label)
         scope.launch { if (shown && state.current?.family == ch.family) open(ch) }
+    }
+
+    /** The stream did not come, and no other device has it. */
+    private fun askAgain(error: PlaybackException) {
+        val ch = state.current ?: return
+        if (!refuses(error) || state.replay != null || state.behind) return retry()
+        if (!shown || state.elsewhere != null || others?.yielded == true) return
+        refusals++
+        if (refusals == 2) ext = if (ext == "m3u8") "ts" else "m3u8"
+        if (refusals >= 3) {
+            works?.let { ext = it }
+            state.version?.let { tried += it.copy.id }
+            val next = if (refusals < REFUSALS) state.versions.firstOrNull { it.copy.id !in tried } else null
+            if (next == null) {
+                retryJob?.cancel()
+                state.hint = null
+                state.refused = true
+                state.problem = Texts.get(if (state.broadcast != null) R.string.camera_off else R.string.channel_refused)
+                return
+            }
+            attempt = 0; movedAt = System.currentTimeMillis()
+            state.version = next
+        }
+        openIn(ch, if (refusals < 3) 1200L * refusals else 900L)
+    }
+
+    /** The viewer asks for a channel that was refused once more. */
+    fun tryAgain() { state.current?.let { tune(it, immediate = true, broadcast = state.broadcast) } }
+
+    private fun openIn(ch: LiveChannel, wait: Long) {
+        retryJob?.cancel()
+        retryJob = scope.launch {
+            delay(wait)
+            if (shown && state.current?.family == ch.family) open(ch)
+        }
     }
 
     private fun retry(waited: Boolean = false) {
@@ -364,17 +418,13 @@ class LiveSession(private val c: AppContainer) {
             state.version?.let { tried += it.copy.id }
             val next = state.versions.firstOrNull { it.copy.id !in tried }
             if (next != null) {
-                attempt = 0
+                attempt = 0; movedAt = System.currentTimeMillis()
                 state.version = next
                 state.hint = Texts.get(R.string.version_moved, next.label)
             } else if (attempt > GIVE_UP) state.problem = Texts.get(if (state.broadcast != null) R.string.camera_off else R.string.channel_down)
         }
         val wait = if (waited && attempt == 1) 0L else if (attempt > GIVE_UP) DOWN_WAIT_MS else minOf(8000L, 900L * attempt.coerceAtLeast(1))
-        retryJob?.cancel()
-        retryJob = scope.launch {
-            delay(wait)
-            if (shown && state.current?.family == ch.family) open(ch)
-        }
+        openIn(ch, wait)
     }
 
     /**
@@ -394,6 +444,7 @@ class LiveSession(private val c: AppContainer) {
             ?: state.versions.firstOrNull { it.tier == cur.tier && it.copy.id != cur.copy.id && it.copy.id !in tried } ?: return
         stalls.clear()
         tried += cur.copy.id
+        movedAt = now
         state.version = lighter
         state.hint = Texts.get(R.string.version_moved, lighter.label)
         state.current?.let { ch -> attempt = 0; scope.launch { open(ch) } }
@@ -723,7 +774,7 @@ class LiveSession(private val c: AppContainer) {
         val p = made ?: return
         if (p.playbackState != Player.STATE_READY) { steadyFor = 0; return }
         if (!p.playWhenReady || ++steadyFor != STEADY_S) return
-        attempt = 0
+        attempt = 0; refusals = 0
         if (state.replay == null) state.problem = null
     }
 

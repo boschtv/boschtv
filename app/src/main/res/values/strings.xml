@@ -174,6 +174,7 @@
     <string name="starts_at">This starts at %1$s</string>
     <string name="replay_failed">Catch-up doesn\'t work for this show</string>
     <string name="channel_down">This channel isn\'t working right now</string>
+    <string name="channel_refused">Your provider doesn\'t let you watch this channel right now</string>
     <string name="from_start_banner">From the start  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ skip 30 seconds  ·  OK pause  ·  Back = live</string>
     <string name="up_next">Next  %1$s  %2$s</string>
@@ -524,7 +525,8 @@
     <string name="points_short">%1$d pts</string>
     <string name="race_fastest">Fastest lap</string>
     <string name="race_climber">Most places gained</string>
-    <string name="channel_line">Channel</string>
+    <string name="others_button">Other channels</string>
+    <string name="others_title">Other channels with this match</string>
     <string name="other_channels">Also on these channels</string>
     <string name="fight_night">Fight night</string>
     <string name="row_calendar">New episodes of your series</string>
@@ -707,7 +709,7 @@
     <string name="favorite_channel">Favorite channel</string>
     <string name="all_seasons">All seasons</string>
     <plurals name="n_episodes"><item quantity="one">%d episode</item><item quantity="other">%d episodes</item></plurals>
-    <string name="channel_unsure">Channel not sure</string>
+    <string name="channel_unsure">May show this match</string>
     <string name="channel_unsure_long">Your TV guide only names the league, not this match. It may be on one of these channels, or only on a channel without a guide.</string>
     <string name="switching_show">Switches between all matches</string>
     <string name="no_clip_unsure">Not known which channel shows this match, so it can\'t be replayed</string>

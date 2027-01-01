@@ -144,7 +144,12 @@ export class LiveSport {
   }
 
   private on(list: LiveSport.Match[], family: string, at: number): LiveSport.Match | null {
-    return list.find((m) => m.versions.some((it) => it.channel.family === family && it.start <= at && it.until > at)) ?? null
+    const has = (all: LiveSport.Version[]) => all.some((it) => it.channel.family === family && it.start <= at && it.until > at)
+    const sure = list.find((m) => has(m.versions))
+    if (sure !== undefined) return sure
+    // A channel that only names the league: this match, if it is the only one it can be.
+    const maybe = list.filter((m) => has(m.maybe))
+    return maybe.length === 1 ? maybe[0]! : null
   }
 
   /** Goals, cards and the numbers of a soccer match; null when ESPN has none (yet) or can't be reached. */
@@ -259,8 +264,13 @@ export class LiveSport {
     // Matches no programme names, only their league (a full round on one night): its channels, marked as a guess.
     const versions = await MatchFinder.inTurns(events, guide, viewer, then, slice)
     const found = mapNotNull(events, (e) => {
-      const list = this.onChannels(versions.get(e.id) ?? [], snap)
-      return list.length === 0 ? null : new LiveSport.Match(e, e.state === EventState.LIVE ? LiveSport.onNowFirst(LiveSport.runningLate(list, now), now) : list)
+      const all = this.onChannels(versions.get(e.id) ?? [], snap)
+      if (all.length === 0) return null
+      const sure = all.filter((it) => !it.guess)
+      const list = sure.length > 0 ? sure : all
+      return new LiveSport.Match(
+        e, e.state === EventState.LIVE ? LiveSport.onNowFirst(LiveSport.runningLate(list, now), now) : list, [], sure.length > 0 ? all.filter((it) => it.guess) : [],
+      )
     })
     return this.weekend(found, today, now, snap, content, viewer, then)
   }
@@ -307,7 +317,7 @@ export class LiveSport {
     }
     return found
       .filter((it) => it.event.sport !== Sport.F1 || it === shown)
-      .map((it) => (it === shown ? new LiveSport.Match(it.event, it.versions, earlier) : it))
+      .map((it) => (it === shown ? new LiveSport.Match(it.event, it.versions, earlier, it.maybe) : it))
   }
 }
 
@@ -342,6 +352,8 @@ export namespace LiveSport {
       readonly versions: Version[],
       /** A Grand Prix: the sessions of the weekend that were on before this one and can be watched again. */
       readonly earlier: Match[] = [],
+      /** Channels that only name its league, next to the ones that do show it: they may have it too. */
+      readonly maybe: Version[] = [],
     ) {}
 
     /** Which channel shows it is not known for sure: the tile says so, and OK offers them all. */
@@ -382,9 +394,12 @@ export namespace LiveSport {
       return !this.over && v.start > now + (this.onAir(now) ? SOON : 0)
     }
 
-    /** The channels to switch between while watching it on [family]: all that show it now, or none when that is the only one. */
+    /**
+     * The channels to switch between while watching it on [family]: all that show it now, then the ones that may
+     * ([Version.guess]), or none when there is nothing to switch to.
+     */
     channelsNow(family: string | null, now: number = Date.now()): Version[] {
-      const on = this.versions.filter((it) => it.start <= now && it.until > now && (!it.guess || it.channel.family === family))
+      const on = sortedBy(this.versions.concat(this.maybe).filter((it) => it.start <= now && it.until > now), (it) => (it.guess ? 1 : 0))
       return on.length > 1 && on.some((it) => it.channel.family === family) ? on : []
     }
 

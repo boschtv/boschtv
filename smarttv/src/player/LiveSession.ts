@@ -27,7 +27,7 @@ import { now as running } from '../kit/keys'
 import { Scope } from '../kit/scope'
 import { substringAfter } from '../kit/strings'
 import { t, Texts, type StringKey } from '../ui/Texts'
-import { TIME_UNSET, can, language, maybeRefused, undecodable, type Engine, type PlaybackState, type Track, type Tracks } from './engine/Engine'
+import { TIME_UNSET, can, language, maybeRefused, refuses, undecodable, type Engine, type PlaybackState, type PlayerError, type Track, type Tracks } from './engine/Engine'
 import { Elsewhere, type ElsewhereWindow } from './Elsewhere'
 import { Playback } from './Playback'
 import { TrackOption } from './PlayerActivity'
@@ -76,6 +76,13 @@ const STEADY_S = 10
 const GIVE_UP = 6
 /** The wait between attempts from then on: a provider that is asked too often shuts the whole line. */
 const DOWN_WAIT_MS = 20_000
+/**
+ * A channel the provider refuses (403) is asked for this many times, its versions included, and then no more: the
+ * first two because the channel before it may still count for a moment.
+ */
+const REFUSALS = 5
+/** Opened again this long after the app moved to a lighter version by itself, a channel starts on its sharpest one again. */
+const SHARP_AGAIN_MS = 120_000
 
 /**
  * How far the picture runs behind ESPN's clock: ESPN gives the moment a goal fell, the TV shows it later
@@ -115,6 +122,8 @@ export class LiveState {
    */
   readonly started = new MutableStateFlow(false)
   readonly problem = new MutableStateFlow<string | null>(null)
+  /** The provider refuses this channel: nothing is tried any more until the viewer asks for it ([LiveSession.tryAgain]). */
+  readonly refused = new MutableStateFlow(false)
   /** The stream is on another device, or wanted there: a question, and nothing else on screen. */
   readonly elsewhere = new MutableStateFlow<ElsewhereWindow | null>(null)
   /** Set while watching a programme from its beginning instead of live. */
@@ -175,6 +184,10 @@ export class LiveSession {
   private made: Engine | null = null
   private tuneJob: Job | null = null
   private attempt = 0
+  /** Times in a row the provider refused the channel. */
+  private refusals = 0
+  /** When the app last moved to another version by itself; 0 on the one the channel started with. */
+  private movedAt = 0
   private tried = new Set<number>()
   private ext = 'ts'
   /** The container a picture last came in on this line: the other one may be refused for every channel. */
@@ -247,6 +260,7 @@ export class LiveSession {
         this.others?.playback(s)
         if (s === 'ready') {
           if (this.attempt <= GIVE_UP) state.problem.value = null
+          state.refused.value = false
           state.started.value = true
           this.wasReady = true
           if (state.replay.value === null && this.shiftStart === null) {
@@ -265,11 +279,12 @@ export class LiveSession {
       p.error.subscribe((e) => {
         if (e === null) return
         if (undecodable(e)) this.beyondBox()
-        else if (this.others === null || !maybeRefused(e)) this.retry()
+        else if (!maybeRefused(e)) this.retry()
+        else if (this.others === null) this.askAgain(e)
         else {
           const ch = state.current.value
           void this.others.refusal().then((theirs) => {
-            if (!theirs && idle(p) && state.current.value === ch) this.retry()
+            if (!theirs && idle(p) && state.current.value === ch) this.askAgain(e)
           })
         }
       }),
@@ -309,7 +324,8 @@ export class LiveSession {
     const ch = this.state.current.value
     if (first && this.made !== null && idle(this.made) && ch !== null && this.state.replay.value === null) {
       this.attempt = 0
-      this.launch(() => this.open(ch))
+      if (this.movedAt !== 0) this.tune(ch, true, null, this.state.broadcast.value)
+      else this.launch(() => this.open(ch))
     }
   }
 
@@ -374,9 +390,15 @@ export class LiveSession {
     if (
       ch.family === state.current.value?.family &&
       (this.made === null || !idle(this.made)) &&
-      (wanted === null || ch.has(wanted.main.id))
+      (wanted === null || ch.has(wanted.main.id)) &&
+      !this.sharpAgain()
     ) return
     this.tune(ch, true)
+  }
+
+  /** The app moved to a lighter version by itself, long enough ago to try the sharpest one again. */
+  private sharpAgain(): boolean {
+    return this.movedAt !== 0 && Date.now() - this.movedAt > SHARP_AGAIN_MS && this.state.replay.value === null && !this.state.behind.value
   }
 
   async channelsOf(group: string): Promise<LiveChannel[]> {
@@ -407,12 +429,15 @@ export class LiveSession {
     state.broadcast.value = broadcast
     state.current.value = ch
     state.problem.value = null
+    state.refused.value = false
+    this.refusals = 0
     state.buffering.value = true
     state.started.value = false
     state.hint.value = null
     if (version === null || state.version.value?.copy.id !== version.copy.id) {
       this.tried.clear()
       this.stalls = []
+      this.movedAt = 0
       this.wasReady = false
     }
     this.tuneJob?.cancel()
@@ -498,10 +523,52 @@ export class LiveSession {
     // eslint-disable-next-line no-console
     console.info(`live: ${cur.label} is beyond this box, ${next.label} instead`)
     this.attempt = 0
+    this.movedAt = Date.now()
     state.version.value = next
     state.hint.value = t('version_moved', next.label)
     this.launch(() => {
       if (this.shown && state.current.value?.family === ch.family) this.open(ch)
+    })
+  }
+
+  /** The stream did not come, and no other device has it. */
+  private askAgain(e: PlayerError): void {
+    const state = this.state
+    const ch = state.current.value
+    if (!refuses(e) || ch === null || state.replay.value !== null || state.behind.value) return this.retry()
+    if (!this.shown || state.elsewhere.value !== null || this.others?.yielded) return
+    this.refusals++
+    if (this.refusals === 2) this.ext = this.ext === 'm3u8' ? 'ts' : 'm3u8'
+    if (this.refusals >= 3) {
+      if (this.works !== null) this.ext = this.works
+      const v = state.version.value
+      if (v !== null) this.tried.add(v.copy.id)
+      const next = this.refusals < REFUSALS ? firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id)) : null
+      if (next === null) {
+        this.retryJob?.cancel()
+        state.hint.value = null
+        state.refused.value = true
+        state.problem.value = t(state.broadcast.value !== null ? 'camera_off' : 'channel_refused')
+        return
+      }
+      this.attempt = 0
+      this.movedAt = Date.now()
+      state.version.value = next
+    }
+    this.openIn(ch, this.refusals < 3 ? 1200 * this.refusals : 900)
+  }
+
+  /** The viewer asks for a channel that was refused once more. */
+  tryAgain(): void {
+    const ch = this.state.current.value
+    if (ch !== null) this.tune(ch, true, null, this.state.broadcast.value)
+  }
+
+  private openIn(ch: LiveChannel, wait: number): void {
+    this.retryJob?.cancel()
+    this.retryJob = this.launch(async (s) => {
+      if (wait > 0) await s.delay(wait)
+      if (this.shown && this.state.current.value?.family === ch.family) this.open(ch)
     })
   }
 
@@ -532,16 +599,13 @@ export class LiveSession {
       const next = firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id))
       if (next !== null) {
         this.attempt = 0
+        this.movedAt = Date.now()
         state.version.value = next
         state.hint.value = t('version_moved', next.label)
       } else if (this.attempt > GIVE_UP) state.problem.value = t(state.broadcast.value !== null ? 'camera_off' : 'channel_down')
     }
     const wait = waited && this.attempt === 1 ? 0 : this.attempt > GIVE_UP ? DOWN_WAIT_MS : Math.min(8000, 900 * coerceAtLeast(this.attempt, 1))
-    this.retryJob?.cancel()
-    this.retryJob = this.launch(async (s) => {
-      if (wait > 0) await s.delay(wait)
-      if (this.shown && state.current.value?.family === ch.family) this.open(ch)
-    })
+    this.openIn(ch, wait)
   }
 
   /**
@@ -567,6 +631,7 @@ export class LiveSession {
     if (lighter === null) return
     this.stalls = []
     this.tried.add(cur.copy.id)
+    this.movedAt = now
     state.version.value = lighter
     state.hint.value = t('version_moved', lighter.label)
     const ch = state.current.value
@@ -961,6 +1026,7 @@ export class LiveSession {
     }
     if (!p.playWhenReady || ++this.steadyFor !== STEADY_S) return
     this.attempt = 0
+    this.refusals = 0
     if (this.state.replay.value === null) this.state.problem.value = null
   }
 

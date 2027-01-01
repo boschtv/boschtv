@@ -251,14 +251,14 @@ test('a programme from catch-up plays with the seek bar; Right and Left skip 30 
 })
 
 test('2007 shows the spinner while it retries, and its problem in plain words after the retries', async ({ page }) => {
-  // As on Android: every attempt asks 13 times in about 10 s with the spinner up (Playback.player's loader
+  // As on Android: every attempt asks 4 times in about 3 s with the spinner up (Playback.player's loader
   // policy, Engine.LoadRetry), then LiveSession.retry() waits 0.9 s, 1.8 s, ... and the seventh failed attempt
-  // says the channel is down: about 90 s (the reference emulator showed no message at 55 s).
+  // says the channel is down.
   test.setTimeout(180_000)
   const errors = watch(page)
   await open(page, 'channel=2007')
   await expect(page.getByTestId('spinner')).toBeVisible({ timeout: 5_000 })
-  await page.waitForTimeout(45_000)
+  await page.waitForTimeout(15_000)
   await expect(page.getByTestId('live-problem')).toHaveCount(0)
   await expect(page.getByTestId('live-problem')).toHaveText(/isn.t working/, { timeout: 90_000 })
   await page.screenshot({ path: `${SHOTS}2007.png` })
@@ -479,9 +479,8 @@ test('the standings of a race, from the bar', async ({ page }) => {
   await expect(focused).toHaveAttribute('aria-label', 'Pause')
   // The bar asks for the focus a moment after it opens; a remote is never that quick.
   await page.waitForTimeout(300)
-  // Below the time line: TV guide, Channels, Search, Standings.
+  // Below the time line, what is about the race comes first.
   await page.keyboard.press('ArrowDown')
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(1000)
   await expect(focused).toHaveAttribute('aria-label', 'Standings')
   await page.screenshot({ path: `${SHOTS}race-bar.png` })
@@ -516,7 +515,6 @@ test('after a race: the gaps to the leader, and to the car ahead', async ({ page
   await expect(focused).toHaveAttribute('aria-label', 'Pause')
   await page.waitForTimeout(300)
   await page.keyboard.press('ArrowDown')
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
   await expect(focused).toHaveAttribute('aria-label', 'Standings')
   await page.keyboard.press('Enter')
   const panel = page.getByTestId('race-panel')

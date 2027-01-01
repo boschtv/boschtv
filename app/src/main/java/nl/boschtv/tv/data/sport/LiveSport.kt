@@ -31,7 +31,9 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     }
     data class Match(val event: SportEvent, val versions: List<Version>,
                      /** A Grand Prix: the sessions of the weekend that were on before this one and can be watched again. */
-                     val earlier: List<Match> = emptyList()) {
+                     val earlier: List<Match> = emptyList(),
+                     /** Channels that only name its league, next to the ones that do show it: they may have it too. */
+                     val maybe: List<Version> = emptyList()) {
         /** Which channel shows it is not known for sure: the tile says so, and OK offers them all. */
         val unsure: Boolean get() = versions.any { it.guess }
         /** The channel to watch it on: the first in the viewer's language that is on air. */
@@ -49,9 +51,12 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         fun onAir(now: Long = System.currentTimeMillis()): Boolean = !over && best.start <= now + if (event.state == EventState.LIVE) SOON else 0L
         /** [v] shows something else still, also when the match itself is on already. */
         fun later(v: Version, now: Long = System.currentTimeMillis()): Boolean = !over && v.start > now + if (onAir(now)) SOON else 0L
-        /** The channels to switch between while watching it on [family]: all that show it now, or none when that is the only one. */
+        /**
+         * The channels to switch between while watching it on [family]: all that show it now, then the ones that may
+         * ([Version.guess]), or none when there is nothing to switch to.
+         */
         fun channelsNow(family: String?, now: Long = System.currentTimeMillis()): List<Version> {
-            val on = versions.filter { it.start <= now && it.until > now && (!it.guess || it.channel.family == family) }
+            val on = (versions + maybe).filter { it.start <= now && it.until > now }.sortedBy { it.guess }
             return if (on.size > 1 && on.any { it.channel.family == family }) on else emptyList()
         }
         /** Where a finished match can be watched from the start: the first of its channels with catch-up. */
@@ -126,6 +131,8 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
 
     private fun on(list: List<Match>, family: String, at: Long): Match? =
         list.firstOrNull { m -> m.versions.any { it.channel.family == family && it.start <= at && it.until > at } }
+            // A channel that only names the league: this match, if it is the only one it can be.
+            ?: list.filter { m -> m.maybe.any { it.channel.family == family && it.start <= at && it.until > at } }.singleOrNull()
 
     /** Goals, cards and the numbers of a soccer match; null when ESPN has none (yet) or can't be reached. */
     suspend fun stats(m: Match): MatchStats? = runCatching { espn.summary(m.event) }.getOrNull()
@@ -199,7 +206,12 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         // Matches no programme names, only their league (a full round on one night): its channels, marked as a guess.
         val versions = MatchFinder.all(events, guide, viewer, then)
         android.util.Log.i("BoschTV", "sport: ${events.size} events, ${guide.size} programmes, ${versions.size} shown")
-        val found = events.mapNotNull { e -> onChannels(versions[e.id].orEmpty(), snap).ifEmpty { null }?.let { Match(e, if (e.state == EventState.LIVE) onNowFirst(runningLate(it, now), now) else it) } }
+        val found = events.mapNotNull { e ->
+            val all = onChannels(versions[e.id].orEmpty(), snap).ifEmpty { return@mapNotNull null }
+            val (maybe, sure) = all.partition { it.guess }
+            val list = sure.ifEmpty { maybe }
+            Match(e, if (e.state == EventState.LIVE) onNowFirst(runningLate(list, now), now) else list, maybe = if (sure.isEmpty()) emptyList() else maybe)
+        }
         weekend(found, today, now, snap, content, viewer, then)
     }
 
