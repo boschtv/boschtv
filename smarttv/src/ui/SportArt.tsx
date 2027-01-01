@@ -54,7 +54,7 @@ function TournamentArt(p: { tournament: Tournament }): JSX.Element {
   return (
     <div className={css.art} data-testid="art-tournament" style={{ background: look(kind) }}>
       <div className={css.deeper} />
-      <FieldLines kind={kind} />
+      <FieldLines kind={kind} poster />
       <div className={css.shade + ' ' + css.shadeKind} />
       <div className={css.poster}>
         <div className={css.posterNames}>
@@ -268,8 +268,15 @@ const fields: { readonly [K in SportKindName]: DrawableName } = {
 }
 
 /** [fields] over the whole picture. */
-export function FieldLines({ kind }: { kind: SportKind }): JSX.Element {
-  return <DrawableIcon name={fields[kind.name]} crop className={css.art} />
+export function FieldLines({ kind, poster }: { kind: SportKind; poster?: boolean }): JSX.Element {
+  return <DrawableIcon name={(poster ? posters[kind.name] : undefined) ?? fields[kind.name]} crop className={css.art} />
+}
+
+/** The same lines whole, for the poster of two players: no sign stands in the middle of it. */
+const posters: { readonly [K in SportKindName]?: DrawableName } = {
+  DARTS: 'poster_darts',
+  TENNIS: 'poster_tennis',
+  FIGHTING: 'poster_fighting',
 }
 
 /**

@@ -87,7 +87,7 @@ private fun TournamentArt(t: Tournament) {
     val two = b.two ?: return KindArt(t.kind)
     Box(Modifier.fillMaxSize().clipToBounds().background(look(t.kind))) {
         Box(Modifier.fillMaxSize().background(DEEPER))
-        FieldLines(t.kind)
+        FieldLines(t.kind, poster = true)
         Shade(0.55f, 0.5f)
         Column(Modifier.align(Alignment.CenterStart).padding(start = 14.dp, end = 14.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             PosterName(one)
@@ -283,13 +283,22 @@ private fun fieldOf(kind: SportKind): Int = when (kind) {
     SportKind.OTHER -> R.drawable.field_other
 }
 
+/** The same lines whole, for the poster of two players: no sign stands in the middle of it. */
+@DrawableRes
+private fun posterOf(kind: SportKind): Int = when (kind) {
+    SportKind.DARTS -> R.drawable.poster_darts
+    SportKind.TENNIS -> R.drawable.poster_tennis
+    SportKind.FIGHTING -> R.drawable.poster_fighting
+    else -> fieldOf(kind)
+}
+
 /** Over the colours of a sport, so its lines and its white sign stand out. */
 private val DEEPER = Color(0x3306061A)
 
-/** [fieldOf] over the whole picture. */
+/** [fieldOf] over the whole picture, or [posterOf]. */
 @Composable
-internal fun FieldLines(kind: SportKind, modifier: Modifier = Modifier.fillMaxSize()) =
-    Image(painterResource(fieldOf(kind)), null, modifier, contentScale = ContentScale.Crop)
+internal fun FieldLines(kind: SportKind, modifier: Modifier = Modifier.fillMaxSize(), poster: Boolean = false) =
+    Image(painterResource(if (poster) posterOf(kind) else fieldOf(kind)), null, modifier, contentScale = ContentScale.Crop)
 
 /**
  * The score (or kick-off) in the middle at the bottom of a [SportArt]. [clock]: with the minute, where no

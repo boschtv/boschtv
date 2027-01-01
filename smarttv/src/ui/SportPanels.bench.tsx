@@ -21,7 +21,7 @@ import worlds from '../data/sport/fixtures/worlds.txt?raw'
 import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
-import { Tournament } from '../data/sport/Tournament'
+import { Bout, Session, Side, Stage, Tournament } from '../data/sport/Tournament'
 import { DP } from '../kit/stage'
 import type { Benches } from '../workbench'
 import { ClubsPanel } from './ClubsPanel'
@@ -30,7 +30,7 @@ import { type ShortcutTile, SportsFan } from './LiveHome'
 import { phoneFrame } from './phoneFrame'
 import { PanelBack } from './LineUps'
 import { MatchPanel } from './MatchStats'
-import { KindArt, signOf, SportWide } from './SportArt'
+import { KindArt, signOf, SportArt, SportWide } from './SportArt'
 import { SymIcon } from './Sym'
 import { TournamentPanel } from './TournamentPanel'
 import { WeekendPanel } from './WeekendPanel'
@@ -121,6 +121,22 @@ export const benches: Benches = {
     if (wide) {
       const night = new Tournament('x', 'x', wide, null, [], [])
       return <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 760 }}><SportWide event={new SportEvent('x', Sport.TOURNAMENT, 'x', 'x', 0, 0, EventState.PRE, '', null, null, null, night)} /></div>
+    }
+    if (params.get('posters')) {
+      const names: [SportKind, string, string][] = [[SportKind.DARTS, 'Luke Littler', 'Rob Cross'], [SportKind.TENNIS, 'Carlos Alcaraz', 'Jannik Sinner'], [SportKind.FIGHTING, 'Islam Makhachev', 'Ilia Topuria']]
+      return (
+        <div style={{ position: 'absolute', left: 40, top: 30, width: 1860 }}>
+          {names.map(([kind, one, two]) => {
+            const bout = new Bout('b', Stage.FINAL, 1, Date.now(), EventState.LIVE, new Side(one), new Side(two))
+            const t = new Tournament('x', 'x', kind, null, [], [new Session(Date.now(), Date.now() + 3_600_000, [bout])])
+            return (
+              <div key={kind.name} style={{ position: 'relative', display: 'inline-block', width: 236 * DP, height: 133 * DP, margin: 12, borderRadius: 14 * DP, overflow: 'hidden' }}>
+                <SportArt event={new SportEvent('x', Sport.TOURNAMENT, 'x', 'x', 0, 0, EventState.LIVE, '', null, null, null, t)} picture={null} />
+              </div>
+            )
+          })}
+        </div>
+      )
     }
     if (params.get('fan')) {
       const fans = [0, 3, 6, 9, 12, 15].map((i) => SportKind.entries.slice(i, i + 3)).concat([[SportKind.DARTS, SportKind.FOOTBALL]])
