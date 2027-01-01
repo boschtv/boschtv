@@ -67,6 +67,25 @@ object MatchFinder {
     /** What guides write with a match shown again. */
     private val againWords = listOf("rerun", "repeat", "rediffusion", "redifusion", "repeticion", "wdh", "as live", "delayed", "relive", "throwback")
 
+    /** Shows about football, by their title: what their description names is talked about, not shown. */
+    private val talkTitles = listOf(
+        "show", "news", "nieuws", "journaal", "tonight", "today", "this week", "weekly", "debate", "podcast", "countdown", "build up",
+        "press conference", "persconferentie", "pressekonferenz", "conference de presse", "rueda de prensa", "special", "story",
+        "match of the day", "soccer saturday", "super sunday matchday",
+    )
+
+    /** A description with one of these is of a summary, a talk show or another team of the same clubs. */
+    private val notLiveWords = listOf(
+        "highlights", "hoogtepunten", "samenvatting", "samenvattingen", "zusammenfassung", "resumen", "resume", "temps forts", "sintesi",
+        "ozet", "ozeti", "look ahead", "looks ahead", "looking ahead", "look back", "looks back", "looking back", "preview", "previews",
+        "vooruitblik", "blikt vooruit", "terugblik", "blikt terug", "voorbeschouwing", "nabeschouwing", "reaction to", "reacts to",
+        "discuss", "discusses", "women", "womens", "vrouwen", "frauen", "feminin", "feminine", "femenino", "femminile", "kadin",
+        "kadinlar", "u17", "u18", "u19", "u21", "u23",
+    )
+
+    /** How many channels that may show a match are offered next to the ones that do. */
+    private const val MAYBE = 8
+
     private val sides = Regex("""\s(-|–|vs\.?|v)\s""")
     private val races = Regex("""(?i)\b(race|grand prix|gp)\b""")
     private val years = Regex("""\b((?:19|20)\d\d)\b""")
@@ -121,11 +140,17 @@ object MatchFinder {
     fun find(events: List<SportEvent>, guide: List<GuideItem>, language: String = "nl", then: List<String> = listOf("en")): Map<String, List<EventVersion>> =
         named(events, during(events, guide), language, then)
 
-    /** [find], and [round] for the matches it did not find. */
+    /**
+     * [find], and [round] for the matches it did not find. A match that was found has after its channels the ones
+     * that only name its league, as a guess: one of them may show it too, in another language.
+     */
     fun all(events: List<SportEvent>, guide: List<GuideItem>, language: String, then: List<String>): Map<String, List<EventVersion>> {
         val near = during(events, guide)
         val named = named(events, near, language, then)
-        return named + guessed(events, near, named, language, then)
+        val both = events.filter { it.id in named && it.sport == Sport.SOCCER }.associate { e ->
+            e.id to named.getValue(e.id) + guesses(e, events, near, named, language, then).filter { !it.switching }.take(MAYBE)
+        }
+        return named + both + guessed(events, near, named, language, then)
     }
 
     /** The programmes on at the time of one of [events]: only those are read, the rest of a day's guide is not. */
@@ -137,7 +162,7 @@ object MatchFinder {
         return events.associate { e ->
             // A guide that says no more than "Tennis" means the only tournament there is.
             val alone = tennis.size == 1 || e.tournament?.kind != SportKind.TENNIS
-            e.id to near.filter { matches(e, it, alone) }
+            e.id to near.filter { matches(e, it, alone) || told(e, it) && events.none { o -> o.id != e.id && told(o, it) } }
                 .groupBy { it.item.channelKey }.values.map { on ->
                     val it = on.first()
                     // An evening of darts may be two programmes on one channel: it is on there from the first to the last.
@@ -157,7 +182,7 @@ object MatchFinder {
     private fun oneStage(list: List<EventVersion>): List<EventVersion> =
         list.filterNot { EventChannels.isNumbered(it.channelName) }.ifEmpty { list.take(1) }
 
-    fun matches(event: SportEvent, item: GuideItem): Boolean = matches(event, Programme(item))
+    fun matches(event: SportEvent, item: GuideItem): Boolean = Programme(item).let { matches(event, it) || told(event, it) }
 
     /**
      * Matches the guide names only by their league: on a Friday night ten Keuken Kampioen Divisie matches are
@@ -170,22 +195,25 @@ object MatchFinder {
 
     private fun guessed(events: List<SportEvent>, programmes: List<Programme>, found: Map<String, List<EventVersion>>, language: String, then: List<String>): Map<String, List<EventVersion>> {
         val open = events.filter { it.sport == Sport.SOCCER && it.id !in found && it.home != null && it.away != null }
-        return open.associate { e ->
-            val league = Names.fold(e.leagueName).split(' ').filter { it.isNotEmpty() }
-            val taken = events.filter { it.league == e.league && it.id in found && kotlin.math.abs(it.start - e.start) < 3 * 60 * MIN }
-                .flatMap { found[it.id].orEmpty() }.mapTo(HashSet()) { it.channelKey }
-            e.id to programmes.filter { p ->
-                league.isNotEmpty() && onTime(e, p.item) && (p.item.stop - p.item.start) / MIN >= 40 && p.aboutTheMatch &&
-                    p.words.containsAll(league) && p.item.channelKey !in taken
-            }.map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop, guess = true) }
-                .distinctBy { it.channelKey }
-                .sortedBy { order(it.language, language, then) }
-                // Last: a show that switches between all the round's matches ("ESPN Schakelen"): its goals, not all of it.
-                .plus(programmes.filter { p -> onTime(e, p.item) && switchWords.any(p::has) && p.item.channelKey !in taken }
-                    .map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop, guess = true, switching = true) })
-                .distinctBy { it.channelKey }
-                .takeIf { l -> l.any { !it.switching } }.orEmpty()
-        }.filterValues { it.isNotEmpty() }
+        return open.associate { it.id to guesses(it, events, programmes, found, language, then) }.filterValues { it.isNotEmpty() }
+    }
+
+    /** The channels [e] may be on (see [round]); empty when there is no more than a show that switches. */
+    private fun guesses(e: SportEvent, events: List<SportEvent>, programmes: List<Programme>, found: Map<String, List<EventVersion>>, language: String, then: List<String>): List<EventVersion> {
+        val league = Names.fold(e.leagueName).split(' ').filter { it.isNotEmpty() }
+        val taken = events.filter { it.league == e.league && it.id in found && kotlin.math.abs(it.start - e.start) < 3 * 60 * MIN }
+            .flatMap { found[it.id].orEmpty() }.mapTo(HashSet()) { it.channelKey }
+        return programmes.filter { p ->
+            league.isNotEmpty() && onTime(e, p.item) && (p.item.stop - p.item.start) / MIN >= 40 && p.aboutTheMatch &&
+                p.words.containsAll(league) && p.item.channelKey !in taken
+        }.map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop, guess = true) }
+            .distinctBy { it.channelKey }
+            .sortedBy { order(it.language, language, then) }
+            // Last: a show that switches between all the round's matches ("ESPN Schakelen"): its goals, not all of it.
+            .plus(programmes.filter { p -> onTime(e, p.item) && switchWords.any(p::has) && p.item.channelKey !in taken }
+                .map { EventVersion(it.item.channelKey, it.item.channelName, it.item.country, languageOf(it.item.country, it.item.channelName), it.item.start, it.item.stop, guess = true, switching = true) })
+            .distinctBy { it.channelKey }
+            .takeIf { l -> l.any { !it.switching } }.orEmpty()
     }
 
     private val switchWords = listOf("schakelen", "konferenz", "goal rush", "multiplex")
@@ -283,6 +311,19 @@ object MatchFinder {
             val category = Names.fold(item.category.orEmpty())
             notTheMatchStems.none { it in text } && notTheMatchWords.none(::has) && notTheMatchCategories.none { it in category }
         }
+
+        private val description: String by lazy { " " + Names.fold(item.description.orEmpty().take(200)) + " " }
+        val told: Set<String> by lazy { description.split(' ').filter { it.isNotEmpty() }.toSet() }
+
+        /**
+         * Whether its description may say which football match this is: long enough, no show about matches or another
+         * sport by its title, and a title that does not say itself who plays.
+         */
+        val leavesItToTheDescription: Boolean by lazy {
+            !item.description.isNullOrBlank() && (item.stop - item.start) / MIN >= 40 && aboutTheMatch && kind.let { it == null || it == SportKind.FOOTBALL } &&
+                !saysWho.containsMatchIn(listOfNotNull(item.title, item.subtitle).joinToString(" ")) &&
+                (talkTitles + againWords + switchWords).none(::has) && (notLiveWords + againWords).none { " $it " in description }
+        }
     }
 
     /** Other darts than the World Championship: the only one there is a schedule of ([DartsParser]). */
@@ -321,9 +362,20 @@ object MatchFinder {
      * Whether the programme names [team]: one of its names with all its words (club words like FC left out,
      * so "Arsenal FC" is Arsenal), or a word only that club has ("Dortmund" for Borussia Dortmund).
      */
-    private fun named(team: Team, p: Programme, strict: Boolean = false): Boolean {
-        if (team.names.any { p.words.containsAll(it) }) return true
-        return !strict && team.onlyIts.any { it in p.words }
+    private fun named(team: Team, p: Programme, strict: Boolean = false): Boolean = named(team, p.words, strict)
+
+    private fun named(team: Team, words: Set<String>, strict: Boolean): Boolean {
+        if (team.names.any { words.containsAll(it) }) return true
+        return !strict && team.onlyIts.any { it in words }
+    }
+
+    /**
+     * A football match only the description names: Sky Sports has "Friday Night Football" with "Leeds United play host to
+     * Everton at Elland Road" below it. Both clubs have to be there, and the programme has to be on for a good part of it.
+     */
+    private fun told(e: SportEvent, p: Programme): Boolean {
+        if (e.sport != Sport.SOCCER || !onTime(e, p.item) || p.item.start < e.start - 180 * MIN || p.item.stop < e.start + 60 * MIN) return false
+        return p.leavesItToTheDescription && named(e.home ?: return false, p.told, false) && named(e.away ?: return false, p.told, false)
     }
 
     /**

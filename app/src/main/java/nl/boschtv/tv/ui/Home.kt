@@ -296,7 +296,7 @@ internal fun rememberHeroAhead(): (HomeRow, Card) -> Unit {
             next.forEach { n ->
                 (n.backdrop ?: n.poster)?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(it).build()) }
                 // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
-                n.logo?.takeIf { it.isNotBlank() }?.let { ctx.imageLoader.enqueue(coil.request.ImageRequest.Builder(ctx).data(sized(it, "original")).allowHardware(false).build()) }
+                n.logo?.takeIf { it.isNotBlank() }?.let { ctx.imageLoader.enqueue(logoRequest(ctx, it).build()) }
             }
         }
     } }

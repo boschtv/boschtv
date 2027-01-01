@@ -173,6 +173,7 @@
     <string name="starts_at">Das beginnt erst um %1$s</string>
     <string name="replay_failed">Replay klappt für diese Sendung nicht</string>
     <string name="channel_down">Dieser Sender läuft gerade nicht</string>
+    <string name="channel_refused">Dein Anbieter gibt diesen Sender gerade nicht frei</string>
     <string name="from_start_banner">Von vorn  ·  %1$s  %2$s</string>
     <string name="replay_keys">◀ ▶ 30 Sekunden springen  ·  OK Pause  ·  Zurück = live</string>
     <string name="up_next">Danach  %1$s  %2$s</string>
@@ -523,7 +524,8 @@
     <string name="points_short">%1$d Pkt.</string>
     <string name="race_fastest">Schnellste Runde</string>
     <string name="race_climber">Meiste Plätze gewonnen</string>
-    <string name="channel_line">Sender</string>
+    <string name="others_button">Andere Sender</string>
+    <string name="others_title">Andere Sender mit diesem Spiel</string>
     <string name="other_channels">Auch auf diesen Sendern</string>
     <string name="fight_night">Kampfabend</string>
     <string name="row_calendar">Neue Folgen deiner Serien</string>
@@ -706,7 +708,7 @@
     <string name="favorite_channel">Lieblingssender</string>
     <string name="all_seasons">Alle Staffeln</string>
     <plurals name="n_episodes"><item quantity="one">%d Folge</item><item quantity="other">%d Folgen</item></plurals>
-    <string name="channel_unsure">Sender unsicher</string>
+    <string name="channel_unsure">Vielleicht mit diesem Spiel</string>
     <string name="channel_unsure_long">Dein TV-Guide nennt nur die Liga, nicht dieses Spiel. Es kann auf einem dieser Sender laufen oder nur auf einem Sender ohne Guide.</string>
     <string name="switching_show">Konferenz aller Spiele</string>
     <string name="no_clip_unsure">Unbekannt, welcher Sender dieses Spiel zeigt, daher keine Wiederholung</string>

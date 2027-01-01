@@ -292,6 +292,34 @@ describe('Trends', () => {
     expect(asked.length).toBe(2) // Dutch, then English
   })
 
+  it('a film that went by another one\'s name gets its own description without a catalog update', async () => {
+    const { db, trends, asked, prefs } = await make((p) => p === 'movie/1003596'
+      ? { title: 'Avengers: Doomsday', overview: 'Helden uit drie universums', runtime: 165, backdrop_path: '/doom.jpg', poster_path: '/p.jpg', genres: [] } : 404)
+    const key = 'm:t1003596'
+    const page = () => db.catalog().setDetail(key, 'Encore, says its page', 'http://p/encore.jpg', 1, 8940, 'Encore cast', null, null, 5)
+    await db.catalog().upsertTitles([core(key, 'Avengers: Endgame Encore')])
+    await page()
+    expect(await trends.lookUpOne(key)).toBe(true) // refused: TMDB's title is another one
+    expect((await db.catalog().title(key))!.lPlot).toBeNull()
+    expect((await db.catalog().title(key))!.dPlot).toBe('Encore, says its page')
+    // The list names it right from now on, but what was gathered stays.
+    await db.catalog().upsertTitles([core(key, 'Avengers: Doomsday')])
+    const before = asked.length
+    expect(await trends.lookUpOne(key)).toBe(false) // asked a moment ago
+    expect(asked.length).toBe(before)
+    const t = (await db.catalog().title(key))!
+    await db.catalog().setTmdb(key, '', null, 0, null, t.lPlotLocale!, null, 0, '', '', '', Date.now() - 2 * 3600_000)
+    prefs.tmdbRulesAt = async () => 0 // the rules are older than that answer
+    expect(await trends.lookUpOne(key)).toBe(true)
+    const now = (await db.catalog().title(key))!
+    expect([now.lPlot, now.tBackdrop, now.tRuntime]).toEqual(['Helden uit drie universums', 'https://image.tmdb.org/t/p/w1280/doom.jpg', 165])
+    expect([now.dPlot, now.dBackdrop, now.actors, now.durationSecs, now.enriched, now.detailAt]).toEqual([null, null, null, 0, 0, 0])
+    // Right now: not asked again, and what its own page says stays.
+    await page()
+    expect(await trends.lookUpOne(key)).toBe(false)
+    expect((await db.catalog().title(key))!.actors).toBe('Encore cast')
+  })
+
   it('finds a film on TV by title, and says so when TMDB does not know it', async () => {
     const { trends } = await make((_p, q) => ({
       results: q.get('query') === 'Nine' ? [{ title: 'Nine', poster_path: '/p.jpg', backdrop_path: '/b.jpg', vote_average: 7.5, overview: 'o' }] : [{ title: 'Other' }],

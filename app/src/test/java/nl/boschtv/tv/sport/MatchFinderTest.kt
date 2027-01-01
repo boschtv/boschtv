@@ -1,10 +1,13 @@
 package nl.boschtv.tv.sport
 
 import nl.boschtv.tv.data.sport.EspnParser
+import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.GuideItem
 import nl.boschtv.tv.data.sport.MatchFinder
 import nl.boschtv.tv.data.sport.SessionKind
+import nl.boschtv.tv.data.sport.Sport
 import nl.boschtv.tv.data.sport.SportEvent
+import nl.boschtv.tv.data.sport.Team
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,12 +26,12 @@ class MatchFinderTest {
     private fun item(
         title: String, subtitle: String? = null, from: String = "19:55", to: String = "22:05",
         country: String? = "NL", channel: String = "Ziggo Sport", key: String = channel, category: String? = "Sport",
-        day: String = "2026-12-09",
+        day: String = "2026-12-09", description: String? = null,
     ): GuideItem {
         val start = at("${day}T$from:00Z")
         var stop = at("${day}T$to:00Z")
         if (stop <= start) stop += 24 * 3600_000L
-        return GuideItem(key, channel, country, start, stop, title, subtitle, null, category)
+        return GuideItem(key, channel, country, start, stop, title, subtitle, description, category)
     }
 
     private fun yes(e: SportEvent, i: GuideItem) = assertTrue("${i.title} | ${i.subtitle}", MatchFinder.matches(e, i))
@@ -53,6 +56,53 @@ class MatchFinderTest {
         assertEquals(listOf("ESPN 2", "ESPN 3"), round[dortmund.id]?.filter { !it.switching }?.map { it.channelName }?.sorted())
         assertEquals("ESPN 1", round[dortmund.id]?.last()?.channelName)
         assertTrue(round[dortmund.id]!!.all { it.guess })
+    }
+
+    // The Friday evening of 2027-01-01 as Sky Sports and Play Sports had it in the guide (times in UTC).
+    private val leeds = SportEvent(
+        "leeds", Sport.SOCCER, "eng.1", "Premier League", at("2027-01-01T20:00:00Z"), at("2027-01-01T22:00:00Z"), EventState.LIVE, "20'",
+        Team("357", "Leeds United", "Leeds", "LEE", emptyList(), null, null), Team("368", "Everton", "Everton", "EVE", emptyList(), null, null),
+    )
+    private val host = "Leeds United play host to Everton at Elland Road in the Premier League."
+
+    private fun friday(
+        title: String, description: String? = null, from: String = "19:30", to: String = "22:30", channel: String = "Sky", country: String = "UK",
+    ) = item(title, null, from, to, country, channel, category = null, day = "2027-01-01", description = description)
+
+    @Test fun aMatchOnlyTheDescriptionNames() {
+        yes(leeds, friday("Friday Night Football", host))
+        yes(leeds, friday("Live FNF", "Leeds United v Everton (Kick-off 8.00pm). Coverage from Elland Road."))
+        // Not a word of who plays.
+        no(leeds, friday("Premier League", "Vanuit Elland Road in Leeds."))
+        no(leeds, friday("Friday Night Football", "Everton travel to Elland Road."))
+    }
+
+    @Test fun aDescriptionThatIsNotOfTheMatchItself() {
+        no(leeds, friday("Friday Night Football", "Highlights of Leeds United v Everton."))
+        no(leeds, friday("The Football Show", host))
+        no(leeds, friday("Sky Sports News", host))
+        no(leeds, friday("Women’s Football", "Leeds United Women v Everton Women."))
+        // Another match by its title, too short, over before it is well on its way, and a repeat at night.
+        no(leeds, friday("Arsenal v Chelsea", "After Leeds United v Everton, more football."))
+        no(leeds, friday("Friday Night Football", host, "19:55", "20:25"))
+        no(leeds, friday("Friday Night Football", host, "18:00", "20:30"))
+        no(leeds, friday("Friday Night Football", host, "23:30", "01:30"))
+    }
+
+    @Test fun aDescriptionWithTwoMatchesIsOfNeither() {
+        val both = item("Football", null, "19:30", "22:30", "UK", category = null, description = "Arsenal v Real Madrid and Borussia Dortmund v Internazionale.")
+        assertEquals(0, MatchFinder.find(listOf(arsenal, dortmund), listOf(both)).size)
+        assertEquals(1, MatchFinder.find(listOf(arsenal), listOf(both)).size)
+    }
+
+    @Test fun theOtherChannelsOfItsLeagueComeAfterTheOnesThatShowIt() {
+        val guide = listOf(
+            friday("Premier League", "Vanuit Elland Road in Leeds.", channel = "Play Sports 1", country = "BE"),
+            friday("Friday Night Football", host, channel = "Sky Sports Main Event"),
+            friday("Premier League samenvatting", channel = "Play Sports 2", country = "BE"),
+        )
+        val found = MatchFinder.all(listOf(leeds), guide, "nl", emptyList())["leeds"]!!
+        assertEquals(listOf("Sky Sports Main Event" to false, "Play Sports 1" to true), found.map { it.channelName to it.guess })
     }
 
     @Test fun dutchGuideHasTheMatchBelowTheCompetition() {

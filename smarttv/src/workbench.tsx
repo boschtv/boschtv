@@ -147,6 +147,17 @@ export async function workbench(stage: HTMLElement, hash: string): Promise<boole
   try {
     const c = await benchContainer(params)
     root = createRoot(stage)
+    // The phone's app itself, for a player in the phone's own way: in the phone's build only.
+    if (__PLATFORM__ === 'phone' && params.get('app') === '1') {
+      const { PhoneApp } = await import('./phone/PhoneApp')
+      root.render(
+        <FocusRoot>
+          <PhoneApp />
+        </FocusRoot>,
+      )
+      await bench(params, c)
+      return true
+    }
     root.render(
       <FocusRoot>
         <ActivityHost />

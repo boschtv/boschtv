@@ -208,9 +208,10 @@ object Playback {
         // can refuse the new one for a moment because it still counts the old one. Retry quickly and for
         // longer than the default, instead of backing off for many seconds and then giving up. A channel has
         // its own ladder of attempts ([LiveSession]): there a few are enough, or a refused one is asked for
-        // every second without end.
+        // every second without end. One the provider refuses is asked again by that ladder only.
         val patient = object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(if (live) 3 else 12) {
             override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+                if (live && refuses(info.exception)) return C.TIME_UNSET
                 val base = super.getRetryDelayMsFor(info)
                 return if (base == C.TIME_UNSET) base else minOf(base, 900L)
             }

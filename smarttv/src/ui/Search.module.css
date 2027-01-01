@@ -117,6 +117,14 @@
   background: var(--ink-accent-soft);
 }
 
+.caretFirst {
+  margin-left: 12dp;
+}
+
+.caretFirst + div {
+  margin-left: 2dp;
+}
+
 .field[data-focused] .caret {
   background: var(--ink-bg);
 }

@@ -58,12 +58,12 @@ export function TitleOrLogo(p: { title: string; logo: string | null | undefined;
   })
   if (p.logo == null && !waited) return <div className={css.logoBox} />
   if (url != null && useLogo) {
-    // At full size: a wide logo is shown up to 920 pixels wide, sharper than TMDB's 500-pixel copy. Never
-    // scaled up beyond its own size (Inside): a small logo stays small and sharp rather than blurry.
+    // A copy just over the widest it is shown: TMDB has logos of 3000 pixels wide and 7 MB. Never scaled up
+    // beyond its own size (Inside): a small logo stays small and sharp rather than blurry.
     return (
       <div className={css.logoBox}>
         <Image
-          src={sized(url, 'original')}
+          src={sized(url, 'w780')}
           alt={title}
           scale="inside"
           position="left bottom"

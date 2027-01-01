@@ -118,7 +118,7 @@ describe('LiveSport', () => {
     expect(espn.events).toHaveBeenCalledTimes(3)
   })
 
-  it('offers the other channels of the match being watched, not one that is off the air or a guess', async () => {
+  it('offers the other channels of the match being watched, not one that is off the air, and the ones that may have it last', async () => {
     const { sport } = make()
     const m = (await sport.today(NOW))[0]!
     const ch = m.best.channel
@@ -126,10 +126,16 @@ describe('LiveSport', () => {
     const other = (family: string) => channel(family, family)
     const versions = [new V(ch, 'nl', 0, 100), new V(other('6/signal-2'), 'nl-BE', 10, 90), new V(other('6/late'), 'nl-BE', 60, 200), new V(other('6/maybe'), 'nl-BE', 0, 100, true)]
     const match = new LiveSport.Match(m.event, versions)
-    expect(match.channelsNow(ch.family, 50).map((it) => it.channel.family)).toEqual([ch.family, '6/signal-2'])
+    expect(match.channelsNow(ch.family, 50).map((it) => it.channel.family)).toEqual([ch.family, '6/signal-2', '6/maybe'])
+    // The same when the finder keeps them apart.
+    const apart = new LiveSport.Match(m.event, versions.slice(0, 3), [], versions.slice(3))
+    expect(apart.channelsNow(ch.family, 50)).toEqual(match.channelsNow(ch.family, 50))
+    expect(apart.channelsNow('6/maybe', 50)).toHaveLength(3)
+    expect(apart.unsure).toBe(false)
     // The only one on air, and a channel that shows something else.
-    expect(match.channelsNow(ch.family, 95)).toEqual([versions[0], versions[2]])
-    expect(match.channelsNow(ch.family, 5)).toEqual([])
+    expect(match.channelsNow(ch.family, 95)).toEqual([versions[0], versions[2], versions[3]])
+    expect(match.channelsNow(ch.family, 5)).toEqual([versions[0], versions[3]])
+    expect(new LiveSport.Match(m.event, versions.slice(0, 3)).channelsNow(ch.family, 5)).toEqual([])
     expect(match.channelsNow('0/npo-1', 50)).toEqual([])
     expect(match.channelsNow(null, 50)).toEqual([])
   })
