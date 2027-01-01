@@ -9,7 +9,7 @@ import { Texts, format, genreTitle, countryTitle, languageTitle, plural, pluralQ
 // @ts-ignore: a plain JavaScript module
 import { androidText } from '../../scripts/gen/strings.mjs'
 
-const plurals: PluralKey[] = ['n_seasons', 'n_screens', 'n_titles', 'n_episodes', 'n_films', 'n_wins', 'n_laps_down', 'in_n_days']
+const plurals = ['n_seasons', 'n_screens', 'n_titles', 'n_episodes', 'n_films', 'n_wins', 'n_laps_down', 'in_n_days'] as const satisfies readonly PluralKey[]
 
 describe('plural rules', () => {
   it('English, Dutch, German and Turkish: one only for 1', () => {
@@ -26,7 +26,7 @@ describe('plural rules', () => {
       .toEqual(['other', 'one', 'other', 'other', 'many', 'many', 'other'])
   })
   it('every plural in every language reads right for 0, 1, 2 and 1000000', () => {
-    const expected: Record<Lang, Record<PluralKey, [string, string, string, string]>> = {
+    const expected: Record<Lang, Record<(typeof plurals)[number], [string, string, string, string]>> = {
       en: { n_seasons: ['0 seasons', '1 season', '2 seasons', '1000000 seasons'], n_screens: ['0 screens', '1 screen', '2 screens', '1000000 screens'], n_titles: ['0 titles', '1 title', '2 titles', '1000000 titles'], n_episodes: ['0 episodes', '1 episode', '2 episodes', '1000000 episodes'], n_films: ['0 films', '1 film', '2 films', '1000000 films'], n_wins: ['0 wins', '1 win', '2 wins', '1000000 wins'], n_laps_down: ['+0 laps', '+1 lap', '+2 laps', '+1000000 laps'], in_n_days: ['In 0 days', 'In 1 day', 'In 2 days', 'In 1000000 days'] },
       nl: { n_seasons: ['0 seizoenen', '1 seizoen', '2 seizoenen', '1000000 seizoenen'], n_screens: ['0 schermen', '1 scherm', '2 schermen', '1000000 schermen'], n_titles: ['0 titels', '1 titel', '2 titels', '1000000 titels'], n_episodes: ['0 afleveringen', '1 aflevering', '2 afleveringen', '1000000 afleveringen'], n_films: ['0 films', '1 film', '2 films', '1000000 films'], n_wins: ['0 zeges', '1 zege', '2 zeges', '1000000 zeges'], n_laps_down: ['+0 ronden', '+1 ronde', '+2 ronden', '+1000000 ronden'], in_n_days: ['Over 0 dagen', 'Over 1 dag', 'Over 2 dagen', 'Over 1000000 dagen'] },
       de: { n_seasons: ['0 Staffeln', '1 Staffel', '2 Staffeln', '1000000 Staffeln'], n_screens: ['0 Bildschirme', '1 Bildschirm', '2 Bildschirme', '1000000 Bildschirme'], n_titles: ['0 Titel', '1 Titel', '2 Titel', '1000000 Titel'], n_episodes: ['0 Folgen', '1 Folge', '2 Folgen', '1000000 Folgen'], n_films: ['0 Filme', '1 Film', '2 Filme', '1000000 Filme'], n_wins: ['0 Siege', '1 Sieg', '2 Siege', '1000000 Siege'], n_laps_down: ['+0 Runden', '+1 Runde', '+2 Runden', '+1000000 Runden'], in_n_days: ['In 0 Tagen', 'In 1 Tag', 'In 2 Tagen', 'In 1000000 Tagen'] },
@@ -38,6 +38,14 @@ describe('plural rules', () => {
       Texts.init(lang)
       for (const key of plurals) {
         expect([0, 1, 2, 1000000].map((n) => plural(key, n)), `${lang} ${key}`).toEqual(expected[lang][key])
+      }
+    }
+  })
+  it('every counted text has its number filled in, in every language', () => {
+    for (const lang of LANGS) {
+      Texts.init(lang)
+      for (const key of Object.keys(strings[lang].p) as PluralKey[]) {
+        for (const n of [0, 1, 2, 1000000]) expect(plural(key, n, n, 'x'), `${lang} ${key} ${n}`).not.toContain('%d')
       }
     }
   })
