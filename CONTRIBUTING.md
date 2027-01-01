@@ -187,6 +187,8 @@ Every change goes through a pull request; nobody pushes to `main` directly.
 4. A maintainer reviews and approves; open review comments must be resolved.
 5. The pull request is squashed into one commit on `main`.
 
+Your change comes out under the same license as the rest of BoschTV, the [GPL 3.0](LICENSE).
+
 Keep pull requests small and about one thing. Run the unit tests and lint before opening one, and
 check screen changes on the emulator with the remote: focus must stay visible and never get lost.
 New texts go into `res/values/strings.xml` (English); add the translations you can.

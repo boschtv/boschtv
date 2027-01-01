@@ -169,4 +169,9 @@ Plans are in [ROADMAP.md](ROADMAP.md).
 
 ## License
 
-[MIT](LICENSE)
+Copyright (c) 2026-2027 Floris Bosch. BoschTV is free software under the
+[GNU General Public License, version 3](LICENSE): you may use, change and share it, and if you share a changed version,
+you share its code under the same license. Versions up to 2.47.1 came out under the MIT license.
+
+The license is for the code. It gives no right to use the name BoschTV or the BoschTV logo for another app: a changed
+version needs a name and a logo of its own.
