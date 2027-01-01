@@ -3145,9 +3145,9 @@ export function Spinner(p: { className?: string; size?: number } = {}): JSX.Elem
     <svg className={css.spinner + (p.className ? ' ' + p.className : '')} style={{ width: size * DP + 'px', height: size * DP + 'px' }} viewBox="0 0 46 46" aria-hidden data-testid="spinner">
       <defs>
         <linearGradient id="vod-comet" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" stopColor="#2979FF" stopOpacity="0" />
-          <stop offset="0.6" stopColor="#2979FF" />
-          <stop offset="1" stopColor="#F2F5FC" />
+          <stop offset="0" stopColor="#3B6CFF" stopOpacity="0" />
+          <stop offset="0.6" stopColor="#3B6CFF" />
+          <stop offset="1" stopColor="#F1F0FF" />
         </linearGradient>
       </defs>
       <circle cx="23" cy="23" r={r} fill="none" stroke="url(#vod-comet)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={dash(110)} strokeDashoffset={offset(110)}>

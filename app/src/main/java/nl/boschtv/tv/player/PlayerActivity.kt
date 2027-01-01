@@ -2072,7 +2072,7 @@ private fun OverPicture(text: String, seconds: Int?, onClick: () -> Unit, modifi
         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
-            containerColor = Color(0xD90A0A24), focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
+            containerColor = Color(0xD90A0D22), focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
             contentColor = Ink.Text, focusedContentColor = Ink.Bg,
         ),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(
@@ -2113,7 +2113,7 @@ private fun NextCard(next: EpisodeEntity, image: String?, seriesImage: String?, 
         shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape),
         scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
         colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
-            containerColor = Color(0xD90A0A24), focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
+            containerColor = Color(0xD90A0D22), focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
             contentColor = Ink.Text, focusedContentColor = Ink.Bg,
         ),
         border = androidx.tv.material3.ClickableSurfaceDefaults.border(

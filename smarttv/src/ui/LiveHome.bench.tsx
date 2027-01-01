@@ -43,7 +43,7 @@ function spyOnPlayback(): void {
 }
 
 function Log(): JSX.Element {
-  return <div data-bench-log="" style={{ position: 'absolute', right: 16, bottom: 8, color: '#C3C8E0', font: '20px monospace', zIndex: 10 }} />
+  return <div data-bench-log="" style={{ position: 'absolute', right: 16, bottom: 8, color: '#C4C8E6', font: '20px monospace', zIndex: 10 }} />
 }
 
 function LiveBench(): JSX.Element {

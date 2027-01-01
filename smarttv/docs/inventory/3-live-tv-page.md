@@ -378,14 +378,14 @@ What the page asks of the video engine for the in-page preview:
 - Scroll step = 180 ms, held = 120 ms, held pace = 150 ms between steps (Components.kt:98-105), LinearOutSlowIn easing.
 - Focus ring on tiles = 2.5 dp white-ish (Ink.Text) ring, fades in 120 ms (Components.kt:325, 164); tiles do not scale (scale 1.0); search rows scale 1.02.
 - Live tiles keep the same surface colour (Ink.Surface) when focused; only the ring shows focus (focusedColor = Ink.Surface). Search rows and buttons use Ink.Text as focused colour.
-- Ink colours (Theme.kt:17-27): Bg 0xFF0A0A24, Surface 0xFF15143F, SurfaceHi 0xFF1F1E5A, Line 0xFF2A2960, Accent 0xFF2979FF, AccentSoft 0xFF7FB0FF, Text 0xFFF2F5FC, Soft 0xFFC3C8E0, Muted 0xFF9096B5.
+- Ink colours (Theme.kt:17-27): Bg 0xFF0A0D22, Surface 0xFF141A40, SurfaceHi 0xFF1E275C, Line 0xFF2A3468, Accent 0xFF3B6CFF, AccentSoft 0xFFB9BEFF, Text 0xFFF1F0FF, Soft 0xFFC4C8E6, Muted 0xFF9098B8.
 - LiveRed = 0xFFE5484D (player/LiveActivity.kt:865): LIVE badge background, the minute, red-card mark.
 - LIVE badge = labelMedium 12 sp weight 600, white, 4 dp corners, padding 7 x 2 dp (LiveActivity.kt:977).
 - Progress bar on tiles = 4 dp high, track 35% white (0x59FFFFFF), fill Ink.Text, side padding 10 dp, bottom 9 dp, minimum fill 3% (LiveHome.kt:935-941); hero/repeat progress = 260 x 4 dp, track Line, fill Accent.
-- Corner tags (OverTag) = labelLarge 14 sp white on 0xD90A0A24, 6 dp corners, padding 8 x 3 dp (LiveHome.kt:1084); poster chip = labelSmall on red (live) or 0xD90A0A24, 6 dp corners, padding 6 x 2 dp.
+- Corner tags (OverTag) = labelLarge 14 sp white on 0xD90A0D22, 6 dp corners, padding 8 x 3 dp (LiveHome.kt:1084); poster chip = labelSmall on red (live) or 0xD90A0D22, 6 dp corners, padding 6 x 2 dp.
 - Channel tile gradient (with picture): top 0x66000000 to transparent to bottom 0xB3000000 (LiveHome.kt:851); no picture: transparent to 0xB3000000; logo pill = 0xB3000000, 8 dp corners, 8 x 4 dp padding, logo 48 x 26 dp; large logo 160 x 84 dp (LiveHome.kt:854-860).
 - Programme tile logo: 110 x 60 dp at 80% alpha when no picture; 44 x 26 dp top right when there is one (LiveHome.kt:872,881).
-- MatchBand = 0xCC0A0A24, 10 dp corners, padding 10 x 6, spacing 10, crests 30 dp, score titleLarge 17 sp bold; sits 8 dp from the left, 16 dp from the bottom (LiveHome.kt:588-600, 866).
+- MatchBand = 0xCC0A0D22, 10 dp corners, padding 10 x 6, spacing 10, crests 30 dp, score titleLarge 17 sp bold; sits 8 dp from the left, 16 dp from the bottom (LiveHome.kt:588-600, 866).
 - Match tile = gradient 0xFF14354F to 0xFF1B1446; crests 48 dp; score headlineMedium 22 sp bold; F1 = displaySmall red; bell icon 20 dp (LiveHome.kt:892-911).
 - Shortcut tile = gradient 0xFF2A2370 to 0xFF14123A, icon 44 dp, name titleLarge (LiveHome.kt:886-889).
 - Match hero crests = 56 dp; score = displaySmall (not overridden in Theme.kt, so the TV Material 3 default, about 36 sp); team line = headlineSmall (Material default, about 24 sp); scorers line = titleMedium 15 sp semi-bold, one line.
