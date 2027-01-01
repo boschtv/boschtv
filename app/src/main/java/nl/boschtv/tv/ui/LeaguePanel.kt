@@ -100,7 +100,6 @@ internal fun LeaguePanel(league: League, facts: LeagueFacts?, group: Int?, mine:
     val chip = remember { FocusRequester() }
     var match by remember { mutableStateOf<SportEvent?>(null) }
     var left by remember { mutableStateOf<String?>(null) }
-    val back = remember { PanelBack() }
     val line = remember { FocusRequester() }
     LaunchedEffect(match) {
         if (match != null) return@LaunchedEffect
@@ -112,9 +111,9 @@ internal fun LeaguePanel(league: League, facts: LeagueFacts?, group: Int?, mine:
     val hiding by Scores.hide.collectAsState()
     // A football match opens its own panel; elsewhere OK is only there to see a result that is hidden.
     val picks = tab != LeagueTab.TABLE && (league.kind == SportKind.FOOTBALL || (tab == LeagueTab.RESULTS && hiding))
-    PanelOver({ if (match == null) onDone() else if (!back.back()) match = null }) {
+    PanelOver({ if (match == null) onDone() else match = null }) {
         val open = match
-        if (open != null) MatchPanel(LiveSport.Match(open, emptyList()), back)
+        if (open != null) MatchPanel(LiveSport.Match(open, emptyList()), solid = true)
         else Column(Modifier.floatingPanel(460.dp, solid = true).fillMaxHeight().readsOn(list) { onTabs && !picks }) {
             LeagueHeader(league, facts, group)
             PanelTabs(tabs, tab, chip, { onTabs = it }) { if (wanted != it) { wanted = it; left = null } }

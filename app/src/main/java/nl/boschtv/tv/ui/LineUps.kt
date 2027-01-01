@@ -1,171 +1,259 @@
 package nl.boschtv.tv.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import coil.compose.AsyncImage
 import nl.boschtv.tv.R
+import nl.boschtv.tv.data.sport.Football
 import nl.boschtv.tv.data.sport.LineUp
 import nl.boschtv.tv.data.sport.MatchStats
 import nl.boschtv.tv.data.sport.Player
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.player.LiveRed
-
-/** One step back inside a panel, before Back closes it: a page of the panel sets [step] while it is open. */
-class PanelBack {
-    var step: (() -> Unit)? = null
-    /** Whether there was a page to go back from. */
-    fun back(): Boolean = step?.let { step = null; it(); true } ?: false
-}
-
-/** Down past the last line that can be chosen (Up past the first) scrolls the list, so all of it can be read. */
-@Composable
-fun Modifier.scrollsPast(list: LazyListState): Modifier {
-    val focus = LocalFocusManager.current
-    val scope = rememberCoroutineScope()
-    return onPreviewKeyEvent { k ->
-        if (k.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-        val dir = when (k.key) { Key.DirectionDown -> 1; Key.DirectionUp -> -1; else -> return@onPreviewKeyEvent false }
-        if (!focus.moveFocus(if (dir > 0) FocusDirection.Down else FocusDirection.Up)) scope.launch { list.animateScrollBy(dir * 320f) }
-        true
-    }
-}
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * The line-ups, one side at a time on its own pitch: large enough to read from the couch, and the match stays in
- * view beside it. Left and Right change sides. Below the pitch who came on for whom, and who is still on the bench.
+ * The line-ups, one side at a time on its own half: large enough to read from the couch, and the match stays in view
+ * beside it. Below the field who came on for whom, and who is still on the bench.
  */
-@Composable
-fun LineUpPanel(e: SportEvent, stats: MatchStats) {
-    var home by remember { mutableStateOf(stats.homeLineUp != null) }
-    // A ball or a card beside a name gives something away too.
-    val shown = scoreShown(e)
-    val list = rememberLazyListState()
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
-    val side = (if (home) stats.homeLineUp else stats.awayLineUp) ?: return
-    LazyColumn(Modifier.floatingPanel(460.dp).scrollsPast(list), state = list, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        item(key = "sides") {
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+fun LazyListScope.lineUps(e: SportEvent, stats: MatchStats, shown: Boolean) {
+    item(key = "line-ups") {
+        var home by remember { mutableStateOf(stats.homeLineUp != null) }
+        val side = (if (home) stats.homeLineUp else stats.awayLineUp) ?: return@item
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = MatchSide, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Going over a club shows it: no OK needed.
                 for ((isHome, team) in listOf(true to e.home, false to e.away)) if ((if (isHome) stats.homeLineUp else stats.awayLineUp) != null)
-                    Pill(team?.shortName ?: team?.name.orEmpty(), { home = isHome },
-                        (if (isHome == home) Modifier.focusRequester(first) else Modifier).onFocusChanged { if (it.isFocused) home = isHome }, selected = isHome == home)
+                    Pill(team?.shortName ?: team?.name.orEmpty(), { home = isHome }, Modifier.onFocusChanged { if (it.isFocused) home = isHome }, selected = isHome == home, height = 28.dp)
                 Box(Modifier.weight(1f))
-                side.formation?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.Muted, maxLines = 1) }
+                side.formation?.let { Text(it, style = small(13, FontWeight.SemiBold), color = Ink.Soft, maxLines = 1) }
+            }
+            // As tall for the one as for the other, so nothing jumps between them.
+            val rows = maxOf(stats.homeLineUp?.rows?.size ?: 0, stats.awayLineUp?.rows?.size ?: 0)
+            Field(side, shown, if (rows > 4) 430f else 372f)
+            val on = side.bench.filter { it.on != null }
+            if (on.isNotEmpty()) {
+                MatchSection(stringResource(R.string.lineup_subs))
+                for (p in on) Change(p, shown)
+            }
+            val bench = side.bench.filter { it.on == null }
+            if (bench.isNotEmpty()) {
+                MatchSection(stringResource(R.string.lineup_bench))
+                Text(bench.joinToString("  ·  ") { listOfNotNull(it.number, surname(it)).joinToString(" ") }, style = small(12), color = Ink.Soft, modifier = Modifier.padding(horizontal = MatchSide))
             }
         }
-        item(key = "pitch") { Pitch(side, shown) }
-        val on = side.bench.filter { it.on != null }
-        if (on.isNotEmpty()) {
-            item { PanelSection(stringResource(R.string.lineup_subs)) }
-            for (p in on) item { Change(p, shown) }
-        }
-        val bench = side.bench.filter { it.on == null }
-        if (bench.isNotEmpty()) {
-            item { PanelSection(stringResource(R.string.lineup_bench)) }
-            item { Text(bench.joinToString("  ·  ") { listOfNotNull(it.number, surname(it)).joinToString(" ") }, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft,
-                modifier = Modifier.padding(horizontal = 14.dp)) }
-        }
-        item { Text(stringResource(R.string.stats_source), style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(top = 14.dp)) }
     }
 }
 
 /** "V. van Dijk" without the V: what is on the shirt, and what fits under it. */
 private fun surname(p: Player): String = p.shortName.substringAfter(". ")
 
+/* The field: half a pitch, 68 by 52.5 metres, seen from high behind its goal. */
+
+private const val WIDE = 440f
+/** From the goal line to the bottom of the field, where the goal is. */
+private const val BEHIND = 34f
+private const val FAR = 22f
+/** How much farther the centre line looks than the goal line. */
+private const val DEPTH = 0.38f
+
 /** The side plays up the screen: its goalkeeper at the bottom, its left on the left. */
 @Composable
-private fun Pitch(side: LineUp, shown: Boolean) {
-    val shirt = remember(side.color) { side.color?.let { runCatching { Color(0xFF000000 or it.removePrefix("#").toLong(16)) }.getOrNull() } ?: Color.White }
-    Column(Modifier.fillMaxWidth().height(364.dp).clip(RoundedCornerShape(16.dp)).background(Brush.verticalGradient(listOf(Color(0xFF17492F), Color(0xFF0F3423))))
-        .drawBehind {
-            val line = Color.White.copy(alpha = 0.13f)
-            val w = Stroke(1.5.dp.toPx())
-            val box = Size(size.width * 0.46f, size.height * 0.15f)
-            val goal = Size(size.width * 0.22f, size.height * 0.06f)
-            for (b in listOf(box, goal)) drawRect(line, Offset((size.width - b.width) / 2, size.height - b.height), b, style = w)
-            // The other half begins at the top edge.
-            drawCircle(line, size.width * 0.13f, Offset(size.width / 2, 0f), style = w)
-        }.padding(vertical = 8.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-        for (row in side.rows.reversed()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { for (p in row) OnPitch(p, shirt, shown) }
+private fun Field(side: LineUp, shown: Boolean, tall: Float) {
+    val fieldShirt = remember(side) { Football.shirt(side) }
+    val keeperShirt = remember(side) { Football.keeper(fieldShirt) }
+    val photos = side.photos
+    Box(Modifier.padding(horizontal = 10.dp).size(WIDE.dp, tall.dp).clip(RoundedCornerShape(16.dp))) {
+        Canvas(Modifier.fillMaxSize()) { field(tall) }
+        val rows = side.rows.reversed() // the strikers first, at the top
+        val n = rows.size
+        // As large as fits between two rows.
+        val high = if (n < 2) 64f else minOf(64f, ((tall - 58f) / (n - 1) - 15f) * (n - 1) / n)
+        rows.forEachIndexed { r, row ->
+            val near = if (n < 2) 1f else r.toFloat() / (n - 1)
+            val foot = if (n < 2) tall - 50f else high + 8f + (tall - 58f - high) * near
+            val cell = WIDE * (0.8f + 0.2f * near) * 0.97f / row.size
+            row.forEachIndexed { i, p ->
+                val x = WIDE / 2 + (i - (row.size - 1) / 2f) * cell
+                OnField(p, if (r == n - 1) keeperShirt else fieldShirt, photos, shown, x, foot, high, cell)
+            }
+        }
     }
 }
 
+private fun DrawScope.field(tall: Float) {
+    val u = size.width / WIDE
+    val goalLine = tall - BEHIND
+    /** [across] metres from the left side line and [deep] from the goal line. */
+    fun at(across: Float, deep: Float): Offset {
+        val t = deep / 52.5f
+        val s = 1 / (1 + DEPTH * t)
+        return Offset((WIDE / 2 + (across / 68 - 0.5f) * WIDE * s) * u, (goalLine - (goalLine - FAR) * t * (1 + DEPTH) * s) * u)
+    }
+    fun path(points: List<Offset>, close: Boolean = false) = Path().apply {
+        points.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+        if (close) close()
+    }
+    drawRect(Color(0xFF1B5A35))
+    val band = 52.5f / 9
+    for (i in -1..10) {
+        val top = at(0f, (i + 1) * band).y.coerceAtLeast(0f)
+        val low = if (i == -1) size.height else at(0f, i * band).y
+        if (i % 2 == 0 && low > top) drawRect(Color(0xFF21683E), Offset(0f, top), Size(size.width, low - top))
+    }
+    // Darker outside the side lines.
+    val dark = Color(0xFF06180F).copy(alpha = 0.5f)
+    drawPath(path(listOf(Offset(0f, 0f), Offset(at(0f, 52.5f).x, 0f), at(0f, 52.5f), at(0f, 0f), Offset(0f, size.height)), close = true), dark)
+    drawPath(path(listOf(Offset(size.width, 0f), Offset(at(68f, 52.5f).x, 0f), at(68f, 52.5f), at(68f, 0f), Offset(size.width, size.height)), close = true), dark)
+    drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.34f), 0.45f to Color.Black.copy(alpha = 0.08f), 1f to Color.Transparent))
+    val line = Color.White.copy(alpha = 0.42f)
+    val pen = Stroke(1.5f * u, join = StrokeJoin.Round)
+    drawPath(path(listOf(at(0f, 0f), at(0f, 52.5f), at(68f, 52.5f), at(68f, 0f)), close = true), line, style = pen)
+    drawPath(path(listOf(at(13.85f, 0f), at(13.85f, 16.5f), at(54.15f, 16.5f), at(54.15f, 0f))), line, style = pen)
+    drawPath(path(listOf(at(24.85f, 0f), at(24.85f, 5.5f), at(43.15f, 5.5f), at(43.15f, 0f))), line, style = pen)
+    /** Part of a circle of 9.15 metres around the middle of the field at [deep], between two angles. */
+    fun arc(deep: Float, from: Double, to: Double) = path(List(25) { i ->
+        val a = from + (to - from) * i / 24
+        at(34f + 9.15f * cos(a).toFloat(), deep + 9.15f * sin(a).toFloat())
+    })
+    drawPath(arc(11f, 0.6435, PI - 0.6435), line, style = pen)
+    drawPath(arc(52.5f, PI, 2 * PI), line, style = pen)
+    // The goal stands behind its line, towards whoever looks: the posts, the bar at the back and the net between.
+    val left = at(30.34f, 0f)
+    val right = at(37.66f, 0f)
+    val back = left.y + 15 * u
+    val out = 4 * u
+    val net = Color.White.copy(alpha = 0.26f)
+    drawPath(path(listOf(left, right, Offset(right.x + out, back), Offset(left.x - out, back)), close = true), Color.White.copy(alpha = 0.10f))
+    for (i in 1..7) { val f = i / 8f; drawLine(net, Offset(left.x + (right.x - left.x) * f, left.y), Offset(left.x - out + (right.x - left.x + 2 * out) * f, back), 0.7f * u) }
+    for (i in 1..2) { val f = i / 3f; drawLine(net, Offset(left.x - out * f, left.y + (back - left.y) * f), Offset(right.x + out * f, left.y + (back - left.y) * f), 0.7f * u) }
+    drawPath(path(listOf(left, Offset(left.x - out, back), Offset(right.x + out, back), right), close = true), Color.White.copy(alpha = 0.9f), style = Stroke(1.8f * u, join = StrokeJoin.Round))
+}
+
+/** A player standing at [x], [foot]: the photo cut out over the name, or the shirt with the number where there is none. */
 @Composable
-private fun OnPitch(p: Player, shirt: Color, shown: Boolean) {
-    Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(contentAlignment = Alignment.Center) {
-            // A ring: a dark shirt would be lost on the grass.
-            Box(Modifier.size(32.dp).clip(CircleShape).background(shirt).border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
-                Text(p.number.orEmpty(), style = MaterialTheme.typography.titleSmall, color = if (shirt.luminance() > 0.4f) Color(0xFF10102A) else Color.White, maxLines = 1)
-            }
-            if (shown && p.goals > 0) Text(if (p.goals > 1) "⚽${p.goals}" else "⚽", style = MaterialTheme.typography.labelMedium, color = Ink.Text, maxLines = 1, modifier = Modifier.offset(x = 24.dp, y = (-10).dp))
-            if (shown && (p.yellow || p.red)) Box(Modifier.offset(x = (-20).dp, y = (-8).dp).size(8.dp, 11.dp).clip(RoundedCornerShape(2.dp)).background(if (p.red) LiveRed else Color(0xFFF2C230)))
+private fun BoxScope.OnField(p: Player, shirt: Football.Shirt, photos: Boolean, shown: Boolean, x: Float, foot: Float, high: Float, cell: Float) {
+    val photo = p.photo.takeIf { photos }
+    val wide = high * 75 / 64
+    if (photo != null) AsyncImage(photo, null, contentScale = ContentScale.Crop, alignment = Alignment.BottomCenter,
+        modifier = Modifier.offset((x - wide / 2).dp, (foot - high + 3).dp).size(wide.dp, high.dp))
+    else Jersey(shirt, p.number.orEmpty(), Modifier.offset((x - high * 0.4375f).dp, (foot - 5 - high * 0.81f).dp).size((high * 0.875f).dp, (high * 0.81f).dp))
+    val most = cell - 3
+    Box(Modifier.offset((x - cell / 2).dp, foot.dp).size(cell.dp, 18.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.height(18.dp).widthIn(min = minOf(78f, most).dp, max = most.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF0A1F18)).padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            if (photo != null && p.number != null) Text(p.number, style = small(11, FontWeight.Bold), color = Color(0xFFB9C9C0), maxLines = 1)
+            Text(surname(p), style = small(11, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         }
-        Text(surname(p), style = MaterialTheme.typography.labelMedium, color = Ink.Text, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (p.off != null) Text("↓ ${p.off}", style = MaterialTheme.typography.labelSmall, color = Ink.Soft, maxLines = 1)
+    }
+    // Beside the head: a card at the left, goals at the right and the minute he went off under them.
+    val top = foot - high + 5
+    if (shown && (p.yellow || p.red)) Box(Modifier.offset((x - 32).dp, top.dp).size(8.dp, 11.dp).clip(RoundedCornerShape(2.dp)).background(if (p.red) LiveRed else CardYellow))
+    if (shown && p.goals > 0) Text(if (p.goals > 1) "⚽${p.goals}" else "⚽", style = small(11, FontWeight.Bold), color = Ink.Text, maxLines = 1, modifier = Modifier.offset((x + 19).dp, (top - 3).dp))
+    Football.minute(p.off.orEmpty())?.let { Text("↓$it'", style = small(10, FontWeight.Medium), color = Ink.Text, maxLines = 1, modifier = Modifier.offset((x + 21).dp, (top + 12).dp)) }
+}
+
+/* A shirt, drawn in a field of 104 by 96. */
+
+private fun shape(d: String): Path = PathParser().parsePathString(d).toPath()
+private val Body by lazy { shape("M34 8 C42 15 58 15 66 8 L78 12 C86 15 92 23 99 40 L83 48 L79 41 L79 92 C60 96 40 96 21 92 L21 41 L17 48 L1 40 C8 23 14 15 22 12 Z") }
+private val Collar by lazy { shape("M34 8 C42 15 58 15 66 8 L70 9.5 C59 20 41 20 30 9.5 Z") }
+private val Cuffs by lazy { shape("M1 40 L17 48 L19.5 43.5 L2.8 35.3 Z M99 40 L83 48 L80.5 43.5 L97.2 35.3 Z") }
+private val Sleeves by lazy { shape("M22 12 C14 15 8 23 1 40 L17 48 L21 41 L25 11 Z M78 12 C86 15 92 23 99 40 L83 48 L79 41 L75 11 Z") }
+private val Sash by lazy { shape("M14 20 L32 4 L90 76 L74 96 Z") }
+
+/** The shirt a club plays in, with a number on it. Our own drawing: its colours and the pattern everybody knows. */
+@Composable
+private fun Jersey(shirt: Football.Shirt, number: String, modifier: Modifier) {
+    val measure = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = small(20, FontWeight.Bold)
+    Canvas(modifier) {
+        val k = size.width / 104
+        val main = colourOf(shirt.main)
+        val second = colourOf(shirt.second)
+        val edge = colourOf(shirt.edge)
+        withTransform({ scale(k, k, Offset.Zero); translate(2f, -2f) }) {
+            clipPath(Body) {
+                drawRect(main, Offset(-2f, 0f), Size(104f, 100f))
+                when (shirt.pattern) {
+                    Football.Pattern.STRIPES -> for (x in listOf(6.4f, 25.9f, 45.2f, 64.5f, 84f)) drawRect(second, Offset(x, 0f), Size(9.6f, 100f))
+                    Football.Pattern.HALVES -> drawRect(second, Offset(50f, 0f), Size(52f, 100f))
+                    Football.Pattern.BAND -> drawRect(second, Offset(36f, 0f), Size(28f, 100f))
+                    Football.Pattern.HOOPS -> for (y in listOf(20f, 44f, 68f)) drawRect(second, Offset(-2f, y), Size(104f, 12f))
+                    Football.Pattern.SLEEVES -> drawPath(Sleeves, second)
+                    Football.Pattern.SASH -> drawPath(Sash, second)
+                    Football.Pattern.PLAIN -> Unit
+                }
+                drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.28f), 0.3f to Color.Transparent, 0.7f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.28f), startX = 0f, endX = 100f), Offset(-2f, 0f), Size(104f, 100f))
+                drawPath(Collar, edge)
+                drawPath(Cuffs, edge)
+            }
+            drawPath(Body, Color.White.copy(alpha = 0.55f), style = Stroke(1.6f))
+        }
+        val ink = if (shirt.darkNumber) Color(0xFF12142A) else Color.White
+        val text = measure.measure(number, style.copy(fontSize = with(density) { (40 * k).toSp() }), maxLines = 1)
+        val at = Offset(52 * k - text.size.width / 2f, 52.5f * k - text.size.height / 2f)
+        // An edge in the other colour: a number stays readable over stripes.
+        if (shirt.pattern != Football.Pattern.PLAIN && shirt.pattern != Football.Pattern.SLEEVES)
+            drawText(text, if (shirt.darkNumber) Color.White else main.takeIf { Football.light(shirt.main) < 0.55 } ?: second, at, drawStyle = Stroke(7 * k, join = StrokeJoin.Round))
+        drawText(text, ink, at, drawStyle = Fill)
     }
 }
 
 /** "59'  Slory  for Gürbüz". */
 @Composable
 private fun Change(p: Player, shown: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(p.on.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.width(56.dp), maxLines = 1)
-        Text(listOfNotNull(p.number, p.name).joinToString("  ") + (if (shown && p.goals > 0) "  ⚽" else ""), style = MaterialTheme.typography.bodyMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    Row(Modifier.fillMaxWidth().padding(horizontal = MatchSide, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(p.on.orEmpty(), style = small(12), color = Ink.Muted, modifier = Modifier.width(44.dp), maxLines = 1)
+        Text(listOfNotNull(p.number, p.name).joinToString("  ") + (if (shown && p.goals > 0) "  ⚽" else ""), style = small(12), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false))
-        p.forName?.let { Text(stringResource(R.string.lineup_for, it), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        p.forName?.let { Text(stringResource(R.string.lineup_for, it), style = small(12), color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }

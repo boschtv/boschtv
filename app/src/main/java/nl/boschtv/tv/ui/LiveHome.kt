@@ -766,10 +766,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 onPage = { ch, a -> menuOf = null; actions = ch to a }, onVersions = { m -> menuOf = null; versionsOf = m }, onStats = { statsOf = it })
         }
         if (clubsOpen) ClubsPanel { clubsOpen = false }
-        statsOf?.let { m ->
-            val back = remember { PanelBack() }
-            PanelOver({ if (!back.back()) statsOf = null }) { MatchPanel(m, back) }
-        }
+        statsOf?.let { m -> PanelOver({ statsOf = null }) { MatchPanel(m) } }
     } }
 }
 
