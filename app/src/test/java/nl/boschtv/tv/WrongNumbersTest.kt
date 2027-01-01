@@ -27,6 +27,16 @@ class WrongNumbersTest {
         assertEquals(listOf("Avengers: Endgame Encore 2026"), strays(endgame, encore))
     }
 
+    @Test fun alsoWithoutThatOtherFilmInTheList() {
+        assertEquals(listOf("Avengers: Endgame Encore 2026"), strays(doomsday, encore))
+        assertEquals(listOf("Avengers: Endgame Encore 2026"), strays(encore, doomsday))
+        for (name in listOf("Avengers Endgame Encore 2026", "Avengers: Endgame - Encore Re-Release", "Avengers: Endgame Extended Cut")) {
+            assertEquals(listOf("$name null"), strays(doomsday, Film("m:t1003596", name, null)))
+        }
+        val edition = Film("m:t1003596", "Avengers: Endgame Encore Edition", 2026)
+        assertEquals(listOf("Avengers: Endgame Encore 2026", "Avengers: Endgame Encore Edition 2026"), strays(encore, doomsday, edition))
+    }
+
     @Test fun theSameNameAndYearUnderAnotherNumber() {
         val there = Film("m:t1003596", "Avengers: Endgame", 2019)
         assertEquals(listOf("Avengers: Endgame 2019"), strays(endgame, doomsday, there))
@@ -49,8 +59,11 @@ class WrongNumbersTest {
     @Test fun anEditionOfTheFilmItselfStays() {
         assertEquals(emptyList<String>(), strays(endgame, Film("m:t299534", "Avengers: Endgame Extended Edition", 2019)))
         assertEquals(emptyList<String>(), strays(Film("m:t1", "Encore", 1951), Film("m:t2", "Uncut Gems", 2019), Film("m:t3", "Gems", 2000)))
-        // Nothing in the list says it is another film.
-        assertEquals(emptyList<String>(), strays(doomsday, encore))
+        // Nothing else goes by this number, or only other editions of it: nothing says it is another film.
+        assertEquals(emptyList<String>(), strays(encore))
+        assertEquals(emptyList<String>(), strays(encore, Film("m:t1003596", "Avengers: Endgame Extended Cut", 2019)))
+        // Beside a translation there is one name that is the film's own.
+        assertEquals(emptyList<String>(), strays(Film("m:t1", "Dune 2 IMAX", 2024), Film("m:t1", "Dune Part 2", 2024), Film("m:t1", "Çöl Gezegeni 2", 2024)))
     }
 
     @Test fun namesThatAreAllAnotherFilmsAreLeftAlone() {

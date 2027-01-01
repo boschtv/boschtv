@@ -801,6 +801,7 @@
     <string name="devices_who_later">Bis du wählst, wird nichts geteilt. Das geht auch später in den Einstellungen unter Deine Geräte.</string>
     <string name="sort_match">Beste Treffer</string>
     <string name="search_field">Titel, Sender oder Sendung</string>
+    <string name="search_press_ok">Zum Tippen OK drücken</string>
     <string name="and_list">%1$s und %2$s</string>
     <string name="text_in">„%1$s“ in %2$s</string>
     <string name="any">Alle</string>

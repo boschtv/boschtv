@@ -379,15 +379,35 @@ describe('SyncManager', () => {
     }
   })
 
+  it('takes the Encore out of Doomsday as a provider really lists them', async () => {
+    const doomsday = { tmdb: '1003596' }
+    const { db, sync } = await setup()
+    provider({
+      vod: [
+        film(1, 'MULTI┃ Avengers Endgame Encore (2026)', '2', doomsday),
+        film(2, 'NL┃ Avengers: Doomsday - 2026', '1', doomsday),
+        film(3, 'NL┃ Avengers Endgame Encore 2026', '1', doomsday),
+        film(4, 'EN┃ Avengers: Doomsday - 2026', '2', doomsday),
+        film(5, 'EN┃ Avengers: Endgame Encore (2026)', '2', { tmdb: '' }),
+      ],
+    })
+    await sync.sync(src)
+    const t = (await db.catalog().title('m:t1003596'))!
+    expect([t.name, t.sourceId]).toEqual(['Avengers: Doomsday', 2])
+    expect(t.alts ?? '').not.toMatch(/^(1|3|5);/m)
+    expect((await db.catalog().title('m:n:avengers endgame encore:2026'))!.sourceId).toBe(3)
+    expect(await db.catalog().titleCount()).toBe(2)
+  })
+
   it('asks TMDB again about a film that went by the other one\'s name', async () => {
     const { db, sync } = await setup()
     const doomsday = { tmdb: '1003596' }
-    const vod = [film(1, 'EN┃ Avengers: Doomsday (2026)', '2', doomsday), film(2, 'NL┃ Avengers: Endgame Encore (2026)', '1', doomsday)]
+    const vod = [film(2, 'NL┃ Avengers: Endgame Encore (2026)', '1', doomsday)]
     provider({ vod })
     await sync.sync(src)
     expect((await db.catalog().title('m:t1003596'))!.sourceId).toBe(2)
     await db.catalog().setTmdb('m:t1003596', '', null, 0, null, 'nl-NL', null, 0, '', '', '', 1)
-    provider({ vod: [...vod, film(4, 'NL┃ Avengers: Endgame (2019)', '1', { tmdb: '299534' })] })
+    provider({ vod: [film(1, 'EN┃ Avengers: Doomsday (2026)', '2', doomsday), ...vod] })
     await sync.sync(src)
     const t = (await db.catalog().title('m:t1003596'))!
     expect([t.name, t.sourceId, t.tmdbAt]).toEqual(['Avengers: Doomsday', 1, 0])
