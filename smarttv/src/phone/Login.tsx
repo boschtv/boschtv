@@ -163,12 +163,16 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
           <span className={css.brandName}>boschtv</span>
         </div>
         <h1 className={css.title}>{t('your_language_title')}</h1>
-        <h2 className={css.text}>{t('languages_title')}</h2>
+        <div>
+          <h2 className={css.listTitle}>{t('languages_title')}</h2>
+          <p className={css.text}>{t('languages_hint')}</p>
+        </div>
         <LanguageChoices content={content} onChange={save} />
-        <p className={css.text}>{t('languages_hint')}</p>
-        <h2 className={css.text}>{t('countries_title')}</h2>
+        <div>
+          <h2 className={css.listTitle}>{t('countries_title')}</h2>
+          <p className={css.text}>{t('countries_hint')}</p>
+        </div>
         <CountryChoices content={content} onChange={save} />
-        <p className={css.text}>{t('countries_hint')}</p>
         <Button kind="main" wide label={t('language_continue')} onTap={p.onDone} />
         <p className={css.note}>{t('language_later')}</p>
       </div>

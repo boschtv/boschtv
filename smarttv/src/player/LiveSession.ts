@@ -257,7 +257,10 @@ export class LiveSession {
           state.opened.value = state.opened.value + 1
         }
         if (s === 'buffering' && this.wasReady && !state.paused.value) this.stalled()
-        if (s === 'ended') this.retry()
+        if (s === 'ended') {
+          if (this.replayDone()) this.goLive()
+          else this.retry()
+        }
       }),
       p.error.subscribe((e) => {
         if (e === null) return
@@ -577,10 +580,16 @@ export class LiveSession {
 
   /** The clock time of the picture on screen. */
   position(): number {
-    const start = this.shiftStart
+    const start = this.state.replay.value?.start ?? this.shiftStart
     if (start !== null) return start + this.player.currentPosition
     if (this.state.paused.value) return this.pausedAt - this.lag
     return Date.now() - this.lag
+  }
+
+  /** A replay that played to its end, or up to the live moment: nothing went wrong, live TV goes on. */
+  private replayDone(): boolean {
+    const p = this.state.replay.value
+    return p !== null && this.state.started.value && this.position() >= Math.min(p.stop, Date.now()) - 60_000
   }
 
   private toLive(): void {
@@ -634,6 +643,7 @@ export class LiveSession {
     const state = this.state
     const cur = state.current.value
     if (cur !== null && cur.family !== ch.family) state.previous.value = cur
+    this.toLive() // a pause or a place behind live from before is over
     state.current.value = ch
     state.replay.value = p
     state.problem.value = null
@@ -1015,7 +1025,7 @@ export class LiveSession {
     this.lastSaved = now
     this.savedFamily = ch.family
     const pos = this.position()
-    const p = firstOrNull(this.state.programmes.value.slice(0, 1), (it) => it.start <= pos && it.stop > pos)
+    const p = this.state.replay.value ?? firstOrNull(this.state.programmes.value.slice(0, 1), (it) => it.start <= pos && it.stop > pos)
     this.launch(async (s) => {
       const profile = await s.guard(c.profiles.id())
       const dao = c.user.live()

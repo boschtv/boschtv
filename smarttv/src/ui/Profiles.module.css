@@ -60,14 +60,20 @@
 }
 
 .tiles {
-  display: flex;
-  flex-direction: row;
+  position: relative;
+  flex-shrink: 0;
+  height: 150dp;
   margin-top: 44dp;
   margin-bottom: 44dp;
 }
 
-.tiles > * + * {
-  margin-left: 20dp;
+.pills {
+  display: flex;
+  flex-direction: row;
+}
+
+.pills > * + * {
+  margin-left: 12dp;
 }
 
 .own {
@@ -75,7 +81,15 @@
   color: var(--ink-muted);
 }
 
+.ownHeld {
+  color: var(--ink-text);
+}
+
 .profile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1), opacity 200ms;
   width: 112dp;
   display: flex;
   flex-direction: column;
@@ -120,6 +134,34 @@
 
 .profileTile[data-focused] + .name {
   color: var(--ink-text);
+}
+
+/* Picked up to be given another place. */
+.held {
+  z-index: 1;
+}
+
+/* Clear of the larger tile, without moving the rest of the page. */
+.held .name {
+  position: relative;
+  top: 8dp;
+}
+
+.dimmed {
+  opacity: 0.4;
+}
+
+.moveArrow {
+  position: absolute;
+  top: 41dp;
+  width: 30dp;
+  height: 30dp;
+  border-radius: 15dp;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink-text);
+  color: var(--ink-bg);
 }
 
 .addBox {

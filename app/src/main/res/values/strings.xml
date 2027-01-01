@@ -49,7 +49,6 @@
     <string name="choose_service">Choose a streaming service</string>
     <string name="what_to_watch">What do you want to watch?</string>
     <string name="catalog_updating">Updating catalog… %1$d%%</string>
-    <string name="all_years">All years</string>
     <string name="years_2010s">2010s</string>
     <string name="years_2000s">2000s</string>
     <string name="years_1990s">1990s</string>
@@ -58,7 +57,6 @@
     <string name="filter_sort">Sort</string>
     <string name="filter_year">Year</string>
     <string name="filter_genres">Genres</string>
-    <string name="filter_mixes">Combinations</string>
     <string name="n_chosen">%1$d chosen</string>
     <string name="all_genres">All genres</string>
     <string name="nothing_found_filter">Nothing found with these choices.</string>
@@ -69,7 +67,6 @@
     <string name="sort_top">Popular</string>
     <string name="search_prompt">What do you want to watch?</string>
     <string name="search_in">Search %1$s</string>
-    <string name="search_hint">Search films, series and TV</string>
     <string name="key_space">Space</string>
     <string name="key_delete">Delete</string>
     <string name="key_clear">Clear</string>
@@ -106,17 +103,14 @@
     <string name="version_other">Other version</string>
     <string name="version_multi">Several languages</string>
     <string name="version_copy">Other copy</string>
-    <string name="settings_changed">Changed. The catalog is being rebuilt.</string>
     <string name="subscription">Subscription</string>
     <string name="server">Server</string>
     <string name="user">User</string>
-    <string name="valid_until">Valid until</string>
     <string name="trial_suffix">%1$s (trial)</string>
     <string name="unknown">unknown</string>
     <string name="screens">Screens at once</string>
     <string name="catalog">Catalog</string>
     <string name="failed_msg">Failed: %1$s</string>
-    <string name="last_updated">Last updated %1$s</string>
     <string name="not_updated">Not updated yet</string>
     <string name="update_catalog">Update now</string>
     <string name="auto_updates">Updates happen by themselves, a few times a day.</string>
@@ -339,7 +333,7 @@
     <string name="reorder_move">Move it with left and right, and press OK to put it down.</string>
     <string name="reorder_drag">Drag a profile to its new place.</string>
     <string name="kids_profile">Kids profile</string>
-    <string name="kids_profile_hint">Home, Movies, Series and Genres only show children\'s titles.</string>
+    <string name="kids_profile_hint">Home, Movies, Series and Search only show children\'s titles.</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="delete_profile">Delete profile</string>
@@ -370,7 +364,6 @@
     <string name="films_and_series">Films and series</string>
     <string name="add_subscription">Add a subscription</string>
     <string name="add_subscription_title">Add another IPTV subscription</string>
-    <string name="switch_to">Switch to %1$s</string>
     <string name="forget">Forget</string>
     <string name="building_catalog">Building your catalog</string>
     <string name="key_speak">Speak</string>
@@ -758,9 +751,6 @@
     <string name="countries_hint">Live TV shows the channels of these countries, in this order.</string>
     <string name="sport_only">Sport only</string>
     <string name="add_choice">Add</string>
-    <string name="remove_choice">Remove</string>
-    <string name="other_languages">More languages</string>
-    <string name="more_countries">More countries</string>
     <string name="version_audio">%1$s audio</string>
     <string name="version_dubbed_in">%1$s (dubbed)</string>
     <string name="version_subs_in">%1$s subtitles</string>

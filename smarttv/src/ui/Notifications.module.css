@@ -30,9 +30,9 @@
   max-height: 484dp;
 }
 
-/* A line of explanation in a panel (panelNote): bodySmall (in the markup), Muted, 14dp across and 4dp up and down. */
+/* A line of explanation in a panel (panelNote): the small text style (in the markup), Muted, 12dp across and 4dp up and down. */
 .note {
-  padding: 4dp 14dp;
+  padding: 4dp 12dp;
   color: var(--ink-muted);
 }
 

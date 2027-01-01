@@ -20,6 +20,7 @@ import { format, genreLine, t, Texts, versionLabel } from '../ui/Texts'
 import { EpisodeDownload, FilmDownload, SeasonDownload } from './Downloads'
 import { useNav } from './nav'
 import { Button, Chip, Edge, Empty, firstPicture, Icon, IconButton, Loading, PageBar, Picture, PictureTop, Poster, Progress, Row, Scroller, Sheet, SheetLine } from './parts'
+import { WatchedLines } from './WatchedLines'
 import { usePlayingHere } from './Player'
 import { filmFile, filmWeight, weightLine } from './versions'
 import css from './Detail.module.css'
@@ -54,6 +55,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
   const [cast, setCast] = useState<Person[] | null>(null)
   const [showCast, setShowCast] = useState(false)
   const [showVersions, setShowVersions] = useState(false)
+  const [marking, setMarking] = useState(false)
   /** Counts what the provider said about the film's files: the sizes are drawn again. */
   const [, setFilesSaid] = useState(0)
   const [plotOpen, setPlotOpen] = useState(false)
@@ -221,6 +223,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
 
         <div className={css.actions}>
           <IconButton icon={inList ? 'BookmarkAdded' : 'BookmarkAdd'} label={inList ? t('in_my_list') : t('tab_my_list')} on={inList} onTap={toggleList} />
+          {!isMovie ? <IconButton icon="Check" label={t('mark_watched')} on={episodes.length > 0 && episodes.every((it) => progress.get(ContentIds.of(it))?.finished === true)} onTap={() => setMarking(true)} /> : null}
           <IconButton icon="ThumbUp" label={t('like')} on={liked === true} onTap={() => rate(true)} />
           <IconButton icon="ThumbDown" label={t('dislike')} on={liked === false} onTap={() => rate(false)} />
           {trailer !== null ? <IconButton icon="Movie" label={t('trailer')} onTap={() => Playback.trailer(trailer, t0.name, backdrop ?? '')} /> : null}
@@ -295,6 +298,11 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
           ))}
         </Sheet>
       ) : null}
+      {marking ? (
+        <Sheet title={t('mark_watched')} subtitle={t0.name} onClose={() => setMarking(false)}>
+          <WatchedLines titleKey={t0.key} />
+        </Sheet>
+      ) : null}
       {showCast ? (
         <Sheet title={t('cast')} subtitle={t0.name} onClose={() => setShowCast(false)}>
           {cast === null ? <Loading /> : cast.length === 0 ? <p className={css.none}>{t('no_cast')}</p> : (
@@ -306,7 +314,7 @@ export function DetailPage(p: { titleKey: string }): JSX.Element {
                   onClick={() => {
                     setShowCast(false)
                     // The sheet's place in the phone's Back goes first, then the page takes its own.
-                    setTimeout(() => nav.open({ kind: 'browse', args: new BrowseArgs(person.name, new TitleQuery(), false, person.id), photo: person.photo }), 60)
+                    setTimeout(() => nav.open({ kind: 'browse', args: new BrowseArgs(person.name, new TitleQuery(), person.id), photo: person.photo }), 60)
                   }}
                 >
                   <span className={css.photo}>{person.photo ? <Picture src={person.photo} /> : <span className={css.initials}>{person.name.slice(0, 1)}</span>}</span>

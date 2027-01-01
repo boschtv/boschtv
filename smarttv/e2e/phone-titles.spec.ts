@@ -160,6 +160,37 @@ test.describe('phone titles', () => {
     await expect(dots).toHaveCount(0)
   })
 
+  test('a series is ticked off from its menu, and its page knows', async ({ page }) => {
+    await logIn(page)
+    await page.getByRole('button', { name: 'Search' }).tap()
+    await page.locator('[data-tab="search"] input').fill('pioneer')
+    const found = page.locator('[data-tab="search"]').getByRole('button', { name: 'Pioneer One' }).first()
+    await expect(found).toBeVisible({ timeout: 20_000 })
+    await page.waitForTimeout(800) // the results settle while the last letters are searched
+    await hold(page, '[data-tab="search"] button[data-key^="s:"]')
+    await page.getByTestId('mark-watched').tap()
+    const season = page.getByTestId('watched-1')
+    await expect(season).toHaveAttribute('aria-pressed', 'false', { timeout: 20_000 })
+    await season.tap()
+    await expect(season).toHaveAttribute('aria-pressed', 'true')
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: SHOTS + 'watched-sheet.png' })
+    await page.goBack()
+    await expect(season).toHaveCount(0)
+
+    await found.tap()
+    const button = page.locator('[data-page="detail"]').getByRole('button', { name: 'Mark as watched' })
+    await expect(button).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: SHOTS + 'watched-page.png' })
+    // And back again, from the page itself.
+    await button.tap()
+    await season.tap()
+    await expect(season).toHaveAttribute('aria-pressed', 'false')
+    await page.goBack()
+    await expect(button).toHaveAttribute('aria-pressed', 'false')
+  })
+
   test('an episode whose photo does not load shows the series’ picture, then TMDB’s photo of it', async ({ page }) => {
     // The provider links to photos that are not there; one episode's photo is fine.
     const own = 'https://photos.test/fine.jpg'

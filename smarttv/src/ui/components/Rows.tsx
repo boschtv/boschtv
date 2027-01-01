@@ -270,6 +270,10 @@ export interface CardRowProps {
   serviceLogo?: (service: Service) => string | null
   /** The wide look: in a plain poster row the selected tile turns wide (Look.wideFocus, on by default). */
   wideFocus?: boolean
+  /** The tile [firstFocus] is on, and the row starts at: where you are in a film series. */
+  start?: number
+  /** Keeps its two ends however long it is: an order with a first and a last (a film series). */
+  ends?: boolean
   testId?: string
 }
 
@@ -287,7 +291,7 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   // Rows longer than the screen go round one way, as on the big streaming services: they start on the
   // first card with nothing to its left, and past the last card comes the first again; once round, left
   // goes back across that seam. Ranked rows and short rows keep their ends, so a card never shows twice.
-  const loops = style !== RowStyle.SERVICES && style !== RowStyle.TOP && row.cards.length >= (style === RowStyle.WIDE ? 5 : 8)
+  const loops = !p.ends && style !== RowStyle.SERVICES && style !== RowStyle.TOP && row.cards.length >= (style === RowStyle.WIDE ? 5 : 8)
   // The row of new episodes ends in the calendar however short it is: there is no other way in.
   const more = !!p.onMore && (row.cards.length >= 12 || row.id === CALENDAR_ROW)
   const n = style === RowStyle.SERVICES ? (row.services ?? []).length : row.cards.length + (more ? 1 : 0)
@@ -305,7 +309,7 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   // LazyColumn keeps each item's saved state by its key) is slid along as far as before. So is the ring's
   // position (RingRowState.Saver): the remote then lands on the tile it was on, not on whichever tile is
   // nearest under the restored scroll.
-  const own = rememberAheadListState(wide ? 520 : 400, 270)
+  const own = rememberAheadListState(wide ? 520 : 400, 270, p.start)
   const saved = useContext(SavedRowLists)
   const savedKey = row.id + '/' + loops + '/' + cycle
   const list = useMemo(() => {
@@ -320,7 +324,7 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   // A fresh ring for a row that changes shape (Kotlin: key(loops, cycle)); one that comes back has its position.
   const ring = useMemo(() => {
     const r = new RingRowState()
-    r.pos = savedPos.get(list) ?? 0
+    r.pos = savedPos.get(list) ?? p.start ?? 0
     return r
   }, [loops, cycle]) // eslint-disable-line react-hooks/exhaustive-deps
   const ctx = useLatest<RowContext>({ props: p, ring })
@@ -507,7 +511,7 @@ const Slot = memo(function Slot(p: { idx: number; n: number; ctx: { current: Row
   const i = p.idx % p.n
   const pos = p.idx
   const requester = ring.requesterFor(pos)
-  const first = p.idx === 0 && props.firstFocus ? props.firstFocus : null
+  const first = p.idx === (props.start ?? 0) && props.firstFocus ? props.firstFocus : null
   // Left from the very first tile does nothing; in a row that does not loop, right from the last neither.
   const edge = p.loops ? (pos === 0 ? railEdge(0, 2) : {}) : railEdge(i, p.n)
   const focus = useMemo<FocusProps>(() => ({ ...edge, requester: first ? [requester, first] : requester }), [requester, first, edge.left, edge.right]) // eslint-disable-line react-hooks/exhaustive-deps

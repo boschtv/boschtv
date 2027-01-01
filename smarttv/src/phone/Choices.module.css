@@ -1,14 +1,102 @@
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px var(--choices-edge, 14px) 4px;
+/* Languages and countries in the viewer's own order (Choices.tsx): rows as in Settings. */
+.list {
+  margin: 0 var(--choices-edge, var(--phone-edge));
+  border-radius: 14px;
+  background: var(--ink-surface);
+  overflow: hidden;
 }
 
-/* What belongs to the chip that was tapped, or what can be added. */
-.under {
-  margin: 8px var(--choices-edge, 14px) 4px;
-  padding: 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
+/* All of them the same height, the line included: a row moves by whole rows. */
+.item {
+  position: relative;
+  box-sizing: border-box;
+  height: 53px;
+  display: flex;
+  border-bottom: 1px solid var(--ink-line);
+  background: var(--ink-surface);
+  transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.carried {
+  z-index: 1;
+  background: var(--ink-surface-hi);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  transition: none;
+}
+
+.grip {
+  flex: 0 0 auto;
+  width: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  cursor: grab;
+}
+
+.carried .grip {
+  color: var(--ink-text);
+  cursor: grabbing;
+}
+
+.open {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 0;
+  text-align: left;
+  font-size: 16px;
+  color: var(--ink-text);
+}
+
+/* The only one has no handle before it. */
+.open:first-child {
+  padding-left: 16px;
+}
+
+.n {
+  min-width: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-accent-soft);
+}
+
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.add {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 14px 0 13px;
+  text-align: left;
+  font-size: 16px;
+  color: var(--ink-accent-soft);
+}
+
+.add:active {
+  background: var(--ink-surface-hi);
+}
+
+.stays {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-muted);
 }

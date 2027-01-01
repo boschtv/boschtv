@@ -54,6 +54,7 @@ import {
   WithPivot,
 } from './Components'
 import { SidePanel } from './Notifications'
+import { WatchedPanel } from './WatchedPanel'
 import { BrowseArgs, type Nav } from './Home'
 import { TintLayer, TitleOrLogo, useDrift, useTint } from './HeroArt'
 import { TitleQuery } from '../data/Catalog'
@@ -103,6 +104,9 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
   const seasonPicked = useRef(false)
   /** All seasons as a list, for a series with many of them. */
   const [seasonList, setSeasonList] = useState(false)
+  /** The seasons, to tick off without playing them ([WatchedPanel]). */
+  const [marking, setMarking] = useState(false)
+  const markButton = useFocusRequester()
   /** The episode OK was held on: what can be done with it, on the right. */
   const [held, setHeld] = useState<EpisodeEntity | null>(null)
   const [heldMenu, setHeldMenu] = useState(false)
@@ -289,6 +293,21 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
       label={inList ? t('in_my_list') : t('tab_my_list')}
       onClick={() => scope.launch(async () => setInList(await c.library.toggleList(t0.key)))}
     />,
+  )
+  // Seen before, somewhere else: all of it ticked off, or some seasons.
+  if (!isMovie) {
+    buttons.push(
+      <IconAction
+        key="watched"
+        icon="Check"
+        label={t('mark_watched')}
+        onClick={() => setMarking(true)}
+        active={episodes.length > 0 && episodes.every((it) => progress.get(ContentIds.of(it))?.finished === true)}
+        focus={{ requester: markButton }}
+      />,
+    )
+  }
+  buttons.push(
     <IconAction
       key="like"
       icon="ThumbUp"
@@ -504,6 +523,17 @@ function Detail(p: { key_: string; nav: Nav; focus: FocusRequester; back: FocusR
           onDone={() => {
             setHeldMenu(false)
             setTimeout(() => heldTile.requestFocus(), 60)
+          }}
+        />
+      ) : null}
+      {marking ? (
+        <WatchedPanel
+          library={c.library}
+          titleKey={t0.key}
+          name={t0.name}
+          onDone={() => {
+            setMarking(false)
+            setTimeout(() => markButton.requestFocus(), 60)
           }}
         />
       ) : null}
@@ -821,7 +851,7 @@ function CastRow(p: { cast: Person[]; nav: Nav; opened: string | null; back: Foc
                 <Tile
                   onClick={() => {
                     p.onOpen('cast/' + person.id)
-                    p.nav.openBrowse(new BrowseArgs(person.name, new TitleQuery(), false, person.id))
+                    p.nav.openBrowse(new BrowseArgs(person.name, new TitleQuery(), person.id))
                   }}
                   className={css.photo}
                   shape={38}

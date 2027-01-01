@@ -1,4 +1,4 @@
-import { Children, memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { Children, memo, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { soonWord, today } from '../data/EpisodeDates'
 import type { Card } from '../data/Catalog'
@@ -9,10 +9,10 @@ import { Ink } from '../ui/Theme'
 import { useTint } from '../ui/HeroArt'
 import { Avatar } from '../ui/Profiles'
 import { DrawableIcon, SymIcon } from '../ui/Sym'
-import { t } from '../ui/Texts'
+import { Texts, t } from '../ui/Texts'
 import { haptic } from '../platform/phone'
 import { dragArea } from './gestures'
-import { useNav } from './nav'
+import { NavContext, useNav } from './nav'
 import { useRowSwipe } from './rowSwipe'
 import { episodeSheet, titleMenu } from './heldTitle'
 import css from './parts.module.css'
@@ -52,6 +52,7 @@ const PHONE_ICONS = {
   warning: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z',
   offline: 'M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46C10.21 6.23 11.08 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z',
   more: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
+  grip: 'M20 9H4v2h16V9zM4 15h16v-2H4v2z',
   down: 'M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
 } as const
 
@@ -389,10 +390,10 @@ export function Scroller(p: { children: ReactNode; className?: string; tabs?: bo
   )
 }
 
-/** A big button: Play, and the like. [kind] 'main' is white, as the TV app's focused button. */
-export function Button(p: { label: string; icon?: SymName; kind?: 'main' | 'plain'; onTap: () => void; wide?: boolean }): JSX.Element {
+/** A big button: Play, and the like. [kind] 'main' is white, as the TV app's focused button; 'accent' closes a sheet. */
+export function Button(p: { label: string; icon?: SymName; kind?: 'main' | 'plain' | 'accent'; onTap: () => void; wide?: boolean }): JSX.Element {
   return (
-    <button className={css.button + ' ' + (p.kind === 'main' ? css.buttonMain : css.buttonPlain) + (p.wide ? ' ' + css.buttonWide : '')} onClick={p.onTap}>
+    <button className={css.button + ' ' + (p.kind === 'main' ? css.buttonMain : p.kind === 'accent' ? css.buttonAccent : css.buttonPlain) + (p.wide ? ' ' + css.buttonWide : '')} onClick={p.onTap}>
       {p.icon ? <Icon sym={p.icon} size={22} /> : null}
       <span>{p.label}</span>
     </button>
@@ -420,7 +421,7 @@ export function IconButton(p: { icon: SymName; label: string; on?: boolean; onTa
   )
 }
 
-/** A word in the top line of a tab (Movies, Series, Genres): brighter, on a soft pill, when chosen. */
+/** A word in the top line of a tab (Movies, Series): brighter, on a soft pill, when chosen. */
 export function TopTab(p: { label: string; on?: boolean; onTap: () => void }): JSX.Element {
   return (
     <button className={css.topTab + (p.on ? ' ' + css.topTabOn : '')} onClick={p.onTap} aria-pressed={p.on ?? false}>
@@ -429,11 +430,18 @@ export function TopTab(p: { label: string; on?: boolean; onTap: () => void }): J
   )
 }
 
-/** A choice among a few: a season, a filter. */
-export function Chip(p: { label: string; on?: boolean; onTap: () => void }): JSX.Element {
+/** A choice among a few: a season, a filter. [opens]: it has a sheet with choices of its own. */
+export function Chip(p: { label: string; on?: boolean; opens?: boolean; onTap: () => void; testId?: string }): JSX.Element {
   return (
-    <button className={css.chip + (p.on ? ' ' + css.chipOn : '')} aria-pressed={p.on ?? false} onClick={p.onTap}>
+    <button
+      className={css.chip + (p.on ? ' ' + css.chipOn : '') + (p.opens ? ' ' + css.chipOpens : '')}
+      aria-pressed={p.opens ? undefined : (p.on ?? false)}
+      aria-haspopup={p.opens ? 'dialog' : undefined}
+      onClick={p.onTap}
+      data-testid={p.testId}
+    >
       {p.label}
+      {p.opens ? <PhoneIcon name="chevron" size={16} style={{ transform: 'rotate(90deg)' }} /> : null}
     </button>
   )
 }
@@ -458,19 +466,31 @@ export function Empty(p: { text: string; icon?: SymName; phoneIcon?: keyof typeo
 }
 
 /** The round ✕ before the chips while one is chosen: back to everything (as Netflix's phone app). */
-export function ClearChip(p: { onTap: () => void }): JSX.Element {
+export function ClearChip(p: { onTap: () => void; label?: string }): JSX.Element {
   return (
-    <button className={css.clearChip} onClick={p.onTap} aria-label={t('everything')}>
+    <button className={css.clearChip} onClick={p.onTap} aria-label={p.label ?? t('everything')}>
       <PhoneIcon name="close" size={18} />
     </button>
   )
+}
+
+interface SheetProps {
+  title: string
+  subtitle?: string | null
+  /** A word beside the title that does something: back to "any year". */
+  action?: { label: string; onTap: () => void } | null
+  /** Stays in sight at the bottom while the lines scroll: the button that closes it. */
+  foot?: ReactNode
+  onClose: () => void
+  children: ReactNode
+  testId?: string
 }
 
 /**
  * A sheet from the bottom of the screen over everything (a tile's menu, which channel): its title, a line
  * under it, and its lines. A tap beside it, or the phone's Back, closes it.
  */
-export function Sheet(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode }): JSX.Element {
+export function Sheet(p: SheetProps): JSX.Element {
   useBack(p.onClose)
   // Over everything on the page, the bar at the bottom too: inside the page it would be under it.
   const over = document.querySelector('.phone-screens')
@@ -481,7 +501,7 @@ export function Sheet(p: { title: string; subtitle?: string | null; onClose: () 
  * A sheet as it looks, without taking the phone's Back: for one whose Back is handled elsewhere (the
  * player's options: Back there is the player's own, which closes them).
  */
-export function SheetView(p: { title: string; subtitle?: string | null; onClose: () => void; children: ReactNode; testId?: string }): JSX.Element {
+export function SheetView(p: SheetProps): JSX.Element {
   const el = useRef<HTMLDivElement>(null)
   useSlideOut(el)
   useEffect(() => (el.current ? dragArea(el.current) : undefined), [])
@@ -489,9 +509,17 @@ export function SheetView(p: { title: string; subtitle?: string | null; onClose:
     <div ref={el} className={css.sheetBackdrop} onClick={p.onClose}>
       <div className={css.sheet} data-sheet role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()} data-testid={p.testId}>
         <div className={css.sheetGrip} />
-        <h2 className={css.sheetTitle}>{p.title}</h2>
+        <div className={css.sheetHead}>
+          <h2 className={css.sheetTitle}>{p.title}</h2>
+          {p.action ? (
+            <button className={css.sheetAction} onClick={p.action.onTap}>
+              {p.action.label}
+            </button>
+          ) : null}
+        </div>
         {p.subtitle ? <p className={css.sheetSubtitle}>{p.subtitle}</p> : null}
         <div className={css.sheetLines}>{p.children}</div>
+        {p.foot ? <div className={css.sheetFoot}>{p.foot}</div> : null}
       </div>
     </div>
   )
@@ -530,6 +558,17 @@ export function SheetSection(p: { title: string }): JSX.Element {
   return <h3 className={css.sheetSection}>{p.title}</h3>
 }
 
+/** A line to choose, one or several: how many titles it gives, and a tick when it is on. */
+export function PickLine(p: { label: string; count?: number | null; /** null: a line that never gets a tick. */ on: boolean | null; onTap: () => void; testId?: string }): JSX.Element {
+  return (
+    <button className={css.sheetLine + ' ' + css.pickLine + (p.on ? ' ' + css.pickOn : '')} onClick={p.onTap} aria-pressed={p.on ?? undefined} data-testid={p.testId}>
+      <span className={css.sheetLabel}>{p.label}</span>
+      {p.count != null ? <span className={css.pickCount}>{p.count.toLocaleString(Texts.language)}</span> : null}
+      {p.on === null ? null : <span className={css.pickTick}>{p.on ? <Icon sym="Check" size={20} /> : null}</span>}
+    </button>
+  )
+}
+
 /** A line of a sheet: an icon and what it does; [on]: a switch that is on (a tick), null for one that goes somewhere. */
 export function SheetLine(p: { icon?: SymName; /** In place of [icon]: a picture of its own. */ leading?: ReactNode; label: string; detail?: string | null; on?: boolean | null; onTap: () => void; testId?: string }): JSX.Element {
   return (
@@ -550,8 +589,26 @@ export function SheetLine(p: { icon?: SymName; /** In place of [icon]: a picture
  */
 function useBack(onBack: () => void): void {
   const latest = useLatest(onBack)
-  const overlay = useNav().overlay
+  // While logging in there are no pages yet, only the sheet.
+  const overlay = useContext(NavContext)?.overlay ?? alone
   useEffect(() => overlay(() => latest.current()), [overlay, latest])
+}
+
+/** PhoneNav.overlay without pages under it (logging in): without its own entry, Back would leave the app. */
+function alone(onBack: () => void): () => void {
+  const popped = () => {
+    window.removeEventListener('popstate', popped)
+    there = false
+    onBack()
+  }
+  let there = true
+  window.history.pushState({ phone: true }, '')
+  window.addEventListener('popstate', popped)
+  return () => {
+    if (!there) return // Back closed it: its entry is gone already
+    window.removeEventListener('popstate', popped)
+    window.history.back()
+  }
 }
 
 const ENDS_HOLD = ['touchend', 'touchcancel', 'pointerup', 'pointercancel', 'blur'] as const
@@ -651,7 +708,7 @@ export function TabTop(p: { title?: string; scrolled: boolean; plain?: boolean; 
     <header className={css.tabTop + (p.scrolled ? ' ' + css.tabTopSolid : '')}>
       <div className={css.tabTopLine}>
         {p.title ? <h1 className={css.tabTitle}>{p.title}</h1> : <Logo size={26} />}
-        {/* What the tab can narrow to (Movies, Series, Genres) as words on the same line: no row of their own. */}
+        {/* What the tab can narrow to (Movies, Series) as words on the same line: no row of their own. */}
         {p.children ? <div className={css.tabTopTabs} role="group">{p.children}</div> : <span className={css.tabTopSpace} />}
         {p.plain ? null : (
           <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'settings' })} aria-label={t('settings')}>

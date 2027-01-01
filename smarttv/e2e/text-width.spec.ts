@@ -69,12 +69,11 @@ test('the tabs of the top bar stand where Android puts them: every label a whole
   await page.waitForSelector('[data-focused]', { timeout: 30_000 })
   await page.waitForTimeout(2500)
   // Measured on the Android TV emulator (uiautomator, 1080p): x and width of each label.
-  expect(await boxesOf(page, ['Home', 'Movies', 'Series', 'Genres', 'My List', 'Live TV'], 120)).toEqual({
+  expect(await boxesOf(page, ['Home', 'Movies', 'Series', 'My List', 'Live TV'], 120)).toEqual({
     Home: [384, 86],
     Movies: [534, 104],
     Series: [702, 92],
-    Genres: [858, 104],
-    'My List': [1026, 105],
+    'My List': [858, 105],
     'Live TV': [1422, 106],
   })
 })

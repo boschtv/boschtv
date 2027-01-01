@@ -1,57 +1,78 @@
 import { useEffect, useRef, useState } from 'react'
+import { maskHas } from '../core/Kt'
+import { Genre, Mix } from '../core/Taxonomy'
 import type { Card } from '../data/Catalog'
 import type { Hit } from '../data/LiveSearch'
 import type { LiveChannel } from '../data/LiveChannels'
-import { useLaunched } from '../kit/hooks'
+import { KIND_MOVIE, KIND_SERIES } from '../data/db/Entities'
+import { sameYears, Wanted, type Part, type Years } from '../data/Wanted'
+import { sortedBy } from '../kit/collections'
+import { useConst, useFlow, useLaunched, useProduce } from '../kit/hooks'
+import { orNull } from '../kit/scope'
 import { Playback } from '../player/Playback'
 import { hm } from '../player/TimelineClock'
-import { useContainer } from '../ui/Components'
+import { sized, useContainer } from '../ui/Components'
 import { useLiveHits } from '../ui/LiveSearch'
-import { t } from '../ui/Texts'
-import { GenreTiles } from './Browse'
-import { usePopular } from './Home'
-import { Empty, Grid, Icon, PhoneIcon, Poster, Row, Scroller } from './parts'
+import { genreChoices, useGenreTiles, Line, look, lookFurther, sortChoices, sortedAs, withoutFilters, type Found } from '../ui/Search'
+import { counted, genreTitle, kindTitle, mixTitle, partTitle, plural, sortTitle, t, wantedTitle, yearsTitle } from '../ui/Texts'
+import { Button, Chip, ClearChip, Empty, Grid, Icon, PhoneIcon, PickLine, Picture, Poster, Row, Scroller, Sheet } from './parts'
 import css from './Search.module.css'
 
-/** Under two letters the TV's search finds nothing either (Catalog.search), so the field waits for a second one. */
-const MIN = 2
-
 /**
- * The Search tab: a field that stays at the top (the phone's own keyboard), under it the live TV that matches
- * (channels, what is on now) and the films and series, as the TV's search.
+ * The Search tab, as the TV's search page: type a name, choose kinds, genres and years, or both at once. The field
+ * (the phone's own keyboard) and the filters stay at the top; each filter opens as a sheet.
  */
 export function SearchTab(p: { toTop: number }): JSX.Element {
   const c = useContainer()
-  const [text, setText] = useState('')
-  const [found, setFound] = useState<{ text: string; cards: Card[] } | null>(null)
+  const kids = useFlow(c.profiles.active)?.kids ?? false
+  const [chosen, setChosen] = useState(() => new Wanted())
+  const w = chosen.kids === kids ? chosen : chosen.copy({ kids })
+  const [found, setFound] = useState<Found | null>(null)
+  /** The filter whose sheet is open. */
+  const [sheet, setSheet] = useState<Line | null>(null)
+  /** Another list starts at its top. */
+  const [jumps, setJumps] = useState(0)
   const input = useRef<HTMLInputElement | null>(null)
-  const live = useLiveHits(text)
-  const long = text.trim().length >= MIN
+  const change = (to: Wanted) => {
+    setChosen(to)
+    setJumps((n) => n + 1)
+  }
+  const clear = () => change(new Wanted({ text: w.text }))
 
+  // A genre or a year says nothing about a channel, so with a filter on only films and series are meant.
+  const hits = useLiveHits(w.text)
+  const only = w.typed && w.parts.length === 0
+  const live = only ? hits : null
+  const text = useRef(w.text)
   useLaunched(
     async (s) => {
-      if (!long) {
-        setFound(null)
-        return
-      }
-      await s.delay(180)
-      setFound({ text, cards: await s.guard(c.catalog.search(text, 60)) })
+      const typed = w.text !== text.current
+      text.current = w.text
+      if (!w.asked) return setFound(null)
+      if (typed) await s.delay(180)
+      const it = await s.guard(orNull(() => look(c.catalog, w)))
+      if (it) setFound(it)
     },
-    [text],
+    [w.id],
   )
+  const further = useRef<Found | null>(null)
+  const more = (f: Found) => {
+    if (further.current === f) return
+    further.current = f
+    void lookFurther(c.catalog, f).then((it) => setFound((now) => (now === f ? it : now)))
+  }
 
   // The Search tab tapped again: back to the top, and ready to type.
   useEffect(() => {
     if (p.toTop > 0) input.current?.focus()
   }, [p.toTop])
 
-  const cards = found && found.text === text ? found.cards : null
-  const done = long && cards != null && live != null
-  const nothing = done && cards.length === 0 && live.isEmpty
-
+  const f = w.asked ? found : null
+  const onLive = live !== null && !(live.channels.length === 0 && live.onNow.length === 0)
+  const set = (it: Line) => (it === Line.KIND ? w.kind !== null : it === Line.GENRES ? w.genres !== 0 : it === Line.YEARS ? w.years.length > 0 : w.sort !== null)
   return (
     // Looking through the results is done with the keyboard out of the way.
-    <Scroller tabs toTop={p.toTop} onScroll={() => input.current?.blur()}>
+    <Scroller tabs toTop={p.toTop + jumps} onScroll={() => input.current?.blur()}>
       <header className={css.top}>
         <form
           className={css.field}
@@ -67,20 +88,20 @@ export function SearchTab(p: { toTop: number }): JSX.Element {
             className={css.input}
             type="search"
             enterKeyHint="search"
-            value={text}
-            placeholder={t('search_hint')}
+            value={w.text}
+            placeholder={t('search_field')}
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => setChosen(w.copy({ text: e.target.value }))}
           />
-          {text !== '' ? (
+          {w.text !== '' ? (
             <button
               type="button"
               className={css.clear}
               aria-label={t('key_clear')}
               onClick={() => {
-                setText('')
+                setChosen(w.copy({ text: '' }))
                 input.current?.focus()
               }}
             >
@@ -88,37 +109,151 @@ export function SearchTab(p: { toTop: number }): JSX.Element {
             </button>
           ) : null}
         </form>
+        <div className={css.chips}>
+          {w.parts.length > 0 || w.sort !== null ? <ClearChip label={t('clear_filters')} onTap={clear} /> : null}
+          {Line.entries.map((it) => (
+            <Chip key={it.name} label={set(it) ? it.value(w) : t(it.label)} on={set(it)} opens onTap={() => setSheet(it)} testId={'filter-' + it.name} />
+          ))}
+        </div>
       </header>
-      {!long ? <Start /> : null}
-      {nothing ? <Empty text={t('nothing_found_for', text)} /> : null}
-      {live && !live.isEmpty ? <LiveResults channels={live.channels} onNow={live.onNow} /> : null}
-      {cards && cards.length > 0 ? (
+      {f === null ? <Start kids={kids} onGenres={(genres) => change(w.copy({ genres }))} /> : null}
+      {f !== null && onLive ? <LiveResults channels={live.channels} onNow={live.onNow} /> : null}
+      {f === null ? null : f.total > 0 ? (
         <>
-          {live && !live.isEmpty ? <h2 className={css.section}>{t('films_and_series')}</h2> : null}
-          <div className={css.titles}>
-            <Grid cards={cards} />
-          </div>
+          <Heading text={wantedTitle(f.w)} count={counted(f.w, f.total)} />
+          <Grid cards={f.cards} onEnd={f.cards.length < f.total ? () => more(f) : undefined} />
         </>
-      ) : null}
+      ) : onLive || (only && live === null) ? null : f.plainTotal === 0 && f.drop === null ? ( // Still looking on live TV: "nothing" would be too soon.
+        <Empty text={f.w.typed ? t('nothing_found_for', f.w.text.trim()) : t('nothing_found_filter')} />
+      ) : (
+        <Help f={f} onPlain={clear} onDrop={(part) => change(w.without(part))} />
+      )}
+      {sheet ? <FilterSheet line={sheet} w={w} total={found !== null && found.w.id === w.id ? found.total : null} onChange={change} onClose={() => setSheet(null)} /> : null}
     </Scroller>
   )
 }
 
-/** Before anything is typed: what is popular, and every genre. */
-function Start(): JSX.Element {
-  const popular = usePopular()
+function Heading(p: { text: string; count?: string }): JSX.Element {
+  return (
+    <h2 className={css.heading}>
+      {p.text}
+      {p.count !== undefined ? <span className={css.count} data-testid="search-count">{p.count}</span> : null}
+    </h2>
+  )
+}
+
+/** Before anything is asked: what is popular, and every genre. */
+function Start(p: { kids: boolean; onGenres: (bits: number) => void }): JSX.Element {
+  const c = useContainer()
+  const { kids } = p
+  const popular = useProduce<readonly Card[]>([], async () => (await orNull(() => c.recommender.popular(0, kids))) ?? [], [kids])
+  const genres = useGenreTiles(0, kids)
   return (
     <>
       {popular.length > 0 ? (
-        <Row title={t('row_popular')} cards={popular}>
+        <Row title={t('popular_now')} cards={popular}>
           {popular.map((card) => (
             <Poster key={card.key} card={card} />
           ))}
         </Row>
       ) : null}
-      <h2 className={css.section + ' ' + css.sectionGenres}>{t('tab_genres')}</h2>
-      <GenreTiles />
+      {genres.length > 0 ? (
+        <>
+          <Heading text={t('filter_genres')} />
+          <div className={css.genres}>
+            {genres.map((g) => (
+              <button key={g.bits} className={css.genre} onClick={() => p.onGenres(g.bits)}>
+                {g.art !== null ? (
+                  <span className={css.genreArt}>
+                    <Picture src={sized(g.art, 'w300')} />
+                  </span>
+                ) : null}
+                <span className={css.genreName}>{g.name}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
     </>
+  )
+}
+
+/** Nothing matches: what there would be without the filters, and the ways to get there. */
+function Help(p: { f: Found; onPlain: () => void; onDrop: (part: Part) => void }): JSX.Element {
+  const { w, plain, plainTotal, drop } = p.f
+  return (
+    <>
+      <Heading text={wantedTitle(w)} count={counted(w, 0)} />
+      <p className={css.why}>{withoutFilters(p.f)}</p>
+      <div className={css.ways}>
+        {plainTotal > 0 ? <Button label={plural('show_those', plainTotal)} kind="main" onTap={p.onPlain} /> : null}
+        {drop !== null ? <Button label={t('only_drop', partTitle(w, drop))} kind="plain" onTap={() => p.onDrop(drop)} /> : null}
+      </div>
+      {plain.length > 0 ? (
+        <>
+          <Heading text={t('without_filters')} />
+          <Grid cards={plain.slice(0, 9)} />
+        </>
+      ) : null}
+    </>
+  )
+}
+
+/** One filter: every choice with how many titles it gives. One that leaves no doubt closes at once. */
+function FilterSheet(p: { line: Line; w: Wanted; total: number | null; onChange: (w: Wanted) => void; onClose: () => void }): JSX.Element {
+  const { line, w, onChange, onClose } = p
+  const catalog = useContainer().catalog
+  // The number stays while the next one is looked up, so nothing flickers.
+  const n = useRef(p.total)
+  if (p.total !== null) n.current = p.total
+  const thisYear = useConst(() => new Date().getFullYear())
+  const kinds = useProduce<Map<number | null, number> | null>(null, async () => (line === Line.KIND ? await orNull(() => catalog.kindCounts(w)) : null), [])
+  const genres = useProduce<Map<Genre, number> | null>(null, async () => (line === Line.GENRES ? ((await orNull(() => catalog.genreCounts(w))) ?? new Map()) : null), [w.id])
+  const years = useProduce<Array<[Years, number]> | null>(null, async () => (line === Line.YEARS ? ((await orNull(() => catalog.yearCounts(w, thisYear))) ?? []) : null), [])
+  const title = t(line.label)
+  const one = (to: Wanted) => {
+    onChange(to)
+    onClose()
+  }
+  if (line === Line.KIND) {
+    return (
+      <Sheet title={title} onClose={onClose}>
+        {[null, KIND_MOVIE, KIND_SERIES].map((k) => (
+          <PickLine key={String(k)} label={kindTitle(k)} count={kinds === null ? null : (kinds.get(k) ?? 0)} on={w.kind === k} onTap={() => one(w.copy({ kind: k }))} testId={'choice-' + (k ?? 'all')} />
+        ))}
+      </Sheet>
+    )
+  }
+  if (line === Line.SORT) {
+    return (
+      <Sheet title={title} onClose={onClose}>
+        {sortChoices(w).map((it) => (
+          <PickLine key={it.name} label={sortTitle(it.name)} on={w.order === it} onTap={() => one(sortedAs(w, it))} testId={'choice-' + it.name} />
+        ))}
+      </Sheet>
+    )
+  }
+  const foot = <Button label={w.asked && n.current !== null ? plural('show_n_titles', n.current) : t('done')} kind="accent" wide onTap={onClose} />
+  if (line === Line.GENRES) {
+    return (
+      <Sheet title={title} onClose={onClose} action={w.genres !== 0 ? { label: t('all_genres'), onTap: () => onChange(w.copy({ genres: 0 })) } : null} foot={foot}>
+        {genreChoices(w, genres).map((it) => (
+          <PickLine key={it.name} label={genreTitle(it.name)} count={genres?.get(it) ?? 0} on={maskHas(w.genres, it.bit)} onTap={() => onChange(w.toggleGenre(it))} testId={'choice-' + it.name} />
+        ))}
+      </Sheet>
+    )
+  }
+  const all = (years ?? []).map((it) => it[0])
+  w.years.forEach((it) => {
+    if (!all.some((y) => sameYears(y, it))) all.push(it)
+  })
+  return (
+    <Sheet title={title} onClose={onClose} action={w.years.length > 0 ? { label: t('any_year'), onTap: () => onChange(w.copy({ years: [] })) } : null} foot={foot}>
+      {all.map((it) => (
+        <PickLine key={it.from} label={yearsTitle(it)} count={years?.find((y) => sameYears(y[0], it))?.[1] ?? 0} on={w.has(it)} onTap={() => onChange(w.toggleYears(it))} testId={'choice-' + it.from} />
+      ))}
+      <p className={css.note}>{t('only_years_with')}</p>
+    </Sheet>
   )
 }
 

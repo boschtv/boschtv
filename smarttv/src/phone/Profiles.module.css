@@ -22,7 +22,7 @@
   display: block;
   width: 80px;
   height: 80px;
-  border-radius: 22px;
+  border-radius: 25px;
   box-sizing: content-box;
   border: 3px solid transparent;
   padding: 0;
@@ -67,8 +67,48 @@
   text-overflow: ellipsis;
 }
 
+/* Reorder: a finger takes a profile to another place. */
+.movable {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1), opacity 200ms;
+}
+
+.carried {
+  z-index: 1;
+  transition: none;
+}
+
+.movable .picture {
+  transition: transform 150ms, box-shadow 150ms;
+}
+
+.carried .picture {
+  transform: scale(1.18);
+  border-color: var(--ink-text);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  opacity: 1;
+}
+
+.movable .name {
+  transition: transform 150ms;
+}
+
+/* Above the shadow of the picture, and out of its way. */
+.carried .name {
+  position: relative;
+  transform: translateY(8px);
+}
+
+.dimmed {
+  opacity: 0.45;
+}
+
 .manage {
   display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   justify-content: center;
   padding: 24px var(--phone-edge) 0;
 }

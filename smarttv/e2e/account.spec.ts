@@ -125,68 +125,241 @@ test('settings: every subject, a switch that is kept, the catalog update', async
   const errors: string[] = []
   watch(page, errors)
   await page.goto('/#bench/settings')
-  await expect(page.getByText(/^Settings$|^Instellingen$/)).toBeVisible()
+  await expect(page.getByText(/^Settings$/)).toBeVisible()
   await settle(page)
-  await page.screenshot({ path: SHOTS + 'settings-subscription.png' })
-  // The list: 230 dp wide at 48 dp from the edge, tiles 38 dp high.
   const first = await page.locator('[data-focused]').boundingBox()
-  expect(first!.height).toBeCloseTo(76 * 1.02, 0)
-  await expect(page.getByText('127.0.0.1:8189')).toBeVisible()
-
-  const names = ['catalog', 'content', 'playback', 'subtitles', 'language', 'data', 'app']
-  for (const n of names) {
-    await press(page, 'ArrowDown')
+  expect(first!.height).toBeCloseTo(80 * 1.02, 0) // 40 dp
+  const subjects = ['What you want to see', 'Playback', 'Your stats', 'Subscription', 'App']
+  for (const name of subjects) {
+    if (name !== subjects[0]) await press(page, 'ArrowDown')
     await settle(page, 350)
-    await page.screenshot({ path: SHOTS + 'settings-' + n + '.png' })
+    expect(await focusedText(page)).toBe(name)
+    await page.screenshot({ path: SHOTS + 'settings-' + name.toLowerCase().replace(/ /g, '-') + '.png' })
   }
-  await expect(page.getByText(/^Version$|^Versie$/)).toBeVisible()
+  await expect(page.getByText('App language', { exact: true })).toBeVisible()
 
   // A switch: Playback, "Still watching?" goes from on to off and stays off after a reload.
-  await press(page, 'ArrowUp', 4)
+  const firstLine = async () => ((await focusedText(page)) ?? '').split('\n')[0]
+  const on = () => page.locator('[data-focused] [role="switch"]').getAttribute('aria-checked')
+  await press(page, 'ArrowUp', 3)
   await press(page, 'ArrowRight')
-  expect(await focusedText(page)).toMatch(/^On$|^Aan$/)
+  expect(await firstLine()).toBe('Ask \u201cStill watching?\u201d')
+  expect(await on()).toBe('true')
   await press(page, 'Enter')
-  await expect(page.locator('[data-focused]')).toHaveText(/^Off$|^Uit$/)
+  await expect.poll(on).toBe('false')
   await settle(page, 500)
   await page.reload()
-  await expect(page.getByText(/^Settings$|^Instellingen$/)).toBeVisible()
+  await expect(page.getByText(/^Settings$/)).toBeVisible()
   await settle(page)
+  await press(page, 'ArrowDown')
+  await press(page, 'ArrowRight')
+  expect(await on()).toBe('false')
+
+  // The subscription, and the library: Update now shows its progress.
+  await press(page, 'ArrowLeft')
+  await press(page, 'ArrowDown', 2)
+  await press(page, 'ArrowRight')
+  expect(await firstLine()).toBe('127.0.0.1:8189')
+  while ((await firstLine()) !== 'Update now') await press(page, 'ArrowDown')
+  // The test library is in within a few frames: watching starts before the press.
+  const progress = page.waitForFunction(() => /\d+%/.test((document.querySelector('[data-focused]') as HTMLElement | null)?.innerText ?? ''), null, { timeout: 15_000 })
+  await page.waitForTimeout(100)
+  await press(page, 'Enter')
+  await progress
+  await page.screenshot({ path: SHOTS + 'settings-updating.png' })
+  await settle(page, 3000)
+  expect(errors).toEqual([])
+})
+
+test('settings: the remote goes through the stats block by block, down to the posters and back up', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  const openStats = async () => {
+    await page.goto('about:blank')
+    await page.goto('/#bench/settings')
+    await expect(page.getByText(/^Settings$/)).toBeVisible()
+    await settle(page)
+    await press(page, 'ArrowDown', 2)
+    await expect(page.getByText(/^Since /)).toBeVisible()
+  }
+  const card = page.locator('[data-testid="stats-card"][data-focused]')
+
+  // Nothing watched yet: one sentence, and the remote stays on the subject.
+  await openStats()
+  await expect(page.getByTestId('stats-card')).toHaveCount(0)
+  await press(page, 'ArrowRight')
+  expect(await focusedText(page)).toBe('Your stats')
+
+  // Watched: films and a channel, put where the player would.
+  await page.goto('about:blank')
+  await page.goto('/#bench/search')
+  await expect(page.locator('[data-key^="m:"]').first()).toBeAttached({ timeout: 20_000 })
+  await page.evaluate(async () => {
+    const keys = [...new Set(Array.from(document.querySelectorAll<HTMLElement>('[data-key^="m:"]')).map((e) => e.dataset.key!))].slice(0, 3)
+    for (const d of await indexedDB.databases()) {
+      const db = await new Promise<IDBDatabase>((ok, no) => {
+        const q = indexedDB.open(d.name!)
+        q.onsuccess = () => ok(q.result)
+        q.onerror = () => no(q.error)
+      })
+      if (db.objectStoreNames.contains('watched')) {
+        const people = await new Promise<Array<{ id: number }>>((ok) => {
+          const q = db.transaction('profiles').objectStore('profiles').getAll()
+          q.onsuccess = () => ok(q.result as Array<{ id: number }>)
+        })
+        const tx = db.transaction('watched', 'readwrite')
+        for (let i = 0; i < 12; i++) {
+          const start = Math.floor(new Date(2027, 0, 1 + i * 4, 20).getTime() / 60_000)
+          const live = i % 4 === 0
+          tx.objectStore('watched').put({ profileId: people[0]?.id ?? 1, titleKey: live ? 'l:BBC One' : keys[i % keys.length], start, ms: (60 + i) * 60_000, done: live ? 0 : 1, here: true })
+        }
+        await new Promise((ok) => (tx.oncomplete = ok))
+      }
+      db.close()
+    }
+  })
+  await openStats()
+  await press(page, 'ArrowRight')
+  await settle(page, 300)
+  await expect(card).toContainText('Watched')
+  await expect(page.getByText(/^Since /)).toBeInViewport()
+  const seen: string[] = []
+  while ((await card.count()) > 0 && seen.length < 9) {
+    await expect(card).toBeInViewport({ ratio: 0.99 })
+    seen.push((await card.innerText()).split('\n')[0]!)
+    await press(page, 'ArrowDown')
+    await settle(page, 300)
+  }
+  expect(seen.slice(1, 3)).toEqual(['When you watch', 'Genres'])
+  expect(seen).toHaveLength(4)
+  await expect(page.locator('[data-key^="m:"][data-focused], [data-key^="m:"] [data-focused]')).toHaveCount(1)
+  await page.screenshot({ path: SHOTS + 'settings-stats-end.png' })
+  await press(page, 'ArrowUp', 4)
+  await settle(page, 300)
+  await expect(card).toContainText('Watched')
+  await expect(page.getByText(/^Since /)).toBeInViewport()
+  expect(errors).toEqual([])
+})
+
+test('settings: what cannot be undone asks first, and Back gives the remote back to its line', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await page.goto('/#bench/settings')
+  await expect(page.getByText(/^Settings$/)).toBeVisible()
+  await settle(page)
+  const firstLine = async () => ((await focusedText(page)) ?? '').split('\n')[0]
   await press(page, 'ArrowDown', 3)
   await press(page, 'ArrowRight')
-  await expect(page.locator('[data-focused]')).toHaveText(/^Off$|^Uit$/)
-
-  // The catalog: Update now shows its progress.
-  await press(page, 'ArrowLeft')
-  await press(page, 'ArrowUp', 2)
-  await press(page, 'ArrowRight')
+  while ((await firstLine()) !== 'Log out') await press(page, 'ArrowDown')
   await press(page, 'Enter')
-  await page.waitForFunction(() => /\d+%/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {})
-  await page.screenshot({ path: SHOTS + 'settings-catalog-updating.png' })
-  await settle(page, 3000)
+  // The way out first.
+  await expect.poll(firstLine).toBe('Cancel')
+  await page.screenshot({ path: SHOTS + 'settings-log-out.png' })
+  await press(page, 'Escape')
+  await expect.poll(firstLine).toBe('Log out')
+  await expect(page.getByText('Cancel', { exact: true })).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
 test('settings tab: Down from the bar lands on the first thing of the open page, Left on the subject, Right back, Up to the tab', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)
-  // Android's picture (shots/account/android/s1-d1.png): the right-hand column is one candidate under the tab.
   await page.goto('/#bench/main')
   await expect(page.locator('[data-focused]')).toHaveCount(1, { timeout: 30000 })
   await settle(page, 1500)
   await press(page, 'ArrowUp')
-  await press(page, 'ArrowRight', 7)
+  const onGear = () => page.evaluate(() => document.querySelector('[data-focused]')?.closest('[aria-label]')?.getAttribute('aria-label') === 'Settings')
+  for (let i = 0; i < 9 && !(await onGear()); i++) await press(page, 'ArrowRight')
+  expect(await onGear()).toBe(true)
   await press(page, 'Enter')
   await settle(page, 1000)
-  await press(page, 'ArrowDown')
-  await settle(page, 300)
-  expect(await focusedText(page)).toMatch(/Add a subscription|Abonnement toevoegen/)
+  const inList = () => page.evaluate(() => document.querySelector('[data-testid="languages"] [data-focused]') !== null)
+  const down = async () => {
+    await press(page, 'ArrowDown')
+    await settle(page, 300)
+  }
+  await down()
+  expect(await inList()).toBe(true)
   await press(page, 'ArrowLeft')
-  expect(await focusedText(page)).toMatch(/Subscription|Abonnement/)
+  expect(await focusedText(page)).toBe('What you want to see')
   await press(page, 'ArrowRight')
-  expect(await focusedText(page)).toMatch(/Add a subscription|Abonnement toevoegen/)
+  expect(await inList()).toBe(true)
   await press(page, 'ArrowUp')
   await settle(page, 300)
   const f = await page.evaluate(() => (document.querySelector('[data-focused]') as HTMLElement | null)?.getBoundingClientRect().top ?? 9999)
   expect(f).toBeLessThan(200) // back on the bar
+  expect(errors).toEqual([])
+})
+
+test('profiles: pick one up, move it with the arrows, put it down or take it back', async ({ page }) => {
+  const errors: string[] = []
+  watch(page, errors)
+  await page.goto('/#bench/profiles')
+  await expect(page.getByText(/who.s watching/i)).toBeVisible()
+  await settle(page)
+  // With one profile there is nothing to put in order.
+  await expect(page.getByText('Reorder', { exact: true })).toHaveCount(0)
+  for (const name of ['Anna', 'Bea']) {
+    // A new profile has the remote, and "Add profile" is next to it.
+    await press(page, 'ArrowRight')
+    await press(page, 'Enter')
+    await settle(page)
+    await press(page, 'Enter')
+    await page.keyboard.type(name)
+    await press(page, 'Enter', 2)
+    await settle(page)
+  }
+  /** The names as they stand from left to right. */
+  const order = () =>
+    page.locator('[class*="name"]').evaluateAll((all) =>
+      all
+        .map((el) => ({ x: el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2, name: (el as HTMLElement).innerText }))
+        .sort((a, b) => a.x - b.x)
+        .map((it) => it.name),
+    )
+  const me = (await order())[0]!
+  expect(await order()).toEqual([me, 'Anna', 'Bea', 'Add profile'])
+
+  // Under the tiles: "Manage profiles", and "Reorder" next to it, the nearest from Bea.
+  await press(page, 'ArrowDown')
+  expect(await focusedText(page)).toBe('Reorder')
+  await press(page, 'Enter')
+  await settle(page)
+  const held = page.getByTestId('held')
+  await expect(held).toHaveCount(0)
+  await page.screenshot({ path: SHOTS + 'profiles-reorder.png' })
+  // The remote is on Bea, the profile just made. Picked up it is larger, and up and down do not leave the row.
+  await press(page, 'Enter')
+  await press(page, 'ArrowUp')
+  await press(page, 'ArrowDown')
+  await expect.poll(async () => (await held.boundingBox())?.width, { timeout: 5000 }).toBeCloseTo(224 * 1.22, 0)
+  await press(page, 'ArrowLeft')
+  await settle(page)
+  await page.screenshot({ path: SHOTS + 'profiles-held.png' })
+  expect(await order()).toEqual([me, 'Bea', 'Anna'])
+  // Back takes it back to where it was, and stays on this screen.
+  await press(page, 'Escape')
+  await settle(page)
+  await expect(held).toHaveCount(0)
+  expect(await order()).toEqual([me, 'Anna', 'Bea'])
+
+  // To the front and past it, and down with OK.
+  await press(page, 'Enter')
+  await press(page, 'ArrowLeft', 4)
+  await press(page, 'Enter')
+  await expect(held).toHaveCount(0)
+  // The remote is still on it, and walks along the others again.
+  await settle(page)
+  expect(await order()).toEqual(['Bea', me, 'Anna'])
+  await press(page, 'ArrowRight')
+  await press(page, 'Enter')
+  await press(page, 'ArrowRight')
+  await press(page, 'Enter')
+  await settle(page)
+  expect(await order()).toEqual(['Bea', 'Anna', me])
+  await press(page, 'Escape')
+  await settle(page)
+  await expect(page.getByText(/who.s watching/i)).toBeVisible()
+  expect(await order()).toEqual(['Bea', 'Anna', me, 'Add profile'])
   expect(errors).toEqual([])
 })

@@ -18,7 +18,7 @@ describe('parseLink', () => {
 
 describe('Tab and the fades', () => {
   it('has the Kotlin order and labels', () => {
-    expect(Tab.entries.map((t) => t.name)).toEqual(['SEARCH', 'HOME', 'MOVIES', 'SERIES', 'GENRES', 'MYLIST', 'LIVE', 'SETTINGS'])
+    expect(Tab.entries.map((t) => t.name)).toEqual(['SEARCH', 'HOME', 'MOVIES', 'SERIES', 'MYLIST', 'LIVE', 'SETTINGS'])
     expect(Tab.MYLIST.label).toBe('tab_my_list')
   })
   it('keeps the Kotlin milliseconds', () => {

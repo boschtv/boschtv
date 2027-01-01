@@ -33,7 +33,7 @@ export const benches: Benches = {
     const keys = await madeUpFilmSeries(c, false)
     await c.db.trends().saveCollections([{ titleKey: SeriesList.KEY + 4242, id: 4242, name: 'Open Movie Collection', parts: keys.join(','), at: Date.now() }])
     const { BrowsePage } = await import('../phone/Browse')
-    return phoneFrame(c, <BrowsePage args={new BrowseArgs('', new TitleQuery(), false, null, 4242)} />)
+    return phoneFrame(c, <BrowsePage args={new BrowseArgs('', new TitleQuery(), null, 4242)} />)
   },
   /** Every streaming service's icon, as the services' row on Home. */
   'phone-services': async (_params, c) => {

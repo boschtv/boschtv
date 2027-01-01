@@ -66,6 +66,8 @@ export interface PosterCardProps {
   focus?: FocusProps
   /** In a grid with a ring host: the host draws the ring, the tile none. */
   hostedRing?: boolean
+  /** Smaller than usual: on the search page (104 x 156 dp) five stand beside the filters; 'stats': 92 x 138 dp. */
+  small?: boolean | 'stats'
 }
 
 export const PosterCard = memo(function PosterCard(p: PosterCardProps): JSX.Element {
@@ -105,7 +107,7 @@ const PosterTile = memo(function PosterTile(p: PosterCardProps & { poster: strin
       focusRing={ownRing ? CORNER : null}
       onLongClick={p.onLongClick ?? (() => CardMenu.open(card, p.menuRow ?? null, me))}
       focus={focus}
-      className={css.poster + ' ' + own.poster + (wide ? ' ' + css.widens : '')}
+      className={css.poster + ' ' + own.poster + (wide ? ' ' + css.widens : '') + (p.small === 'stats' ? ' ' + css.statsPoster : p.small ? ' ' + css.smallPoster : '')}
       data={{ 'data-wide': urls ? '' : undefined, 'data-key': card.key }}
     >
       <Art url={poster} title={card.title} className={css.posterArt} />

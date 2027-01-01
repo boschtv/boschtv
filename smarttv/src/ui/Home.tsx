@@ -2,7 +2,7 @@
  * ui/Home.kt: the Home page (hero plus rows), the arguments of a browse page, the navigation callbacks
  * every page gets, and the logo shown while the first rows load.
  */
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { maskOr } from '../core/Kt'
 import { Flags, Genre, Service } from '../core/Taxonomy'
 import { TitleQuery, type Card } from '../data/Catalog'
@@ -63,7 +63,6 @@ export class BrowseArgs {
   constructor(
     readonly title: string,
     readonly query: TitleQuery,
-    readonly filters: boolean = false,
     /** TMDB's number of an actor: the page shows what the catalog has with them. */
     readonly person: number | null = null,
     /** TMDB's number of a film series: the page shows its films. */
@@ -331,7 +330,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
     [loaded, page],
   )
 
-  const heroAhead = useConst(() => [null] as (Scope | null)[])
+  const heroAhead = useHeroAhead()
   // The rows below and above the one you are on: their pictures are fetched before they come on screen, not
   // as they do. Above too: those were shown before, but memory lets go of them while you are further down.
   // (LocalLook.current.wideFocus: the wide look is the only look here, see the memory "no look settings".)
@@ -349,20 +348,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
     }
   }, [rows, lastRow]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The page colour, for the rows to fade the tile left of their ring into (LocalPageTint): set straight
-  // on the rows' box as CSS variables, so a new colour does not rebuild the rows.
-  const pageTint = useConst(() => new MutableStateFlow<string>(Ink.Bg))
-  const railsBox = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    const paint = (colour: string) => {
-      const el = railsBox.current
-      if (!el) return
-      el.style.setProperty('--page-tint', colour)
-      el.style.setProperty('--page-tint-clear', alpha(colour, 0))
-    }
-    paint(pageTint.value)
-    return pageTint.subscribe(paint)
-  }, [pageTint])
+  const { pageTint, box: railsBox } = useRowsTint()
 
   const lastRowAsked = useRef<string | null>(null)
   const list = rows
@@ -384,23 +370,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
     const at = row.cards.findIndex((x) => x.key === card.key)
     focused.value = card
     rowAt.set(row.id, Math.max(at, 0))
-    // Its description and picture, and those of the next few, just before they show.
-    const next = at < 0 ? [] : row.cards.slice(at, at + 4)
-    c.prefetch.want(next.map((n) => n.key).filter((key) => SeriesList.idOf(key) === null))
-    // Their big picture and logo into the image cache, so they are there when you stop.
-    // Not while the ring is still running along the row: these are the largest
-    // pictures there are, and decoding one for every tile passed kept the tiles'
-    // own pictures waiting.
-    heroAhead[0]?.cancel()
-    heroAhead[0] = scope.launch(async (s) => {
-      await s.delay(120)
-      for (const n of next) {
-        const big = n.backdrop ?? n.poster
-        if (big != null) later(big)
-        // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
-        if (n.logo != null && n.logo.trim() !== '') later(sized(n.logo, 'original')!)
-      }
-    })
+    heroAhead(row, card)
   })
   const onFocusId = useEvent((row: HomeRow, id: string) => {
     lastId[0] = id
@@ -443,6 +413,52 @@ export const HomeScreen = memo(function HomeScreen(p: {
   )
 })
 
+/** The page colour, and the box of the rows that fade into it: [box] goes on the box, [pageTint] to the [Hero]. */
+export function useRowsTint(): { pageTint: MutableStateFlow<string>; box: RefObject<HTMLDivElement> } {
+  // The page colour, for the rows to fade the tile left of their ring into (LocalPageTint): set straight
+  // on the rows' box as CSS variables, so a new colour does not rebuild the rows.
+  const pageTint = useConst(() => new MutableStateFlow<string>(Ink.Bg))
+  const box = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const paint = (colour: string) => {
+      const el = box.current
+      if (!el) return
+      el.style.setProperty('--page-tint', colour)
+      el.style.setProperty('--page-tint-clear', alpha(colour, 0))
+    }
+    paint(pageTint.value)
+    return pageTint.subscribe(paint)
+  }, [pageTint])
+  return { pageTint, box }
+}
+
+/** What the big area needs for the tile the remote is on and the next few in its row, asked for just before they show. */
+export function useHeroAhead(): (row: HomeRow, card: Card) => void {
+  const c = useContainer()
+  const scope = useScope()
+  const waiting = useConst(() => [null] as (Scope | null)[])
+  return useEvent((row: HomeRow, card: Card) => {
+    const at = row.cards.findIndex((x) => x.key === card.key)
+    // Its description and picture, and those of the next few, just before they show.
+    const next = at < 0 ? [] : row.cards.slice(at, at + 4)
+    c.prefetch.want(next.map((n) => n.key).filter((key) => SeriesList.idOf(key) === null))
+    // Their big picture and logo into the image cache, so they are there when you stop.
+    // Not while the ring is still running along the row: these are the largest
+    // pictures there are, and decoding one for every tile passed kept the tiles'
+    // own pictures waiting.
+    waiting[0]?.cancel()
+    waiting[0] = scope.launch(async (s) => {
+      await s.delay(120)
+      for (const n of next) {
+        const big = n.backdrop ?? n.poster
+        if (big != null) later(big)
+        // Asked for the way TitleOrLogo asks, so the copy in memory is the one it uses.
+        if (n.logo != null && n.logo.trim() !== '') later(sized(n.logo, 'original')!)
+      }
+    })
+  })
+}
+
 /** One row of the page, drawn again only when something of its own changes. */
 const HomeRowItem = memo(function HomeRowItem(p: {
   row: HomeRow
@@ -465,7 +481,7 @@ const HomeRowItem = memo(function HomeRowItem(p: {
       onService={nav.openService}
       onMore={
         row.id === CALENDAR_ROW
-          ? () => nav.openBrowse(new BrowseArgs(row.title, new TitleQuery(), false, null, null, true))
+          ? () => nav.openBrowse(new BrowseArgs(row.title, new TitleQuery(), null, null, true))
           : row.more
             ? () => nav.openBrowse(new BrowseArgs(row.title, row.more!.copy({ limit: 60 })))
             : null
@@ -504,7 +520,7 @@ export function holds(rows: readonly HomeRow[], id: string | null): boolean {
 }
 
 /** The big area for the tile the remote is on ([fallback] before it has been on any). */
-function FocusedHero(p: { focused: MutableStateFlow<Card | null>; fallback: Card | null; preview: boolean; showService: boolean; compact: boolean; textShown: boolean; tintOut: MutableStateFlow<string> }): JSX.Element {
+export function FocusedHero(p: { focused: MutableStateFlow<Card | null>; fallback: Card | null; preview: boolean; showService: boolean; compact: boolean; textShown: boolean; tintOut: MutableStateFlow<string> }): JSX.Element {
   const f = useFlowAfterStep(p.focused)
   return <Hero tile={f ?? p.fallback} preview={p.preview} showService={p.showService} compact={p.compact} textShown={p.textShown} tintOut={p.tintOut} />
 }

@@ -48,7 +48,7 @@
 | --- | --- | --- |
 | After the first accepted login a full screen asks "Your language"; it explains that subtitles and the provider's films, series and channels in this language come first and that the sound stays as made | Login.kt: LanguageStep | same |
 | A second line in soft blue: "Watching English films with subtitles? Then choose the language of the subtitles." | Login.kt: LanguageStep | same |
-| The two lists of Settings: languages for films and series, countries for TV | Login.kt: LanguageStep; Choices.kt | same |
+| The two lists of Settings as small tiles in order: languages for films and series, countries for TV, each with Add and Reorder | Login.kt: LanguageStep; Choices.kt | same |
 | The lists start from the TV's own language and country, and focus starts on Continue after 200 ms | Login.kt: startFromDeviceLanguage | platform: TV language (navigator.language / platform locale API) |
 | A change is saved at once; Continue starts the catalog build; "You can change this later in Settings." | Login.kt: LanguageStep | same |
 | This step is shown only on a first login (not when adding a subscription) | Login.kt: login | same |
@@ -56,12 +56,13 @@
 ### Profiles: picker ("Who's watching?")
 | Feature | Where | Port |
 | --- | --- | --- |
-| The app does not ask who is watching at start: it opens for the profile that watched last (the first profile if none was ever chosen or the chosen one is gone). The picker opens only from the avatar button at the right end of the top bar | MainActivity.kt: Root, ProfileButton; Profiles.kt (data): active | same |
+| The app does not ask who is watching at start: it opens for the profile that watched last (the profile made first if none was ever chosen or the chosen one is gone). The picker opens only from the avatar button at the right end of the top bar | MainActivity.kt: Root, ProfileButton; Profiles.kt (data): active | same |
 | Top-bar avatar button is a 40 dp rounded (12 dp) avatar, with a focus ring, and the screen-reader label "<name>, Switch profile"; Right from the last top-bar item wraps to the first | MainActivity.kt: ProfileButton, TopBar | same |
 | The picker covers the app full screen on the dark background: title "Who's watching?" (34 sp bold), 44 dp gap, a row of 112 dp avatar tiles (20 dp gaps), 44 dp gap, a "Manage profiles" pill, and the note "History, My List and recommendations are kept per profile." | Profiles.kt (ui): ProfilesScreen, TILE | same |
 | Focus starts on the tile of the profile that is watching (or the one just made or edited), 80 ms after opening | Profiles.kt (ui): focusId, LaunchedEffect | same |
 | Each tile is a rounded square (corner = 28% of size) avatar with the name below (one line, ellipsis); the name is muted and turns bright when focused; the focused tile grows to 1.1x | Profiles.kt (ui): ProfileTile | same |
 | OK on a tile picks that profile, saves it as the one watching and closes the picker; the main screens restart on that profile's Home with its own rows (and its own kids rule) | Profiles.kt (ui): ProfilesScreen; MainActivity.kt: key(me.id, me.kids) | same |
+| "Reorder" next to "Manage profiles", from two profiles on: OK picks a profile up, left and right move it, OK puts it down, Back puts it back where it was; Done or Back ends it. Picked up, a profile is 1.22x with a white arrow over each edge it can go to, the others are at 40%, and the line below says what to do. Saved when it is put down, and synced: every device of the household shows the same order. The phone has the same button; there a finger drags a profile | Profiles.kt (ui): Picker, ProfileTile; data/Profiles.kt: move; Reconciler.kt | same |
 | Picking a different profile also republishes the Google TV "Continue watching" row for that profile | App.kt: AppContainer.init | android-only: Watch Next row; no web equivalent |
 | An "Add profile" tile (dashed-style outlined tile with a plus) follows the profiles, until there are 8 | Profiles.kt (ui): AddTile; data/Profiles.kt: MAX = 8 | same |
 | "Manage profiles" switches the picker into edit mode: title becomes "Manage profiles", each avatar gets a dark overlay with a pencil icon, OK opens the editor instead of picking; the pill becomes "Done" with a check icon | Profiles.kt (ui): managing | same |
@@ -80,14 +81,14 @@
 | The "Aa" tab chooses the letter avatar at once and shows a 104 dp tile with the name's first letter in capitals ("A" when empty); the avatar then follows the name | Profiles.kt (ui): LETTER | same |
 | Right from the "Aa" tab goes nowhere (the row does not wrap) | Profiles.kt (ui): focusProperties right = Cancel | same |
 | Colour row: ten 40 dp round gradients (blue-violet, pink-orange, teal-sky, gold-orange, purple-pink, green-lime, red-plum, slate, midnight-cyan, black-gold); the chosen one has a white check | Profiles.kt (ui): Avatars.gradients | same |
-| "Kids profile" switch (On/Off pill, 72 dp wide) with the hint "Home, Movies, Series and Genres only show children's titles."; default off | Profiles.kt (ui): ProfileEditor kids; ProfileEntity.kids | same |
+| "Kids profile" switch (On/Off pill, 72 dp wide) with the hint "Home, Movies, Series and Search only show children's titles."; default off | Profiles.kt (ui): ProfileEditor kids; ProfileEntity.kids | same |
 | Save with an empty name shows "Give the profile a name first." in soft blue and focuses the Name field; the note clears when typing | Profiles.kt (ui): name_needed | same |
 | Save writes the profile, returns to the picker and focus lands on that profile's tile | Profiles.kt (ui): onDone(saved id) | same |
 | Cancel discards the changes and returns to the picker | Profiles.kt (ui): Cancel | same |
 | Delete profile is offered only for an existing profile when more than one exists; first press turns the button into "Sure? Press again" and shows "Its watch history, My List, thumbs and favourite channels go with it."; second press deletes | Profiles.kt (ui): confirmDelete, canDelete | same |
 | Deleting removes that profile's progress, hidden titles, My List, ratings and favourite channels in one step; the last profile can never be deleted | data/Profiles.kt: delete | storage |
 | A profile that is deleted while active hands the "watching" role to the first remaining profile | data/Profiles.kt: active | same |
-| Illustrated avatars are SVG files shipped with the app (credit line in Settings > App) | Profiles.kt (ui): Avatars.asset; strings avatar_credit | same |
+| Illustrated avatars are SVG files shipped with the app (credit in Settings > App > Credits) | Profiles.kt (ui): Avatars.asset; strings avatar_credit | same |
 | Emoji are limited to Unicode 11 or older so older TVs can draw them | Profiles.kt (ui): Avatars.groups | same |
 
 ### What is kept per profile
@@ -99,27 +100,29 @@
 | History is keyed by title key and season/episode, not by the provider's ids, so it still matches after changing provider; a stored film version is only used while the catalog still has it | UserDatabase.kt: ContentIds, ProgressEntity | same |
 | A title hidden from Continue watching comes back when something of it is watched again or a new episode arrives after the hide time | UserDatabase.kt: HiddenEntity | same |
 | Favourite channels are remembered by channel name (with the guide id as backup) so they survive another provider | UserDatabase.kt: FavoriteEntity | same |
-| Clearing watch history (Settings > Data) clears the active profile's history only | Settings.kt: clear_history; Library.clearHistory | same |
+| Clearing watch history (Settings > App) clears the active profile's history only | Settings.kt: clear_history; Library.clearHistory | same |
 | On first run after upgrading from before 2.6, the old household history, My List, thumbs and favourites move into profile 1 once | LegacyImport.kt: run | android-only: one-time Android database migration; a web port starts empty |
 
 ### Settings: layout and navigation
 | Feature | Where | Port |
 | --- | --- | --- |
-| Settings is a tab in the top bar (gear icon) with two columns: a 230 dp list of seven subjects on the left under the title "Settings", the open subject on the right; start margin EDGE, top 84 dp, 40 dp between columns | Settings.kt: SettingsScreen | same |
-| Subjects in order: Subscription, Catalog, What you want to see, Playback, Subtitles, Data, App | Settings.kt: Section | same |
-| Opens on Subscription (and remembers the open subject across rotation/recreation) | Settings.kt: rememberSaveable | same |
-| Moving focus down the list opens each subject at once (no OK needed); the open one has a lighter blue-dark row; the focused row turns white with dark text and grows to 1.02x; rows are 38 dp high | Settings.kt: Tile onFocus | same |
-| Coming back from the right, or down from the top bar, lands on the open subject's row | Settings.kt: focusProperties enter | same |
-| The right column scrolls vertically; items are spaced 8 dp apart; each setting is a pill or a switch (On/Off pill 72 dp wide, blue when on) with a title and a muted hint | Settings.kt: Toggle, Info, Heading | same |
-| Changing anything in "What you want to see" shows "Changed. The catalog is being rebuilt." and starts a forced catalog update at once | Settings.kt: setContent | same |
+| Settings is a tab in the top bar (gear icon) with two columns: a 230 dp list of subjects on the left under the title "Settings", the open subject on the right; start margin EDGE, top 84 dp, 28 dp between columns | Settings.kt: SettingsScreen | same |
+| Subjects in order, each with an icon: What you want to see, Playback, Your stats, Subscription, Devices (only when sync is in the build), App | Settings.kt: Section | same |
+| Opens on What you want to see (and remembers the open subject across rotation/recreation) | Settings.kt: rememberSaveable | same |
+| Moving focus down the list opens each subject at once (no OK needed); the open one has a lighter blue-dark row; the focused row turns white with dark text and grows to 1.02x; rows are 40 dp high | Settings.kt: Tile onFocus | same |
+| Right from a subject goes to its first line, whatever stands beside the remote; coming back from the right, or down from the top bar, lands on the open subject | Settings.kt: first, focusProperties enter | same |
+| The right column scrolls with the line in focus about a third from the top. Lines stand in groups with a small heading: a switch, something that happens at once, or one that opens the panel at the right (arrow at its end), each with what it does in small text below its name | Settings.kt: Group, Opens; ChoiceRow | same |
+| What cannot be undone (log out, clear the watch history) opens a panel that says what goes and what stays, with Cancel first | Settings.kt: SurePanel | same |
+| A closing panel gives the remote back to the line that opened it | Choices.kt: Panels | same |
+| "Your stats": for the active profile since 1 January 2027, from every device of the household when it is linked: time, films, episodes and Live TV, when it was watched, genres, channels, the longest day and the titles watched most. Every figure and chart is a stop for the remote, so the page scrolls block by block down to the posters, which open their title page; with nothing watched yet it says so | StatsPage.kt; Stats.kt | same |
 | A small blue dot sits on the settings gear while a newer version is waiting | MainActivity.kt: TopBar updateWaiting | same |
 
 ### Settings: Subscription
 | Feature | Where | Port |
 | --- | --- | --- |
-| Shows Server (without http://), User, "Valid until" (date like "5 March 2027", or "<date> (trial)", or "unknown"), and "Screens at once" ("1 screen"/"N screens") | Settings.kt: Section.SUBSCRIPTION | same |
+| The subscription in use stands first with a check: its server (without http://), and under it the user, "valid until" (a date, with "(trial)" when it is one) and how many screens at once | Settings.kt: SubscriptionSection | same |
 | When the provider reports a problem (expired, disabled, banned) its message ("Subscription has expired") shows in soft blue | Settings.kt: account.problem; Prefs.kt: saveAccount | same |
-| With other saved subscriptions: for each one "Switch to <server · user>" (swap icon) and "Forget"; Forget needs a second press ("Sure? Press again") | Settings.kt: subs FlowRow | same |
+| Every other saved subscription is a line that opens a panel: switch to it, or forget it, each with what that does | Settings.kt: OtherSubscription | same |
 | Switching restarts the whole app on that subscription's own catalog; history, My List and profiles go along | App.kt: switchTo, restart | android-only: restart; a web app reloads the page and opens the other catalog database |
 | Forgetting removes the saved login and deletes that subscription's catalog; the one in use cannot be forgotten | App.kt: forget; Prefs.kt: removeSubscription | storage |
 | "Add a subscription" (plus icon) opens the add-mode login screen over everything; Back closes it | Settings.kt; Login.kt | same |
@@ -128,17 +131,21 @@
 ### Settings: Catalog
 | Feature | Where | Port |
 | --- | --- | --- |
-| "Update now" pill with a status next to it: "<message> NN%" while running, "Failed: <message>", "Last updated 17 Dec 20:52", or "Not updated yet" | Settings.kt: Section.CATALOG | same |
+| Part of Subscription, as the group "Library": "Update" with at its end when that last happened ("16:02", "Yesterday 16:02", "28 Dec 16:02"), the percentage while it runs, or that it never did; below it what is being done, why it failed, or that it goes by itself | Settings.kt: SubscriptionSection; moment | same |
 | Pressing it forces a catalog update; its progress also shows as a small pill "Updating NN%" bottom right on every screen while it runs | Settings.kt; MainActivity.kt: SyncBadge | same |
 | Background updates show nothing on screen (they also run while the TV is off) | MainActivity.kt: SyncBadge | same |
-| Note: "Updates happen by themselves, a few times a day." and a one-line summary of how well the last update understood the provider's catalog (max 2 lines) | Settings.kt: auto_updates, syncReport | same |
-| "Google TV home screen" heading with "Continue watching" and the result of the last publish ("not tried yet", "N titles published", "failed: <error>"), plus the note that Google decides whether it shows; opening this subject publishes again | Settings.kt: gtv_home, watchNext.publish | android-only: Google TV Watch Next row; no web TV equivalent (webOS and Tizen have their own home-screen/recents APIs but not this one) |
+| "What was found" opens a panel with how well the last update understood the provider's catalog | Settings.kt: syncReport | same |
+| Nothing about the Google TV home screen: that row is filled by itself | App.kt: watchNext | android-only: Google TV Watch Next row; no web TV equivalent |
 
 ### Settings: What you want to see (content languages)
 | Feature | Where | Port |
 | --- | --- | --- |
-| Two ordered lists, "languages for films and series" and "countries for TV": each chosen one can be moved up, moved down or removed (the last one stays), and a pill opens the ones to add. The catalog is updated 4 seconds after the last change | Settings.kt: Section.CONTENT; Choices.kt | same |
-| Each TV country is "All channels" or "Sport only" | Choices.kt: CountryChoices | same |
+| Two short lists in the viewer's own order, "languages for films and series" and "countries for TV", as small tiles 34 dp high with their place and name, then Add | Choices.kt: OrderedChoices, OrderTile | same |
+| OK on a tile opens a panel to take it away (the last one always stays); for a country also "All channels" or "Sport only", which then stands on its tile | Choices.kt: OnePanel, CountryChoices | same |
+| Reorder works as on the Google TV home screen: OK picks a tile up (larger, with a ring and arrows to where it can go), left and right move it, OK puts it down, Back puts it back, and Done ends it. The rest of the page is dimmed and out of reach meanwhile | Choices.kt: Moving, aside | same |
+| Add opens a panel with what is not chosen yet: first what the provider has, most of it on top with how much, then the others by name. The new one comes last | Choices.kt: AddPanel | same |
+| The catalog is updated 4 seconds after the last change | App.kt: contentChanged | same |
+| "Hide scores" is a switch below the two lists | Settings.kt: ContentSection | same |
 | About fifty languages and a hundred countries (names in the app language); the countries this provider has channels of come first | Language.kt: choices; Country.kt; Texts.kt | same |
 | Defaults: the TV's language and English, the TV's country and British sport; an install from before the lists keeps what it had | Taxonomy.kt: ContentPrefs.start, legacy; Prefs.kt | platform: TV locale |
 
@@ -146,16 +153,17 @@
 | Feature | Where | Port |
 | --- | --- | --- |
 | Switch "Ask 'Still watching?'" ("After three episodes in a row without touching the remote."), default on | Settings.kt: sleepCheck; Prefs.kt: SLEEP_CHECK | same |
-| Note about matching the film's frame rate through the TV's own display settings | Settings.kt: frame_rate_note | player: frame-rate matching only if the TV browser allows it; reword per platform |
+| "Frame rate" opens a panel about matching the film's frame rate through the TV's own display settings | Settings.kt: frame_rate_note | player: frame-rate matching only if the TV browser allows it; reword per platform |
 | "Previews" heading: switch "Play a preview when resting on a title", default on | Settings.kt: previews_on; Prefs.kt: PREVIEWS | player: a second video element at the same time |
 | "Previews with sound" switch appears only while previews are on, default on | Settings.kt: previews_sound | player: second video with audio |
+| The subtitles below are the last group of this subject | Settings.kt: PlaybackSection | same |
 
 ### Settings: Subtitles (OpenSubtitles)
 | Feature | Where | Port |
 | --- | --- | --- |
-| If the build has no OpenSubtitles key the page only says "This build has no OpenSubtitles key, so subtitles are not downloaded." | Settings.kt: OnlineSubtitlesSettings | same |
+| If the build has no OpenSubtitles key this group only says "This build has no OpenSubtitles key, so subtitles are not downloaded." | Settings.kt: PlaybackSection, SubtitlesAccount | same |
 | Switch "Download missing subtitles" ("From OpenSubtitles, only when a film or episode has none in your language."), default on | Settings.kt; OnlineSubtitles.kt: OFF | same |
-| "OpenSubtitles account" heading with the hint: without an account the household gets 5 downloads a day; with a free account 20 | Settings.kt | same |
+| "OpenSubtitles account" is a line with the name that is signed in, and opens a panel with the hint: without an account the household gets 5 downloads a day; with a free account 20 | Settings.kt | same |
 | When no downloads are left: "No downloads left until HH:mm." in soft blue | Settings.kt: os_none_left_until | same |
 | Sign-in form: username field (hint "OpenSubtitles username (not your email)"), password field, "Sign in" pill (shows "Busy…", then status "Logging in…") | Settings.kt: signIn | same |
 | An email address in the username is refused with a long hint to use the username; wrong login gives "Wrong username or password."; network trouble gives "Could not reach OpenSubtitles. Try again later." | Settings.kt: signIn; strings os_* | same |
@@ -166,8 +174,8 @@
 ### Settings: Data and logout
 | Feature | Where | Port |
 | --- | --- | --- |
-| "Clear watch history" clears the active profile's history at once (no confirmation) and shows "Watch history cleared." in soft blue | Settings.kt: Section.DATA | same |
-| "Log out" asks again: first press turns it into "Sure? Press again" (blue), second press logs out | Settings.kt: confirmLogout | same |
+| "Clear watch history" (subject App) asks first in a panel, with the name of the profile; then the active profile's history is gone | Settings.kt: AppSection, SurePanel | same |
+| "Log out" (subject Subscription) asks first in a panel that says what stays | Settings.kt: SubscriptionSection, SurePanel | same |
 | Logging out forgets this subscription, its catalog and what was learned about the provider; it keeps profiles, history, My List, thumbs, favourite channels, language and switches, previews, sleep check, and who is watching | App.kt: logout; Prefs.kt: logout | same |
 | An install from before the language setting existed is written down as Dutch before logout so the next login does not switch language | Prefs.kt: logout | same |
 | If another subscription is saved, logout hands over to it and the app restarts on it; otherwise the login screen appears (the typed language question comes again only if no language was ever saved) | App.kt: logout; Prefs.kt | same |
@@ -176,9 +184,9 @@
 ### Settings: App and updates
 | Feature | Where | Port |
 | --- | --- | --- |
-| Shows Version, the open-source line (MIT, GitHub link), the TMDB / JustWatch / intro-skip credit, and the avatar credit | Settings.kt: Section.APP | same |
-| "Check for updates" pill (only when the build has an update address) with a status: "Checking…", "You have the latest version", "Downloading… NN%", or the failure text "Checking failed" / "Download failed" | Settings.kt; Updater.kt | android-only: web TV apps update through the store; closest equivalent is a "new version available" note from the store or a version file check |
-| When an update was found the pill turns blue and reads "Update to <version>"; pressing it downloads and installs | Settings.kt; Updater.kt: install | android-only |
+| First the language of the app itself (a panel; "as the device" or one of its own), then the version with the check for updates, the watch history, and "Credits": a panel with the open-source line (MIT, GitHub link), the TMDB / JustWatch / intro-skip credit and the avatar credit | Settings.kt: AppSection | same |
+| "Check for updates" line with the version at its end (only when the build has an update address) with a status: "Checking…", "You have the latest version", "Downloading… NN%", or the failure text "Checking failed" / "Download failed" | Settings.kt; Updater.kt | android-only: web TV apps update through the store; closest equivalent is a "new version available" note from the store or a version file check |
+| When an update was found the line reads "Update to <version>"; pressing it downloads and installs | Settings.kt; Updater.kt: install | android-only |
 
 ### App updates (how the updater works)
 | Feature | Where | Port |
@@ -236,7 +244,7 @@
 | previews | yes/no | yes | device |
 | preview_sound | yes/no | yes | device |
 | sleep_check | yes/no | yes | device |
-| profile | number (id of who is watching) | none (first profile) | device |
+| profile | number (id of who is watching) | none (the profile made first) | device |
 | start_live | yes/no | no | device |
 | update_snooze | text "version\|until-ms" | none | device |
 | expires, max_conn, trial, problem | number, number, yes/no, text | none, 1, no, none | device, cleared on provider change |
@@ -286,7 +294,7 @@
 - top-bar avatar = 40 dp, corner 12 dp (MainActivity.kt: ProfileButton)
 - settings: left list 230 dp wide, rows 38 dp high, 4 dp between rows, 14 dp text inset, 40 dp column gap, top padding 84 dp, right column top 56 dp and bottom 48 dp (Settings.kt:57-72)
 - settings info label column = 150 dp; switch pill = 72 dp wide; switch gap = 16 dp (Settings.kt: Info, Toggle)
-- settings QR = 150 dp, corner 12 dp, 10 dp padding; column 200 dp; gap 32 dp (Settings.kt: OnlineSubtitlesSettings)
+- settings QR = 150 dp, corner 12 dp, 10 dp padding; column 200 dp; gap 32 dp (Settings.kt: PlaybackSection, SubtitlesAccount)
 - update dot = 9 dp accent circle, 4 dp from the gear's top-right (MainActivity.kt:387)
 - update card = 560 dp wide, corner 24 dp, 32 dp padding, 12 dp spacing, scrim Ink.Bg at 80% (MainActivity.kt: UpdatePrompt)
 - update window allowed = first 45 s; snooze = 24 h; update check spacing = 3 h; background update job = 4 h; auto-install only after the app was off screen for 30 s (MainActivity.kt:211; Prefs.kt:147; Updater.kt:55; UpdateWorker.kt; App.kt)

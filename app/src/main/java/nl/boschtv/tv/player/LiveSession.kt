@@ -172,7 +172,7 @@ class LiveSession(private val c: AppContainer) {
                 if (s == Player.STATE_READY && state.replay == null && shiftStart == null) { retryJob?.cancel(); ext = opened }
                 if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.started = true; wasReady = true; state.opened++; if (state.replay == null && shiftStart == null) works = opened }
                 if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
-                if (s == Player.STATE_ENDED) { if (state.started) cause = StopCause.NOTHING_CAME; retry() }
+                if (s == Player.STATE_ENDED) { if (replayDone()) goLive() else { if (state.started) cause = StopCause.NOTHING_CAME; retry() } }
             }
             override fun onPlayerError(error: PlaybackException) {
                 val others = others
@@ -403,13 +403,16 @@ class LiveSession(private val c: AppContainer) {
 
     /** The clock time of the picture on screen. */
     fun position(): Long {
-        val start = shiftStart
+        val start = state.replay?.start ?: shiftStart
         return when {
             start != null -> start + player.currentPosition
             state.paused -> pausedAt - lag
             else -> System.currentTimeMillis() - lag
         }
     }
+
+    /** A replay that played to its end, or up to the live moment: nothing went wrong, live TV goes on. */
+    private fun replayDone(): Boolean = state.started && state.replay?.let { position() >= minOf(it.stop, System.currentTimeMillis()) - 60_000 } == true
 
     private fun toLive() { shiftStart = null; lag = 0; state.behind = false; state.paused = false; state.lagMs = 0; state.clip = null }
 
@@ -442,6 +445,7 @@ class LiveSession(private val c: AppContainer) {
     /** Watch a programme from its start through the provider's catch-up. */
     fun replay(ch: LiveChannel, p: ProgrammeEntity) {
         if (state.current?.family != ch.family) state.current?.let { state.previous = it }
+        toLive()   // a pause or a place behind live from before is over
         state.current = ch; state.replay = p; state.problem = null; state.buffering = true; state.started = false
         tuneJob?.cancel(); retryJob?.cancel()
         tuneJob = scope.launch {
@@ -768,7 +772,7 @@ class LiveSession(private val c: AppContainer) {
         val add = now - lastSaved
         val first = savedFamily != ch.family
         lastSaved = now; savedFamily = ch.family
-        val p = state.programmes.firstOrNull()?.takeIf { it.start <= position() && it.stop > position() }
+        val p = state.replay ?: state.programmes.firstOrNull()?.takeIf { it.start <= position() && it.stop > position() }
         scope.launch(Dispatchers.IO) {
             val profile = c.profiles.id()
             val dao = c.user.live()

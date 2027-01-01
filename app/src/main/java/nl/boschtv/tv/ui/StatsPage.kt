@@ -4,7 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,9 +22,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -33,9 +39,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 
-/** Settings > Your stats: what this profile watched, on all its devices together. */
+/** Settings > Your stats: what this profile watched, on all its devices together. Every card is a stop for the remote: that is how the page scrolls. */
 @Composable
-internal fun StatsSection(nav: Nav) {
+internal fun StatsSection(nav: Nav, first: FocusRequester) {
     val c = rememberContainer()
     val profile by c.profiles.active.collectAsState()
     val household by c.household.state.collectAsState()
@@ -48,14 +54,15 @@ internal fun StatsSection(nav: Nav) {
     val s = stats ?: return
     val locale = AppLanguage.locale
     val day = remember { DateTimeFormatter.ofPattern("d MMMM yyyy", locale) }
-    Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(profile?.name ?: stringResource(R.string.your_stats), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
             Text(stringResource(if (household is HouseholdState.On) R.string.stats_all_devices else R.string.stats_this_device, stringResource(R.string.stats_since, day.format(Stats.FIRST))),
                 style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
         }
         if (s.empty) { Text(stringResource(R.string.stats_empty), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft); return@Column }
         Figures(
+            first,
             Figure(stringResource(R.string.stats_time), howLong(s.minutes)),
             Figure(stringResource(R.string.stats_films), "${s.films}"),
             Figure(stringResource(R.string.stats_episodes), "${s.episodes}"),
@@ -74,9 +81,8 @@ internal fun StatsSection(nav: Nav) {
             s.streak.takeIf { it > 1 }?.let { Figure(stringResource(R.string.stats_streak), pluralStringResource(R.plurals.n_days, it, it)) },
             s.binge?.let { (card, n) -> Figure(stringResource(R.string.stats_binge), pluralStringResource(R.plurals.n_episodes, n, n), card.title) },
         )
-        if (facts.isNotEmpty()) Figures(*facts.toTypedArray())
-        // Last, because these are what the remote can go to: everything above scrolls along on the way.
-        if (s.titles.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (facts.isNotEmpty()) Figures(null, *facts.toTypedArray())
+        if (s.titles.isNotEmpty()) Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Title(stringResource(R.string.stats_most))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for ((card, min) in s.titles) Column(Modifier.width(MOST_W), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -107,24 +113,32 @@ private class Figure(val name: String, val value: String, val about: String? = n
 private fun Title(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
 
 @Composable
-private fun Figures(vararg figures: Figure) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    for (f in figures) Column(Modifier.weight(1f).background(Ink.Surface, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(f.value, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(f.name, style = NoteStyle, color = Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (f.about != null) Text(f.about, style = NoteStyle, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun Figures(first: FocusRequester?, vararg figures: Figure) = Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    figures.forEachIndexed { i, f ->
+        Card(Modifier.weight(1f).fillMaxHeight().then(if (i == 0 && first != null) Modifier.focusRequester(first) else Modifier), 2.dp) {
+            Text(f.value, style = MaterialTheme.typography.titleLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(f.name, style = NoteStyle, color = Ink.Soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (f.about != null) Text(f.about, style = NoteStyle, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
+}
+
+/** Only to look at: the remote stops on it, OK does nothing. */
+@Composable
+private fun Card(modifier: Modifier, spacing: Dp, content: @Composable ColumnScope.() -> Unit) = Tile({}, modifier, shape = RoundedCornerShape(12.dp), scale = 1f) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
 }
 
 /** Two beside each other, or the first one over the whole width. */
 @Composable
-private fun Pair2(one: @Composable (Modifier) -> Unit, other: (@Composable (Modifier) -> Unit)?) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-    one(Modifier.weight(1f))
-    other?.invoke(Modifier.weight(1f))
+private fun Pair2(one: @Composable (Modifier) -> Unit, other: (@Composable (Modifier) -> Unit)?) = Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    one(Modifier.weight(1f).fillMaxHeight())
+    other?.invoke(Modifier.weight(1f).fillMaxHeight())
 }
 
 /** Standing bars, over time; the highest in periwinkle. */
 @Composable
-private fun Columns(title: String, bars: List<Pair<String, Long>>, modifier: Modifier, labels: Boolean = true) = Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Columns(title: String, bars: List<Pair<String, Long>>, modifier: Modifier, labels: Boolean = true) = Card(modifier, 8.dp) {
     Title(title)
     val most = bars.maxOf { it.second }.coerceAtLeast(1)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
@@ -141,7 +155,7 @@ private fun Columns(title: String, bars: List<Pair<String, Long>>, modifier: Mod
 
 /** Lying bars, from the most to the least; the most in periwinkle. */
 @Composable
-private fun Lines(title: String, rows: List<Pair<String, Long>>, modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Lines(title: String, rows: List<Pair<String, Long>>, modifier: Modifier) = Card(modifier, 6.dp) {
     Title(title)
     val most = rows.maxOf { it.second }.coerceAtLeast(1)
     for ((name, minutes) in rows) Row(verticalAlignment = Alignment.CenterVertically) {
