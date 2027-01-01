@@ -23,8 +23,8 @@ fs.mkdirSync(out, { recursive: true });
 await sharp(Buffer.from(logo(80))).png().toFile(path.join(out, 'icon.png'));
 await sharp(Buffer.from(logo(130))).png().toFile(path.join(out, 'largeIcon.png'));
 
-// Splash: the logo centred on the app's dark background colour (#11103C, as in the Android banner).
+// Splash: the logo centred on the app's dark background colour (#141A40, as in the Android banner).
 const mark = await sharp(Buffer.from(logo(320))).png().toBuffer();
-await sharp({ create: { width: 1920, height: 1080, channels: 3, background: '#11103C' } })
+await sharp({ create: { width: 1920, height: 1080, channels: 3, background: '#141A40' } })
   .composite([{ input: mark, gravity: 'center' }]).png().toFile(path.join(out, 'splash.png'));
 console.log('icons written to', out);

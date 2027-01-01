@@ -26,11 +26,11 @@
   position: relative;
   flex-shrink: 0;
   border-radius: var(--shape);
-  color: #c3c8e0;
+  color: #c4c8e6;
 }
 
 .tile[data-focused] {
-  color: var(--focused-content, #f2f5fc);
+  color: var(--focused-content, #f1f0ff);
 }
 
 .scales {
@@ -49,11 +49,11 @@
   height: 100%;
   overflow: hidden;
   border-radius: var(--shape);
-  background: var(--color, #15143f);
+  background: var(--color, #141a40);
 }
 
 .tile[data-focused] > .surface {
-  background: var(--focused-color, #1f1e5a);
+  background: var(--focused-color, #1e275c);
 }
 
 /* Tile(ring = true): a 2.5 dp near-white border inside the shape while focused. */
@@ -64,7 +64,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  border: 2.5dp solid #f2f5fc;
+  border: 2.5dp solid #f1f0ff;
   border-radius: var(--shape);
   pointer-events: none;
 }
@@ -92,7 +92,7 @@
   top: -4.5dp;
   right: -4.5dp;
   bottom: -4.5dp;
-  border: 3dp solid #f2f5fc;
+  border: 3dp solid #f1f0ff;
   border-radius: var(--ring-corner);
   opacity: 0;
   transition: opacity 120ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -135,33 +135,33 @@
 
 .pill {
   background: transparent;
-  color: #c3c8e0;
+  color: #c4c8e6;
 }
 
 .pill.selected {
-  background: #1f1e5a;
-  color: #f2f5fc;
+  background: #1e275c;
+  color: #f1f0ff;
 }
 
 .pill.primary,
 .mainButton.primary {
-  background: #2979ff;
-  color: #f2f5fc;
+  background: #3b6cff;
+  color: #f1f0ff;
 }
 
 .mainButton.wash {
   background: rgba(255, 255, 255, 0.141);
-  color: #f2f5fc;
+  color: #f1f0ff;
 }
 
 /* Focused: near-white with dark text, a soft blue light under it (FocusGlow: Accent 70 %, 10 dp; 11 dp here: measured 2 px wider on Android). */
 .pill[data-focused],
 .mainButton[data-focused] {
-  background: #f2f5fc;
-  color: #0a0a24;
+  background: #f1f0ff;
+  color: #0a0d22;
   transform: scale(1.03);
   transition-duration: 300ms;
-  box-shadow: 0 0 11dp rgba(41, 121, 255, 0.7);
+  box-shadow: 0 0 11dp rgba(59, 108, 255, 0.7);
 }
 
 .pillRow {
@@ -188,7 +188,7 @@
   position: relative;
   flex-shrink: 0;
   border-radius: 50%;
-  color: #f2f5fc;
+  color: #f1f0ff;
   transition: transform 500ms cubic-bezier(0, 0, 0.2, 1);
 }
 
@@ -201,18 +201,18 @@
 }
 
 .active {
-  background: #2979ff;
+  background: #3b6cff;
 }
 
 .iconAction[data-focused] {
-  background: #f2f5fc;
-  color: #0a0a24;
+  background: #f1f0ff;
+  color: #0a0d22;
   transition-duration: 300ms;
 }
 
 .iconActionPage[data-focused] {
   transform: scale(1.06);
-  box-shadow: 0 0 11dp rgba(41, 121, 255, 0.7);
+  box-shadow: 0 0 11dp rgba(59, 108, 255, 0.7);
 }
 
 .iconActionBar[data-focused] {
@@ -223,7 +223,7 @@
 .caption {
   margin-top: 6dp;
   white-space: nowrap;
-  color: #c3c8e0;
+  color: #c4c8e6;
   visibility: hidden;
 }
 
@@ -233,7 +233,7 @@
 }
 
 .iconAction[data-focused] + .caption {
-  color: #f2f5fc;
+  color: #f1f0ff;
 }
 
 /* ---- panel lines ---------------------------------------------------------------------------- */
@@ -245,16 +245,16 @@
   width: 100%;
   padding: 0 12dp;
   border-radius: 10dp;
-  color: #c3c8e0;
+  color: #c4c8e6;
 }
 
 .choiceRow.on {
-  color: #f2f5fc;
+  color: #f1f0ff;
 }
 
 .choiceRow[data-focused] {
-  background: #f2f5fc;
-  color: #0a0a24;
+  background: #f1f0ff;
+  color: #0a0d22;
 }
 
 .choiceIcon {
@@ -298,17 +298,17 @@
 }
 
 .choiceRow[data-focused] .chip {
-  background: rgba(10, 10, 36, 0.08);
+  background: rgba(10, 13, 34, 0.08);
 }
 
 .tick {
   margin-left: 10dp;
-  color: #7fb0ff;
+  color: #b9beff;
   flex-shrink: 0;
 }
 
 .choiceRow[data-focused] .tick {
-  color: #2979ff;
+  color: #3b6cff;
 }
 
 .chevron {
@@ -331,12 +331,12 @@
 }
 
 .choiceRow[data-focused] .switch {
-  background: rgba(10, 10, 36, 0.2);
+  background: rgba(10, 13, 34, 0.2);
 }
 
 .switch.switchOn,
 .choiceRow[data-focused] .switch.switchOn {
-  background: #2979ff;
+  background: #3b6cff;
 }
 
 .knob {
@@ -366,7 +366,7 @@
   letter-spacing: 0;
   /* titleMedium.copy(fontSize = 14.sp) keeps titleMedium's line height */
   android-lines: 18.75sp;
-  color: #f2f5fc;
+  color: #f1f0ff;
 }
 
 .panelSubtitle {
@@ -374,7 +374,7 @@
   font-weight: 400;
   letter-spacing: 0;
   android-lines: 14sp;
-  color: #9096b5;
+  color: #9098b8;
 }
 
 .panelLine {
@@ -386,7 +386,7 @@
 .panelSection {
   font-size: 10sp;
   letter-spacing: 1.2sp;
-  color: #9096b5;
+  color: #9098b8;
   padding: 14dp 0 4dp 14dp;
 }
 
@@ -407,7 +407,7 @@
 .art {
   width: 100%;
   height: 100%;
-  background: #15143f;
+  background: #141a40;
 }
 
 .artText {
@@ -418,8 +418,8 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  background: #1f1e5a;
-  color: #c3c8e0;
+  background: #1e275c;
+  color: #c4c8e6;
 }
 
 /* A width of its own: Lines measures the width it is given, and a box shrunk to its text keeps changing it. */
@@ -433,7 +433,7 @@
   width: 4dp;
   height: 4dp;
   border-radius: 50%;
-  background: #9096b5;
+  background: #9098b8;
 }
 
 .metaLine {
@@ -447,7 +447,7 @@
 }
 
 .metaPart {
-  color: #c3c8e0;
+  color: #c4c8e6;
   white-space: nowrap;
 }
 
@@ -458,7 +458,7 @@
   flex-shrink: 0;
   height: 34dp;
   border-radius: 14dp;
-  color: #9096b5;
+  color: #9098b8;
   transition: transform 500ms cubic-bezier(0, 0, 0.2, 1);
 }
 
@@ -467,8 +467,8 @@
 }
 
 .navItem[data-focused] {
-  background: #f2f5fc;
-  color: #0a0a24;
+  background: #f1f0ff;
+  color: #0a0d22;
   transform: scale(1.06);
   transition-duration: 300ms;
 }
@@ -492,7 +492,7 @@
   margin-left: 7dp;
   flex-shrink: 0;
   border-radius: 50%;
-  background: #2979ff;
+  background: #3b6cff;
 }
 
 .underline {
@@ -501,7 +501,7 @@
   left: 50%;
   height: 3dp;
   border-radius: 1.5dp;
-  background: #2979ff;
+  background: #3b6cff;
   transform: translate3d(-50%, 0, 0);
 }
 
@@ -549,7 +549,7 @@
   position: relative;
   width: 100%;
   height: 100%;
-  background: #15143f;
+  background: #141a40;
 }
 
 .widePic {
@@ -622,7 +622,7 @@
   top: 6dp;
   padding: 2dp 6dp;
   border-radius: 4dp;
-  background: #2979ff;
+  background: #3b6cff;
   color: #ffffff;
   white-space: nowrap;
 }
@@ -643,7 +643,7 @@
   letter-spacing: 0;
   white-space: nowrap;
   color: transparent;
-  background-image: linear-gradient(to bottom, #f2f5fc 0%, rgba(242, 245, 252, 0.8) 55%, rgba(242, 245, 252, 0.12) 100%);
+  background-image: linear-gradient(to bottom, #f1f0ff 0%, rgba(241, 240, 255, 0.8) 55%, rgba(241, 240, 255, 0.12) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   transform: translate3d(-2dp, 18dp, 0);
@@ -674,21 +674,21 @@
 
 .wideTitle {
   padding-top: 10dp;
-  color: #f2f5fc;
+  color: #f1f0ff;
 }
 
 .wideLabel {
-  color: #9096b5;
+  color: #9098b8;
 }
 
 .newWord {
-  color: #7fb0ff;
+  color: #b9beff;
   font-weight: 600;
 }
 
 .wideDescription {
   padding-top: 4dp;
-  color: #c3c8e0;
+  color: #c4c8e6;
 }
 
 .dim {
@@ -729,7 +729,7 @@
   padding: 1.5dp;
   border-radius: 50%;
   border: 1.5dp solid rgba(0, 0, 0, 0.25);
-  background: #2979ff;
+  background: #3b6cff;
   background-clip: content-box;
   color: #ffffff;
   display: flex;
@@ -842,7 +842,7 @@
   margin-top: 2dp;
   font-size: 12dp;
   line-height: 16dp;
-  color: #c3c8e0;
+  color: #c4c8e6;
 }
 
 /* ---- rows ------------------------------------------------------------------------------------ */
@@ -861,7 +861,7 @@
 .rowTitleText {
   font-size: 15sp;
   font-weight: 700;
-  color: #f2f5fc;
+  color: #f1f0ff;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -875,7 +875,7 @@
 .rowRing {
   position: absolute;
   left: 0;
-  border: 3dp solid #f2f5fc;
+  border: 3dp solid #f1f0ff;
   border-radius: 18.5dp;
   opacity: 0;
   pointer-events: none;
@@ -899,7 +899,7 @@
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: rgba(10, 10, 36, 0.78);
+  background: rgba(10, 13, 34, 0.78);
   box-shadow: 0 0 0 1dp rgba(255, 255, 255, 0.14);
   opacity: 0;
   pointer-events: none;
@@ -936,7 +936,7 @@
   width: 40dp;
   opacity: 0;
   pointer-events: none;
-  background: linear-gradient(to right, var(--page-tint, #0a0a24), var(--page-tint-clear, rgba(10, 10, 36, 0)));
+  background: linear-gradient(to right, var(--page-tint, #0a0d22), var(--page-tint-clear, rgba(10, 13, 34, 0)));
   transition: opacity 160ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -949,7 +949,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  border: 3dp solid #f2f5fc;
+  border: 3dp solid #f1f0ff;
   border-radius: 18.5dp;
   opacity: 0;
   pointer-events: none;

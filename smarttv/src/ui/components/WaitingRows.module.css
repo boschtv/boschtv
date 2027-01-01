@@ -20,7 +20,7 @@
 .name {
   height: 12dp;
   border-radius: 4dp;
-  background: rgba(242, 245, 252, 0.07);
+  background: rgba(241, 240, 255, 0.07);
 }
 
 .row {
@@ -31,5 +31,5 @@
 .tile {
   flex-shrink: 0;
   border-radius: 14dp;
-  background: rgba(242, 245, 252, 0.07);
+  background: rgba(241, 240, 255, 0.07);
 }

@@ -247,8 +247,8 @@ export function TileEdge(): JSX.Element {
 }
 
 /** The calm grey of a tile without a picture ([EndTile], the slim buttons of Live TV), and a little lighter under the remote. */
-export const CALM_TILE = 'rgba(242, 245, 252, 0.07)'
-export const CALM_TILE_HI = 'rgba(242, 245, 252, 0.14)'
+export const CALM_TILE = 'rgba(241, 240, 255, 0.07)'
+export const CALM_TILE_HI = 'rgba(241, 240, 255, 0.14)'
 
 /** The tile at the end of a row that leads on (See all): an icon and its name on calm grey. [turn]: the icon turned, degrees. */
 export function EndTile(p: Pick<TileProps, 'onClick' | 'onFocus' | 'focus' | 'focusRing' | 'className' | 'style' | 'data'> & { icon: Sym; name: string; turn?: number }): JSX.Element {

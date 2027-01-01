@@ -54,7 +54,7 @@
 .tileName {
   position: relative;
   max-width: 78%;
-  text-shadow: 0 1px 6px rgba(10, 10, 36, 0.8);
+  text-shadow: 0 1px 6px rgba(10, 13, 34, 0.8);
 }
 
 /* An actor's page: their portrait in the middle, their name, and how much there is to see with them. */

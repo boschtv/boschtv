@@ -8,7 +8,7 @@ const config: CapacitorConfig = {
   appId: 'nl.boschtv.phone',
   appName: 'BoschTV',
   webDir: '../../dist/phone',
-  backgroundColor: '#0A0A24',
+  backgroundColor: '#0A0D22',
   ios: { contentInset: 'never' },
   ...(url ? { server: { url, cleartext: true } } : {}),
 }

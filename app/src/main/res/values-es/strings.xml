@@ -819,6 +819,7 @@
     <string name="devices_who_later">No se comparte nada hasta que elijas. También puedes hacerlo más tarde en Ajustes, en Tus dispositivos.</string>
     <string name="sort_match">Mejor resultado</string>
     <string name="search_field">Título, canal o programa</string>
+    <string name="search_press_ok">Pulsa OK para escribir</string>
     <string name="and_list">%1$s y %2$s</string>
     <string name="text_in">«%1$s» en %2$s</string>
     <string name="any">Todos</string>

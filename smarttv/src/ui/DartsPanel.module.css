@@ -213,7 +213,7 @@
 }
 
 .cell.won {
-  color: #0a0a24;
+  color: #0a0d22;
   font-weight: 700;
 }
 
@@ -263,8 +263,8 @@
 }
 
 .box[data-focused] {
-  background: #f2f5fc;
-  color: #0a0a24;
+  background: #f1f0ff;
+  color: #0a0d22;
 }
 
 .boxSide {
@@ -285,7 +285,7 @@
 }
 
 .box[data-focused] .rule {
-  background: rgba(10, 10, 36, 0.12);
+  background: rgba(10, 13, 34, 0.12);
 }
 
 .round,
@@ -302,7 +302,7 @@
 }
 
 .box[data-focused] .round {
-  background: rgba(10, 10, 36, 0.12);
+  background: rgba(10, 13, 34, 0.12);
 }
 
 .nobody {
@@ -319,7 +319,7 @@
 }
 
 .box[data-focused] .small {
-  color: #0a0a24;
+  color: #0a0d22;
 }
 
 .boxName,
@@ -360,5 +360,5 @@
 }
 
 .box[data-focused] .boxSeed {
-  color: rgba(10, 10, 36, 0.6);
+  color: rgba(10, 13, 34, 0.6);
 }

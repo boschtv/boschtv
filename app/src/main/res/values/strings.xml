@@ -820,6 +820,7 @@
     <string name="devices_who_later">Nothing is shared until you choose. You can do this later in Settings, under Your devices.</string>
     <string name="sort_match">Best match</string>
     <string name="search_field">Title, channel or show</string>
+    <string name="search_press_ok">Press OK to type</string>
     <string name="and_list">%1$s and %2$s</string>
     <string name="text_in">“%1$s” in %2$s</string>
     <string name="any">Any</string>

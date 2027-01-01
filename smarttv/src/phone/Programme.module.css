@@ -85,7 +85,7 @@
 .otherShade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgba(10, 10, 36, 0) 50%, rgba(10, 10, 36, 0.6));
+  background: linear-gradient(rgba(10, 13, 34, 0) 50%, rgba(10, 13, 34, 0.6));
 }
 
 .otherTag {
@@ -100,7 +100,7 @@
   height: 18px;
   padding: 0 6px;
   border-radius: 4px;
-  background: rgba(10, 10, 36, 0.72);
+  background: rgba(10, 13, 34, 0.72);
   font-size: 11px;
   font-weight: 600;
 }

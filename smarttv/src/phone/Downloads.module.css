@@ -83,7 +83,7 @@
   margin: 8px var(--phone-edge) 20px;
   padding: 12px 14px;
   border-radius: 16px;
-  background: linear-gradient(120deg, #1f1e5a, var(--ink-surface));
+  background: linear-gradient(120deg, #1e275c, var(--ink-surface));
   text-align: start;
   color: var(--ink-text);
   transition: transform 140ms;
@@ -199,7 +199,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: rgba(10, 10, 36, 0.62);
+  background: rgba(10, 13, 34, 0.62);
 }
 
 .itemName {
@@ -234,7 +234,7 @@
 
 .offline {
   margin: 8px var(--phone-edge) 18px;
-  background: #1f1e5a;
+  background: #1e275c;
 }
 
 .switch {

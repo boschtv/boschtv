@@ -22,7 +22,7 @@ function Saved(): JSX.Element | null {
   useEffect(() => setReady(true), [])
   if (!ready || !source.isConfigured) return null
   return (
-    <div data-testid="bench-source" style={{ position: 'absolute', right: 24, bottom: 24, color: '#9096B5', font: '24px monospace' }}>
+    <div data-testid="bench-source" style={{ position: 'absolute', right: 24, bottom: 24, color: '#9098B8', font: '24px monospace' }}>
       {'saved: ' + source.host + ' ' + source.username}
     </div>
   )
