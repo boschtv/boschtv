@@ -138,6 +138,7 @@ function container(): void {
       },
     },
     library: {
+      played: async () => {},
       progress: async (id: string) => fake.progress.get(id) ?? null,
       saveMovie: async (_t: TitleEntity, streamId: number, _c: string | null, pos: number, dur: number) => {
         fake.saved.push(`movie ${streamId} ${pos}/${dur}`)

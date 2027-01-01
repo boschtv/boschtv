@@ -288,9 +288,7 @@ export const Titles = {
    * logo and pictures would then show a different film.
    */
   sameTitle(provider: string, names: ReadonlyArray<string | null>): boolean {
-    // "Frozen 2" and "Frozen II", "Part One" and "Part 1", "Fast & Furious" and "Fast and Furious".
-    const words = (s: string): string[] =>
-      Titles.fold(s).split(' ').filter((w) => w.length > 0 && !littleWords.has(w)).map((w) => numbers.get(w) ?? w)
+    const words = Titles.words
     const p = words(provider)
     if (p.length === 0) return true
     const knownNames = names.filter((n) => !isBlank(n)).map((n) => words(n as string)).filter((w) => w.length > 0)
@@ -303,6 +301,11 @@ export const Titles = {
       const nj = n.join('')
       return pj.indexOf(nj) >= 0 || nj.indexOf(pj) >= 0
     })
+  },
+
+  /** What a name is compared by: "Frozen 2" and "Frozen II", "Part One" and "Part 1", "Fast & Furious" and "Fast and Furious" are alike. */
+  words(s: string): string[] {
+    return Titles.fold(s).split(' ').filter((w) => w.length > 0 && !littleWords.has(w)).map((w) => numbers.get(w) ?? w)
   },
 
   /**

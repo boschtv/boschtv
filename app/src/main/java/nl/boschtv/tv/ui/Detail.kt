@@ -106,6 +106,9 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
     var seasonPicked by remember(key) { mutableStateOf(false) }
     /** All seasons as a list, for a series with many of them. */
     var seasonList by remember(key) { mutableStateOf(false) }
+    /** The seasons, to tick off without playing them ([WatchedPanel]). */
+    var marking by remember(key) { mutableStateOf(false) }
+    val markButton = remember { FocusRequester() }
     /** The episode OK was held on: what can be done with it, on the right. */
     var held by remember(key) { mutableStateOf<EpisodeEntity?>(null) }
     var heldMenu by remember(key) { mutableStateOf(false) }
@@ -271,6 +274,9 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
                             }
                         }, active = showCast)
                         IconAction(if (inList) Sym.BookmarkAdded else Sym.BookmarkAdd, if (inList) stringResource(R.string.in_my_list) else stringResource(R.string.tab_my_list), { scope.launch { inList = c.library.toggleList(t.key) } })
+                        // Seen before, somewhere else: all of it ticked off, or some seasons.
+                        if (t.kind != KIND_MOVIE) IconAction(Sym.Check, stringResource(R.string.mark_watched), { marking = true }, Modifier.focusRequester(markButton),
+                            active = episodes.isNotEmpty() && episodes.all { progress[nl.boschtv.tv.data.db.ContentIds.of(it)]?.finished == true })
                         IconAction(Sym.ThumbUp, stringResource(R.string.like), { scope.launch { liked = if (liked == true) null else true; c.library.rate(t.key, liked) } }, active = liked == true)
                         IconAction(Sym.ThumbDown, stringResource(R.string.dislike), { scope.launch { liked = if (liked == false) null else false; c.library.rate(t.key, liked) } }, active = liked == false)
                     }
@@ -423,6 +429,7 @@ fun DetailScreen(key: String, nav: Nav, focus: FocusRequester, back: FocusReques
                 // The panel lets the remote out only once it is gone: then the tile gets it back.
                 onDone = { heldMenu = false; scope.launch { delay(60); runCatching { heldTile.requestFocus() } } })
         }
+        if (marking) WatchedPanel(key, t.name) { marking = false; scope.launch { delay(60); runCatching { markButton.requestFocus() } } }
         if (seasonList) {
             val seasons = episodes.map { it.season }.distinct().sorted()
             val first = remember { FocusRequester() }

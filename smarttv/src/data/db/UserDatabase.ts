@@ -33,6 +33,10 @@ export interface ProfileEntity {
   syncId: string
   /** When the name, avatar, colour or kids switch was last changed. */
   changedAt: number
+  /** Where it stands among the others, from 1; 0: never put anywhere, so after those that were, in the order they were made. */
+  place: number
+  /** When it was put there: a time of its own, so that a new name does not undo it. */
+  placedAt: number
 }
 
 /** 32 hexadecimal characters, as on Android. */
@@ -45,7 +49,7 @@ export function newSyncId(): string {
 
 export function ProfileEntity(init: Pick<ProfileEntity, 'name' | 'avatar' | 'color'> & Partial<ProfileEntity>): ProfileEntity {
   const createdAt = init.createdAt ?? Clock.now()
-  return { id: 0, createdAt, kids: false, syncId: init.syncId ?? newSyncId(), changedAt: createdAt, ...init }
+  return { id: 0, createdAt, kids: false, syncId: init.syncId ?? newSyncId(), changedAt: createdAt, place: 0, placedAt: 0, ...init }
 }
 
 /**
@@ -99,6 +103,28 @@ export interface RemovedEntity {
   what: string
   at: number
 }
+
+/**
+ * One time a profile watched something, for its stats: of a series the whole evening. [titleKey] is a title's, or
+ * [LIVE] and the name of a channel. What was marked as watched without playing is not in here.
+ */
+export interface WatchedEntity {
+  profileId: number
+  titleKey: string
+  /** In minutes since 1970. */
+  start: number
+  ms: number
+  /** How many films or episodes were seen to their end. */
+  done: number
+  /** Watched on this device: only then it can still grow here. */
+  here: boolean
+}
+
+/** `WatchedEntity.LIVE`. */
+export const LIVE = 'l:'
+
+/** `WatchedEntity.minutes`. */
+export const minutesOf = (w: WatchedEntity) => Math.floor(w.ms / 60_000)
 
 /** `ProgressEntity.isEpisode`. */
 export function isEpisode(p: ProgressEntity): boolean {
@@ -167,6 +193,12 @@ export const ContentIds = {
 
 const NUL = '\u0000'
 
+/** A title something was watched of, and when it was last changed. */
+export interface BegunTitle {
+  titleKey: string
+  lastAt: number
+}
+
 /** Everything here belongs to one profile: every query takes its id. */
 export class LibraryDao {
   constructor(private readonly db: UserDatabase) {}
@@ -190,9 +222,28 @@ export class LibraryDao {
     return this.of(this.db.progressTable, profile).filter((p) => p.titleKey === key)
   }
 
-  // SELECT * FROM progress WHERE profileId = :profile ORDER BY updatedAt DESC LIMIT :limit
-  async recentProgress(profile: number, limit: number): Promise<ProgressEntity[]> {
-    return sortedWith(this.of(this.db.progressTable, profile), compareByDescending<ProgressEntity>((p) => p.updatedAt)).slice(0, limit)
+  /** All at once: a series can have hundreds of episodes. */
+  async saveAllProgress(rows: readonly ProgressEntity[]): Promise<void> {
+    for (const p of rows) this.db.progressTable.replace(p)
+  }
+
+  /** Everything of the [titles] titles watched last, so that a long series does not push the others out. */
+  async recentProgress(profile: number, titles: number): Promise<ProgressEntity[]> {
+    const rows = sortedWith(this.of(this.db.progressTable, profile), compareByDescending<ProgressEntity>((p) => p.updatedAt))
+    const keys = new Set<string>()
+    for (const p of rows) if (keys.size < titles) keys.add(p.titleKey)
+    return rows.filter((p) => keys.has(p.titleKey))
+  }
+
+  /** Every title with something of it watched, the one watched last first. One with only a next episode put ready is not among them. */
+  async begun(profile: number): Promise<BegunTitle[]> {
+    const at = new Map<string, number>()
+    const begun = new Set<string>()
+    for (const p of this.of(this.db.progressTable, profile)) {
+      at.set(p.titleKey, Math.max(at.get(p.titleKey) ?? 0, p.updatedAt))
+      if (p.finished || p.positionMs > 0) begun.add(p.titleKey)
+    }
+    return sortedWith(Array.from(begun, (titleKey) => ({ titleKey, lastAt: at.get(titleKey) ?? 0 })), compareByDescending<BegunTitle>((b) => b.lastAt))
   }
 
   // DELETE FROM progress WHERE profileId = :profile AND titleKey = :key
@@ -328,14 +379,52 @@ export class ConstraintError extends Error {
   }
 }
 
+export class WatchedDao {
+  constructor(private readonly db: UserDatabase) {}
+
+  // SELECT * FROM watched WHERE profileId = :profile AND start >= :from ORDER BY start
+  async since(profile: number, from: number): Promise<WatchedEntity[]> {
+    return sortedWith(this.db.watchedTable.values().filter((w) => w.profileId === profile && w.start >= from), compareBy<WatchedEntity>((w) => w.start))
+  }
+
+  // SELECT * FROM watched WHERE profileId = :profile AND titleKey = :key AND here = 1 AND start >= :from ORDER BY start DESC LIMIT 1
+  async going(profile: number, key: string, from: number): Promise<WatchedEntity | null> {
+    let last: WatchedEntity | null = null
+    for (const w of this.db.watchedTable.values()) {
+      if (w.profileId === profile && w.titleKey === key && w.here && w.start >= from && (last === null || w.start > last.start)) last = w
+    }
+    return last
+  }
+
+  // SELECT * FROM watched WHERE profileId = :profile AND titleKey = :key AND start = :start
+  async at(profile: number, key: string, start: number): Promise<WatchedEntity | null> {
+    return this.db.watchedTable.get(profile + NUL + key + NUL + start) ?? null
+  }
+
+  // @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(w: WatchedEntity)
+  async save(w: WatchedEntity): Promise<void> {
+    this.db.watchedTable.replace(w)
+  }
+
+  // DELETE FROM watched WHERE profileId = :profile
+  async clear(profile: number): Promise<void> {
+    this.db.watchedTable.removeWhere((w) => w.profileId === profile)
+  }
+}
+
 export class ProfileDao {
   constructor(private readonly db: UserDatabase) {}
 
   private all(): ProfileEntity[] {
-    return sortedWith(this.db.profileTable.values(), compareBy<ProfileEntity>((p) => p.createdAt, (p) => p.id))
+    return sortedWith(this.db.profileTable.values(), compareBy<ProfileEntity>((p) => (p.place === 0 ? 1 : 0), (p) => p.place, (p) => p.createdAt, (p) => p.id))
   }
 
-  // SELECT * FROM profiles ORDER BY createdAt, id
+  // SELECT * FROM profiles ORDER BY place = 0, place, createdAt, id
+  async inOrder(): Promise<ProfileEntity[]> {
+    return this.all()
+  }
+
+  // The same, as it changes
   observe(): StateFlow<ProfileEntity[]> {
     return observe([this.db.profileTable], () => this.all())
   }
@@ -385,9 +474,9 @@ export class UserDatabase {
   static readonly NAME = 'boschtv-user'
   /**
    * The layout of the IndexedDB database. 1: Android's UserDatabase version 4. 2: its version 5 (the `removed`
-   * store; the new fields of older rows are filled in by [upgrade]).
+   * store; the new fields of older rows are filled in by [upgrade]). 3: its version 7 (the `watched` store).
    */
-  static readonly IDB_VERSION = 2
+  static readonly IDB_VERSION = 3
 
   readonly profileTable = new Table<ProfileEntity>('profiles', (p) => String(p.id), { idbKey: (p) => p.id })
   readonly progressTable = new Table<ProgressEntity>('progress', (p) => p.profileId + NUL + p.contentId, { idbKey: (p) => [p.profileId, p.contentId] })
@@ -396,12 +485,13 @@ export class UserDatabase {
   readonly favoriteTable = new Table<FavoriteEntity>('favorites', (p) => p.profileId + NUL + p.channel, { idbKey: (p) => [p.profileId, p.channel] })
   readonly hiddenTable = new Table<HiddenEntity>('hidden', (p) => p.profileId + NUL + p.titleKey, { idbKey: (p) => [p.profileId, p.titleKey] })
   readonly removedTable = new Table<RemovedEntity>('removed', (r) => r.profileId + NUL + r.kind + NUL + r.what, { idbKey: (r) => [r.profileId, r.kind, r.what] })
+  readonly watchedTable = new Table<WatchedEntity>('watched', (w) => w.profileId + NUL + w.titleKey + NUL + w.start, { idbKey: (w) => [w.profileId, w.titleKey, w.start] })
   readonly channelSettingTable = new Table<ChannelSettingEntity>('channel_settings', (s) => s.family, { idbKey: (s) => s.family })
   readonly liveHistoryTable = new Table<LiveHistoryEntity>('live_history', (h) => h.profileId + NUL + h.family + NUL + h.start, { idbKey: (h) => [h.profileId, h.family, h.start] })
   readonly reminderTable = new Table<ReminderEntity>('reminders', (r) => r.profileId + NUL + r.family + NUL + r.start, { idbKey: (r) => [r.profileId, r.family, r.start] })
   readonly liveSavedTable = new Table<LiveSavedEntity>('live_saved', (s) => s.profileId + NUL + s.family + NUL + s.start + NUL + s.title, { idbKey: (s) => [s.profileId, s.family, s.start, s.title] })
 
-  private readonly daos = { library: new LibraryDao(this), profiles: new ProfileDao(this), live: new LiveUserDao(this) }
+  private readonly daos = { library: new LibraryDao(this), profiles: new ProfileDao(this), live: new LiveUserDao(this), watched: new WatchedDao(this) }
   private profileSeq = 0
 
   private constructor(
@@ -416,6 +506,10 @@ export class UserDatabase {
 
   profiles(): ProfileDao {
     return this.daos.profiles
+  }
+
+  watched(): WatchedDao {
+    return this.daos.watched
   }
 
   live(): LiveUserDao {
@@ -477,7 +571,7 @@ export class UserDatabase {
     holder.db = db
     const tables = [
       db.profileTable, db.progressTable, db.myListTable, db.ratingTable, db.favoriteTable, db.hiddenTable, db.removedTable,
-      db.channelSettingTable, db.liveHistoryTable, db.reminderTable, db.liveSavedTable,
+      db.channelSettingTable, db.liveHistoryTable, db.reminderTable, db.liveSavedTable, db.watchedTable,
     ]
     ;(store as unknown as { tables: unknown }).tables = tables
     await store.load()
@@ -494,10 +588,12 @@ export class UserDatabase {
     return db
   }
 
-  /** What Android's migrations 4 to 5 and 5 to 6 do. Goes by the rows, not the version: what is missing is filled in once and saved. */
+  /** What Android's migrations 4 to 5, 5 to 6 and 6 to 7 do. Goes by the rows, not the version: what is missing is filled in once and saved. */
   private upgrade(): void {
     for (const p of this.profileTable.values()) {
-      if (!p.syncId) this.profileTable.set({ ...p, syncId: newSyncId(), changedAt: p.createdAt })
+      if (p.syncId && p.place !== undefined) continue
+      const who = p.syncId ? p : { ...p, syncId: newSyncId(), changedAt: p.createdAt }
+      this.profileTable.set({ ...who, place: p.place ?? 0, placedAt: p.placedAt ?? 0 })
     }
     for (const p of this.progressTable.values()) {
       if (p.changedAt !== undefined && p.markedAt !== undefined) continue
@@ -529,6 +625,7 @@ export const USER_STORES = [
   { name: 'favorites', keyPath: ['profileId', 'channel'] },
   { name: 'hidden', keyPath: ['profileId', 'titleKey'] },
   { name: 'removed', keyPath: ['profileId', 'kind', 'what'] },
+  { name: 'watched', keyPath: ['profileId', 'titleKey', 'start'] },
   { name: 'channel_settings', keyPath: 'family' },
   { name: 'live_history', keyPath: ['profileId', 'family', 'start'] },
   { name: 'reminders', keyPath: ['profileId', 'family', 'start'] },

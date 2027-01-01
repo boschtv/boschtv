@@ -48,6 +48,9 @@ private val Type = Typography(
     labelSmall = style(11, 700, 1.0),
 )
 
+/** Small text in the app's own font: notes, names under a chart. */
+internal val NoteStyle = style(12, 400, 0.0, 16)
+
 @Composable
 fun BoschTheme(content: @Composable () -> Unit) {
     MaterialTheme(

@@ -1,4 +1,5 @@
 import { Clock } from '../kit/clock'
+import { compareBy, sortedWith } from '../kit/collections'
 import { combineFlows, type StateFlow } from '../kit/flow'
 import { orNull, type Scope } from '../kit/scope'
 import { t } from '../ui/Texts'
@@ -19,13 +20,13 @@ export class Profiles {
   }
 
   /**
-   * Every profile in the order they were made. Kotlin's is null until the database has answered; the
+   * Every profile in the order they were put in, or else were made. Kotlin's is null until the database has answered; the
    * database is read before the app starts here, so this is a list from the first moment (empty until the
    * first profile is made on a first start).
    */
   readonly all: StateFlow<ProfileEntity[]>
 
-  /** The one watching: the chosen profile, or the first one when that was never chosen or is gone. */
+  /** The one watching: the chosen profile, or the oldest one when that was never chosen or is gone (so another order never changes who is watching). */
   readonly active: StateFlow<ProfileEntity | null>
 
   constructor(
@@ -35,7 +36,7 @@ export class Profiles {
     defaultAvatar: string = DEFAULT_AVATAR,
   ) {
     this.all = this.dao.observe()
-    this.active = combineFlows(this.dao.observe(), prefs.profile, (list, id) => list.find((p) => p.id === id) ?? list[0] ?? null)
+    this.active = combineFlows(this.dao.observe(), prefs.profile, (list, id) => Profiles.watching(list, id))
     // Profile 1 is the one the data from before profiles belongs to.
     scope.launch(async () => {
       if ((await this.dao.count()) === 0) {
@@ -74,6 +75,37 @@ export class Profiles {
     return clean.id
   }
 
+  /** Puts a profile at [place] among the others, 1 being the first. The rest keeps its order, on every device of the household. */
+  async move(id: number, place: number): Promise<void> {
+    await this.db.withTransaction(async () => {
+      const list = await this.dao.inOrder()
+      // One time for all of them: of two orders made on two devices, the last one counts as a whole.
+      const at = Clock.after(list.reduce((n, p) => Math.max(n, p.placedAt), 0))
+      const order = Profiles.moved(list, id, place)
+      for (let i = 0; i < order.length; i++) await this.dao.update({ ...order[i], place: i + 1, placedAt: at })
+    })
+  }
+
+  /** The profile [id] of [list], or else the one made first, wherever it stands in the list. */
+  static watching(list: ProfileEntity[], id: number | null): ProfileEntity | null {
+    return list.find((p) => p.id === id) ?? sortedWith(list, compareBy<ProfileEntity>((p) => p.createdAt, (p) => p.id))[0] ?? null
+  }
+
+  /** [list] with the profile [id] at [place], 1 being the first. */
+  static moved(list: ProfileEntity[], id: number, place: number): ProfileEntity[] {
+    const me = list.find((p) => p.id === id)
+    if (!me) return list
+    const rest = list.filter((p) => p !== me)
+    const at = Math.min(Math.max(place - 1, 0), rest.length)
+    return rest.slice(0, at).concat([me], rest.slice(at))
+  }
+
+  /** [list] in the order of [ids]; a profile that is not in there (just made on another device) comes last. */
+  static arranged(list: ProfileEntity[], ids: number[]): ProfileEntity[] {
+    const known = ids.map((id) => list.find((p) => p.id === id)).filter((p): p is ProfileEntity => p !== undefined)
+    return known.concat(list.filter((p) => ids.indexOf(p.id) < 0))
+  }
+
   /** Removes a profile and everything it watched, saved and rated. The last profile cannot go. */
   async delete(id: number): Promise<void> {
     if ((await this.dao.count()) <= 1) return
@@ -87,6 +119,7 @@ export class Profiles {
       await lib.clearList(id)
       await lib.clearRatings(id)
       await lib.clearFavorites(id)
+      await this.db.watched().clear(id)
       await this.dao.delete(id)
     })
   }

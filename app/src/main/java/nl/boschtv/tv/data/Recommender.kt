@@ -109,6 +109,15 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
     }
 
 
+    /** What people watch now, for the search page before anything was asked: this week's list, or what the provider calls popular. */
+    suspend fun popular(services: Long, kids: Boolean, limit: Int = 20): List<Card> {
+        val keys = trends.keys("trend").take(400)
+        val cards = catalog.byKeys(keys)
+        val hot = keys.mapNotNull { cards[it] }.filter { (services == 0L || it.services and services != 0L) && (it.genres and Genre.KIDS.bit != 0L) == kids }
+        if (hot.size >= 5) return hot.take(limit)
+        return catalog.cards(TitleQuery(services = services, genresAll = if (kids) Genre.KIDS.bit else 0L, sort = Sort.TOP, dutchFirst = false, limit = limit))
+    }
+
     /**
      * The film series this profile is in the middle of: a film of it was watched in the last month and another
      * part is still to see. Without that month one film seen long ago kept its row for ever. One row per series, all its films this line has in order of release, most recently watched

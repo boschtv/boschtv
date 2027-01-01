@@ -182,7 +182,7 @@ private fun SetupSteps(setup: HouseholdSetup, large: Boolean, window: Boolean = 
 /** Settings > Your devices: the same profiles and history on every device, and who has them. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DevicesSection(time: SimpleDateFormat, date: SimpleDateFormat) {
+internal fun DevicesSection(panels: Panels) {
     val c = rememberContainer()
     val household = c.household
     val scope = rememberCoroutineScope()
@@ -200,29 +200,31 @@ internal fun DevicesSection(time: SimpleDateFormat, date: SimpleDateFormat) {
     val turning = setup
     DisposableEffect(turning) { onDispose { turning?.close() } }
 
-    Column(Modifier.onFocusChanged { keeper.inside = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(keeper.modifier) {
-            val s = state
+    Column(Modifier.onFocusChanged { keeper.inside = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val s = state
+        val synced = (s as? HouseholdState.On)?.takeIf { it.problem == null && it.syncedAt > 0 }
+        if (turning == null) Group(stringResource(R.string.share_same), first = true, end = synced?.let { stringResource(R.string.devices_synced, moment(it.syncedAt)) })
+        Box(keeper.modifier.padding(horizontal = 12.dp)) {
             val line = when {
                 turning != null -> null
                 s is HouseholdState.Off -> if (s.removed) stringResource(R.string.devices_removed) else null
                 s !is HouseholdState.On -> null
                 s.problem == Problem.FULL -> stringResource(R.string.devices_full)
                 s.problem == Problem.OFFLINE -> stringResource(R.string.devices_waiting)
-                s.syncedAt > 0 -> stringResource(R.string.devices_synced, time.format(Date(s.syncedAt)))
+                synced != null -> null
                 else -> stringResource(R.string.devices_loading)
             }
             val calm = s is HouseholdState.On && s.problem == null
-            if (line != null) Text(line, style = MaterialTheme.typography.titleMedium, color = if (calm) Ink.Muted else Ink.AccentSoft, modifier = Modifier.widthIn(max = TEXT_WIDTH))
+            if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = if (calm) Ink.Muted else Ink.AccentSoft, modifier = Modifier.widthIn(max = TEXT_WIDTH))
         }
         when {
             turning != null -> {
                 val view by turning.view.collectAsState()
                 LaunchedEffect(view == SetupView.Done) { if (view == SetupView.Done) scope.launch { keeper.during { on = household.on; setup = null } } }
-                SetupSteps(turning, large = false)
+                Box(Modifier.padding(horizontal = 12.dp)) { SetupSteps(turning, large = false) }
             }
-            on -> Sharing(keeper, date)
-            else -> {
+            on -> Sharing(keeper, panels)
+            else -> Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.devices_about), style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, modifier = Modifier.widthIn(max = TEXT_WIDTH))
                 Pill(stringResource(R.string.devices_turn_on), {
                     scope.launch {
@@ -269,16 +271,12 @@ private const val LOOK_EVERY = 15_000L
 private const val LOOKS = 20
 
 /** Your devices while it is on: who has the profiles, and how to stop. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Sharing(keeper: FocusKeeper, date: SimpleDateFormat) {
+private fun Sharing(keeper: FocusKeeper, panels: Panels) {
     val household = rememberContainer().household
     val scope = rememberCoroutineScope()
     var details by remember { mutableStateOf<Details?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
-    var code by remember { mutableStateOf<String?>(null) }
-    /** The button to press again: "stop", "erase" or a device. */
-    var sure by remember { mutableStateOf<String?>(null) }
 
     suspend fun attempt(what: suspend () -> Unit) {
         try { what(); note = null }
@@ -292,28 +290,61 @@ private fun Sharing(keeper: FocusKeeper, date: SimpleDateFormat) {
         read()
         repeat(LOOKS) { delay(LOOK_EVERY); runCatching { details = household.details() } }
     }
+    /** The panel goes first and the remote is back on this page, before lines here disappear. */
+    fun after(to: FocusRequester? = null, what: suspend () -> Unit) { if (to != null) panels.close(to) else panels.close(); scope.launch { delay(250); attempt(what) } }
 
-    fun twice(what: String, run: () -> Unit) { if (sure == what) { sure = null; run() } else sure = what }
-    for (d in details?.devices.orEmpty()) Row(Modifier.widthIn(max = TEXT_WIDTH).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(d.name ?: "BoschTV", style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1)
-            Text(if (d.me) stringResource(R.string.devices_this) else stringResource(R.string.devices_last_used, date.format(Date(d.used))), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+    val day = remember { SimpleDateFormat("d MMMM yyyy", AppLanguage.locale) }
+    val devices = details?.devices.orEmpty().sortedByDescending { it.me }
+    for (d in devices) key(d.id) {
+        val name = d.name ?: "BoschTV"
+        if (d.me) ChoiceRow(name, true, {}, Modifier.focusRequester(keeper.next), detail = stringResource(R.string.devices_this))
+        else {
+            val used = stringResource(R.string.devices_last_used, day.format(Date(d.used)))
+            Opens(panels, name, used) {
+                val first = remember { FocusRequester() }
+                SidePanel(name, { panels.close() }, subtitle = used, first = first) {
+                    item { ChoiceRow(stringResource(R.string.remove_named, name), false, { after(keeper.next) { household.remove(d.id); details = household.details() } }, Modifier.focusRequester(first), icon = Sym.Close.vector()) }
+                    panelNote(Texts.get(R.string.remove_device_hint))
+                }
+            }
         }
-        if (!d.me) Pill(stringResource(if (sure == d.id) R.string.sure_again else R.string.devices_remove), {
-            twice(d.id) { scope.launch { keeper.during { }; attempt { household.remove(d.id) }; if (note == null) read() } }
-        }, selected = true, primary = sure == d.id)
     }
-    Text(stringResource(R.string.devices_add_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.widthIn(max = TEXT_WIDTH))
-    note?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink.AccentSoft, modifier = Modifier.widthIn(max = TEXT_WIDTH)) }
-    code?.let {
-        Text(it, style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 1.sp), color = Ink.Text)
-        Text(stringResource(R.string.devices_write_down), style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft)
+    Text(stringResource(R.string.devices_add_hint), style = NoteStyle, color = Ink.Muted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+    note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.AccentSoft, modifier = Modifier.padding(horizontal = 12.dp)) }
+
+    Group(stringResource(R.string.more))
+    Opens(panels, stringResource(R.string.devices_new_code), stringResource(R.string.devices_new_code_hint)) { RecoveryCode { panels.close() } }
+    Opens(panels, stringResource(R.string.stop_syncing), stringResource(R.string.stop_syncing_hint)) {
+        val first = remember { FocusRequester() }
+        SidePanel(stringResource(R.string.stop_syncing), { panels.close() }, first = first) {
+            panelNote(Texts.get(R.string.devices_keep))
+            item { ChoiceRow(stringResource(R.string.cancel), false, { panels.close() }, Modifier.focusRequester(first)) }
+            item { ChoiceRow(stringResource(R.string.devices_stop), false, { after { household.stop() } }) }
+            item { ChoiceRow(stringResource(R.string.devices_erase), false, { after { household.erase() } }) }
+        }
     }
-    Pill(stringResource(R.string.devices_new_code), { scope.launch { attempt { code = household.newRecoveryCode() } } }, Modifier.focusRequester(keeper.next), selected = true)
-    Text(stringResource(R.string.devices_new_code_hint), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.widthIn(max = TEXT_WIDTH))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pill(stringResource(if (sure == "stop") R.string.sure_again else R.string.devices_stop), { twice("stop") { scope.launch { attempt { household.stop() } } } }, selected = true, primary = sure == "stop")
-        Pill(stringResource(if (sure == "erase") R.string.sure_again else R.string.devices_erase), { twice("erase") { scope.launch { attempt { household.erase() } } } }, selected = true, primary = sure == "erase")
+}
+
+/** A code to get in with when no other device is at hand: made here, and shown this once. */
+@Composable
+private fun RecoveryCode(onDone: () -> Unit) {
+    val household = rememberContainer().household
+    val scope = rememberCoroutineScope()
+    val first = remember { FocusRequester() }
+    var code by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    SidePanel(stringResource(R.string.devices_new_code), onDone, first = first) {
+        val made = code
+        panelNote(Texts.get(if (made != null) R.string.devices_write_down else R.string.devices_new_code_hint))
+        if (made != null) item { Text(made, style = MaterialTheme.typography.titleLarge.copy(letterSpacing = 1.sp), color = Ink.Text, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) }
+        if (failed) panelNote(Texts.get(R.string.devices_offline))
+        // One line that stays, so the remote does too.
+        item(key = "do") {
+            ChoiceRow(stringResource(if (made != null) R.string.done else R.string.devices_new_code), false, {
+                if (made != null) onDone() else scope.launch {
+                    try { code = household.newRecoveryCode(); failed = false } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true }
+                }
+            }, Modifier.focusRequester(first))
+        }
     }
-    Text(stringResource(R.string.devices_keep), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
 }

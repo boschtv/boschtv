@@ -9,13 +9,13 @@
  * One title is done at a time and without waiting in between, so nobody else can change its rows meanwhile.
  */
 import {
-  idOf, merge, type ChannelsItem, type Item, type Mark, type ProfileItem, type Seen, type TitleItem,
+  idOf, merge, monthOf, type ChannelsItem, type Item, type Mark, type ProfileItem, type Seen, type TitleItem, type WatchedItem,
 } from '../../../../sync/format/items'
-import { sorted, sortedBy } from '../../kit/collections'
+import { compareBy, sorted, sortedWith } from '../../kit/collections'
 import { TimeSlicer } from '../../kit/scope'
 import {
-  ContentIds, newSyncId, ProfileEntity, SUGGESTED, type FavoriteEntity, type HiddenEntity, type MyListEntity, type ProgressEntity,
-  type RatingEntity, type RemovedEntity, type RemovedKind, type UserDatabase,
+  ContentIds, LIVE, minutesOf, newSyncId, ProfileEntity, SUGGESTED, type FavoriteEntity, type HiddenEntity, type MyListEntity, type ProgressEntity,
+  type RatingEntity, type RemovedEntity, type RemovedKind, type UserDatabase, type WatchedEntity,
 } from '../db/UserDatabase'
 import type { Change } from '../db/Table'
 import { Homes, namedByKey, type TitleLook } from './Homes'
@@ -41,6 +41,7 @@ export interface Outcome {
 }
 
 const NUL = '\u0000'
+const MINUTE = 60_000
 
 /** The rows of one title of one profile. */
 class Rows {
@@ -77,7 +78,7 @@ export class Reconciler {
     private readonly titles: TitleLook,
     private readonly ids: Uint8Array,
     /** Somebody changed something here. "finished": a film or an episode was seen to its end. */
-    onLocalChange: (what: 'progress' | 'finished' | 'other') => void = () => {},
+    onLocalChange: (what: 'progress' | 'finished' | 'live' | 'other') => void = () => {},
   ) {
     this.homes = new Homes(titles)
     const u = user
@@ -97,6 +98,14 @@ export class Reconciler {
     watch(u.ratingTable, 'other', byTitle)
     watch(u.hiddenTable, 'other', byTitle)
     watch(u.favoriteTable, 'other', (r: FavoriteEntity) => 'channels' + NUL + r.profileId)
+    this.stops.push(u.watchedTable.onChange((c) => {
+      if (this.applying) return
+      if (c.kind === 'clear') return void (this.dirty = null)
+      const row = c.row as WatchedEntity
+      if (this.dirty) this.dirty.add('watched' + NUL + row.profileId)
+      // Of a film or a series the place somebody is at is saved as well, which passes this on.
+      if (c.kind === 'put' && row.titleKey.startsWith(LIVE)) onLocalChange('live')
+    }))
     watch(u.removedTable, 'other', (r: RemovedEntity) =>
       r.kind === 'favorite' ? 'channels' + NUL + r.profileId : r.kind === 'profile' ? 'profiles' : r.kind === 'history' ? 'history' : r.profileId + NUL + r.what)
   }
@@ -124,15 +133,10 @@ export class Reconciler {
     const u = this.user
     const me = u.profileTable.values()[0]
     if (!me || u.profileTable.size !== 1 || !isUntouched(me)) return
-    for (const t of [u.progressTable, u.myListTable, u.ratingTable, u.favoriteTable, u.hiddenTable, u.removedTable]) if (t.size > 0) return
-    let first: ProfileItem | null = null
-    this.known.forEach((k) => {
-      const p = k.item
-      if (p && p.kind === 'profile' && !p.deleted && (first === null || p.createdAt < first.createdAt)) first = p
-    })
-    const it = first as ProfileItem | null
-    if (it === null) return
-    this.quietly(() => u.profileTable.set({ ...me, name: it.name, avatar: it.avatar, color: it.color, kids: it.kids, createdAt: it.createdAt, syncId: it.profile, changedAt: it.changed }))
+    for (const t of [u.progressTable, u.myListTable, u.ratingTable, u.favoriteTable, u.hiddenTable, u.removedTable, u.watchedTable]) if (t.size > 0) return
+    const it = this.people()[0]
+    if (!it) return
+    this.quietly(() => u.profileTable.set({ ...me, name: it.name, avatar: it.avatar, color: it.color, kids: it.kids, createdAt: it.createdAt, syncId: it.profile, changedAt: it.changed, place: it.place, placedAt: it.placed }))
     this.dirty = null
   }
 
@@ -141,7 +145,8 @@ export class Reconciler {
     this.known.forEach((k) => {
       if (k.item && k.item.kind === 'profile' && !k.item.deleted) out.push(k.item)
     })
-    return sortedBy(out, (p) => p.createdAt)
+    // The order profiles are shown in.
+    return sortedWith(out, compareBy<ProfileItem>((p) => (p.place === 0 ? 1 : 0), (p) => p.place, (p) => p.createdAt, (p) => p.profile))
   }
 
   /**
@@ -191,7 +196,7 @@ export class Reconciler {
         // What was taken away or erased here was about this TV's own copy, not about what the others have.
         u.removedTable.removeWhere((r) => r.profileId === id)
         this.joined.add(id)
-        u.profileTable.set({ ...me, name: it.name, avatar: it.avatar, color: it.color, kids: it.kids, createdAt: it.createdAt, syncId: it.profile, changedAt: it.changed })
+        u.profileTable.set({ ...me, name: it.name, avatar: it.avatar, color: it.color, kids: it.kids, createdAt: it.createdAt, syncId: it.profile, changedAt: it.changed, place: it.place, placedAt: it.placed })
       })
     })
     this.dirty = null
@@ -211,7 +216,8 @@ export class Reconciler {
     for (const p of u.favoriteTable.values()) see(p.addedAt)
     for (const p of u.hiddenTable.values()) see(p.at)
     for (const p of u.removedTable.values()) see(p.at)
-    for (const p of u.profileTable.values()) see(p.changedAt)
+    for (const p of u.profileTable.values()) see(Math.max(p.changedAt, p.placedAt))
+    for (const p of u.watchedTable.values()) see(p.start * MINUTE)
     const by = latest + offset <= now ? offset : 0
     if (by === 0 && latest <= now) return
     const fix = (n: number) => Math.min(n + by, now)
@@ -222,7 +228,10 @@ export class Reconciler {
       for (const p of u.favoriteTable.values()) u.favoriteTable.set({ ...p, addedAt: fix(p.addedAt) })
       for (const p of u.hiddenTable.values()) u.hiddenTable.set({ ...p, at: fix(p.at) })
       for (const p of u.removedTable.values()) u.removedTable.set({ ...p, at: fix(p.at) })
-      for (const p of u.profileTable.values()) u.profileTable.set({ ...p, createdAt: fix(p.createdAt), changedAt: fix(p.changedAt) })
+      for (const p of u.profileTable.values()) u.profileTable.set({ ...p, createdAt: fix(p.createdAt), changedAt: fix(p.changedAt), placedAt: p.placedAt === 0 ? 0 : fix(p.placedAt) })
+      const watched = u.watchedTable.values()
+      u.watchedTable.clear()
+      for (const p of watched) u.watchedTable.set({ ...p, start: Math.floor(fix(p.start * MINUTE) / MINUTE) })
     })
     this.dirty = null
   }
@@ -266,6 +275,14 @@ export class Reconciler {
     for (const [profile, pid] of Array.from(people)) {
       const id = idOf(this.ids, { kind: 'channels', profile, channels: [] })
       if (isDirty(id) || isDirty('channels' + NUL + pid)) this.quietly(() => this.channels(profile, pid, id, out))
+    }
+    const other = new Set<string>()
+    if (!all) before!.forEach((id) => {
+      const item = this.known.get(id)?.item
+      if (item && item.kind === 'watched') other.add(item.profile)
+    })
+    for (const [profile, pid] of Array.from(people)) {
+      if (other.has(profile) || isDirty('watched' + NUL + pid)) this.quietly(() => this.watched(profile, pid, out))
     }
     this.joined.clear()
     return out
@@ -313,7 +330,7 @@ export class Reconciler {
       if (here) {
         mix({
           kind: 'profile', profile, name: here.name, avatar: here.avatar, color: here.color, kids: here.kids,
-          createdAt: here.createdAt, changed: here.changedAt, deleted: false, cleared: this.clearedAt(here.id),
+          createdAt: here.createdAt, changed: here.changedAt, deleted: false, cleared: this.clearedAt(here.id), place: here.place, placed: here.placedAt,
         })
       }
       if (removed && server) mix({ ...server, deleted: true })
@@ -323,7 +340,7 @@ export class Reconciler {
         if (here) gone.push(here)
       } else {
         const row: ProfileEntity = {
-          id: here ? here.id : 0, name: now.name, avatar: now.avatar, color: now.color, kids: now.kids, createdAt: now.createdAt, changedAt: now.changed, syncId: profile,
+          id: here ? here.id : 0, name: now.name, avatar: now.avatar, color: now.color, kids: now.kids, createdAt: now.createdAt, changedAt: now.changed, syncId: profile, place: now.place, placedAt: now.placed,
         }
         let pid = row.id
         if (!here) {
@@ -355,7 +372,7 @@ export class Reconciler {
   /** A profile and everything of it, without telling the household (which knows, or never knew it). */
   forgetPerson(pid: number): void {
     const u = this.user
-    for (const t of [u.progressTable, u.myListTable, u.ratingTable, u.favoriteTable, u.hiddenTable, u.removedTable]) {
+    for (const t of [u.progressTable, u.myListTable, u.ratingTable, u.favoriteTable, u.hiddenTable, u.removedTable, u.watchedTable]) {
       ;(t as { removeWhere(test: (r: { profileId: number }) => boolean): number }).removeWhere((r) => r.profileId === pid)
     }
     u.profileTable.remove(String(pid))
@@ -576,6 +593,40 @@ export class Reconciler {
     if (merged.channels.length > 0) this.offer(out, merged, server)
   }
 
+  // ---- What was watched, a month at a time
+
+  private watched(profile: string, pid: number, out: Outcome): void {
+    const table = this.user.watchedTable
+    const cleared = this.clearedAt(pid)
+    const had = new Map<number, WatchedItem>()
+    this.known.forEach((k) => {
+      if (k.item && k.item.kind === 'watched' && k.item.profile === profile) had.set(k.item.month, k.item)
+    })
+    table.removeWhere((w) => w.profileId === pid && w.start * MINUTE <= cleared)
+    const here = new Map<number, WatchedEntity[]>()
+    for (const w of table.values()) {
+      // Less than a minute is no watching; it may still grow.
+      if (w.profileId !== pid || (minutesOf(w) === 0 && w.done === 0)) continue
+      const month = monthOf(w.start)
+      here.set(month, (here.get(month) ?? []).concat(w))
+    }
+    for (const month of Array.from(new Set(Array.from(had.keys()).concat(Array.from(here.keys()))))) {
+      const mine: WatchedItem = {
+        kind: 'watched', profile, month, sittings: (here.get(month) ?? []).map((w) => ({ key: w.titleKey, start: w.start, minutes: minutesOf(w), done: w.done })),
+      }
+      const server = had.get(month) ?? null
+      const merged = merge(server ?? mine, mine) as WatchedItem
+      merged.sittings = merged.sittings.filter((s) => s.start * MINUTE > cleared)
+      for (const s of merged.sittings) {
+        const row = table.get(pid + NUL + s.key + NUL + s.start)
+        if (row && minutesOf(row) >= s.minutes && row.done >= s.done) continue
+        table.set({ profileId: pid, titleKey: s.key, start: s.start, ms: Math.max(s.minutes * MINUTE, row ? row.ms : 0), done: s.done, here: row !== undefined && row.here })
+        out.changed = true
+      }
+      if (server !== null || merged.sittings.length > 0) this.offer(out, merged, server)
+    }
+  }
+
   /** To be sent, unless it is what the server has, or something only a newer app can read. */
   private offer(out: Outcome, item: Item, server: Item | null): void {
     if (server !== null && same(item, server)) return
@@ -587,7 +638,7 @@ export class Reconciler {
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-const profileAs = (p: ProfileEntity) => [p.name, p.avatar, p.color, p.kids, p.createdAt, p.changedAt]
+const profileAs = (p: ProfileEntity) => [p.name, p.avatar, p.color, p.kids, p.createdAt, p.changedAt, p.place, p.placedAt]
 const starOf = (f: Pick<FavoriteEntity, 'epgId' | 'addedAt'>) => [f.epgId, f.addedAt]
 
 /** In the order the format has them, to be compared as text. */

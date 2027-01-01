@@ -35,7 +35,7 @@ export function SearchTab(p: { toTop: number }): JSX.Element {
         return
       }
       await s.delay(180)
-      setFound({ text, cards: await s.guard(c.catalog.search(text, 60, 0)) })
+      setFound({ text, cards: await s.guard(c.catalog.search(text, 60)) })
     },
     [text],
   )

@@ -166,7 +166,6 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
         <h2 className={css.text}>{t('languages_title')}</h2>
         <LanguageChoices content={content} onChange={save} />
         <p className={css.text}>{t('languages_hint')}</p>
-        <p className={css.example}>{t('your_language_example')}</p>
         <h2 className={css.text}>{t('countries_title')}</h2>
         <CountryChoices content={content} onChange={save} />
         <p className={css.text}>{t('countries_hint')}</p>

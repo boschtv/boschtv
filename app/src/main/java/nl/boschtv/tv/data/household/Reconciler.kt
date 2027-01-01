@@ -9,6 +9,7 @@ import nl.boschtv.tv.data.db.ProgressEntity
 import nl.boschtv.tv.data.db.ProgressEntity.Companion.SUGGESTED
 import nl.boschtv.tv.data.db.RatingEntity
 import nl.boschtv.tv.data.db.RemovedEntity
+import nl.boschtv.tv.data.db.WatchedEntity
 
 /**
  * Makes this TV's own tables and the household's items say the same.
@@ -66,14 +67,14 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
      * it becomes that household's first profile, instead of a stranger next to it.
      */
     suspend fun becomeFirst(isUntouched: (ProfileEntity) -> Boolean) {
-        val first = known.values.mapNotNull { it.item as? ProfileItem }.filter { !it.deleted }.minByOrNull { it.createdAt } ?: return
+        val first = known.values.mapNotNull { it.item as? ProfileItem }.filter { !it.deleted }.minWithOrNull(inOrder) ?: return
         tables.alone { t ->
             val me = t.profiles.all.singleOrNull() ?: return@alone
             if (t.nothing && isUntouched(me)) t.profiles.put(first.asRow(me.id))
         }
     }
 
-    private val people get() = known.values.mapNotNull { it.item as? ProfileItem }.filter { !it.deleted }.sortedBy { it.createdAt }
+    private val people get() = known.values.mapNotNull { it.item as? ProfileItem }.filter { !it.deleted }.sortedWith(inOrder)
 
     /**
      * The next person of this TV who may be somebody the household has already; null: that is clear for everybody.
@@ -122,8 +123,8 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
         val latest = maxOf(
             maxOf(t.progress.all.maxOfOrNull { it.updatedAt } ?: 0, t.list.all.maxOfOrNull { it.addedAt } ?: 0, t.ratings.all.maxOfOrNull { it.at } ?: 0),
             maxOf(t.favorites.all.maxOfOrNull { it.addedAt } ?: 0, t.hidden.all.maxOfOrNull { it.at } ?: 0),
-            maxOf(t.removed.all.maxOfOrNull { it.at } ?: 0, t.profiles.all.maxOfOrNull { it.changedAt } ?: 0),
-        )
+            maxOf(t.removed.all.maxOfOrNull { it.at } ?: 0, t.profiles.all.maxOfOrNull { maxOf(it.changedAt, it.placedAt) } ?: 0),
+        ).coerceAtLeast((t.watched.all.maxOfOrNull { it.start } ?: 0) * MINUTE)
         val by = if (latest + offset <= now) offset else 0
         if (by == 0L && latest <= now) return@alone
         fun fix(n: Long) = minOf(n + by, now)
@@ -138,7 +139,11 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
         for (p in t.favorites.all) t.favorites.put(p.copy(addedAt = fix(p.addedAt)))
         for (p in t.hidden.all) t.hidden.put(p.copy(at = fix(p.at)))
         for (p in t.removed.all) t.removed.put(p.copy(at = fix(p.at)))
-        for (p in t.profiles.all) t.profiles.put(p.copy(createdAt = fix(p.createdAt), changedAt = fix(p.changedAt)))
+        for (p in t.watched.all) {
+            t.watched.remove(t.watched.keyOf(p))
+            t.watched.put(p.copy(start = fix(p.start * MINUTE) / MINUTE))
+        }
+        for (p in t.profiles.all) t.profiles.put(p.copy(createdAt = fix(p.createdAt), changedAt = fix(p.changedAt), placedAt = if (p.placedAt == 0L) 0 else fix(p.placedAt)))
     }
 
     suspend fun run(): Outcome {
@@ -203,7 +208,10 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
             profiles()
             val people = t.profiles.all.associate { it.syncId to it.id }
             groups(people).forEach(::title)
-            for ((profile, pid) in people) channels(profile, pid)
+            for ((profile, pid) in people) {
+                channels(profile, pid)
+                watched(profile, pid)
+            }
             return out
         }
 
@@ -222,6 +230,7 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
                 if (here != null) {
                     val mine = ProfileItem(
                         profile, here.name, here.avatar, here.color, here.kids, here.createdAt, here.changedAt, deleted = false, cleared = clearedAt(here.id),
+                        place = here.place, placed = here.placedAt,
                     )
                     now = merge(now ?: mine, mine)
                 }
@@ -260,6 +269,7 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
             t.favorites.removeIf { it.profileId == pid }
             t.hidden.removeIf { it.profileId == pid }
             t.removed.removeIf { it.profileId == pid }
+            t.watched.removeIf { it.profileId == pid }
             t.profiles.remove(pid)
         }
 
@@ -414,6 +424,28 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
             if (merged.channels.isNotEmpty()) offer(merged, server)
         }
 
+        // ---- What was watched, a month at a time
+
+        private fun watched(profile: String, pid: Long) {
+            val cleared = clearedAt(pid)
+            val had = known.values.mapNotNull { it.item as? WatchedItem }.filter { it.profile == profile }.associateBy { it.month }
+            t.watched.removeIf { it.profileId == pid && it.start * MINUTE <= cleared }
+            // Less than a minute is no watching; it may still grow.
+            val here = t.watched.of(pid).filter { it.minutes > 0 || it.done > 0 }.groupBy { monthOf(it.start) }
+            for (month in had.keys + here.keys) {
+                val mine = WatchedItem(profile, month, here[month].orEmpty().map { Sitting(it.titleKey, it.start, it.minutes, it.done) })
+                val server = had[month]
+                val merged = merge(server ?: mine, mine).let { m -> m.copy(sittings = m.sittings.filter { it.start * MINUTE > cleared }) }
+                for (s in merged.sittings) {
+                    val row = t.watched[SatAt(pid, s.key, s.start)]
+                    if (row != null && row.minutes >= s.minutes && row.done >= s.done) continue
+                    t.watched.put(WatchedEntity(pid, s.key, s.start, maxOf(s.minutes * MINUTE, row?.ms ?: 0), s.done, row?.here == true))
+                    out.changed = true
+                }
+                if (server != null || merged.sittings.isNotEmpty()) offer(merged, server)
+            }
+        }
+
         /** To be sent, unless it is what the server has, or something only a newer app can read. */
         private fun offer(item: Item, server: Item?) {
             if (item == server) return
@@ -425,9 +457,11 @@ class Reconciler(private val tables: TablesStore, titles: TitleLook, private val
     }
 }
 
+private const val MINUTE = 60_000L
+
 private fun TitleItem.named() = Named(key, name, year, tmdb)
 
-private fun ProfileItem.asRow(id: Long) = ProfileEntity(id, name, avatar, color, createdAt, kids, syncId = profile, changedAt = changed)
+private fun ProfileItem.asRow(id: Long) = ProfileEntity(id, name, avatar, color, createdAt, kids, syncId = profile, changedAt = changed, place = place, placedAt = placed)
 
 private fun seenOf(p: ProgressEntity) = Seen(p.season ?: -1, p.number ?: -1, p.positionMs, p.durationMs, p.finished, p.updatedAt, p.changedAt, p.markedAt)
 

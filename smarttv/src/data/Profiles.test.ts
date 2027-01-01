@@ -85,6 +85,43 @@ describe('Profiles', () => {
     expect((await db.library().removed(0)).length).toBe(1)
   })
 
+  it('puts a profile in another place, which a new name does not undo and a new profile does not disturb', async () => {
+    const { profiles } = await make()
+    for (const name of ['A', 'B', 'C']) await profiles.save(ProfileEntity({ name, avatar: 'x', color: 0 }))
+    const names = () => profiles.all.value.map((p) => p.name)
+    const id = (name: string) => profiles.all.value.find((p) => p.name === name)!.id
+    expect(names()).toEqual(['Me', 'A', 'B', 'C'])
+    await profiles.move(id('B'), 1)
+    expect(names()).toEqual(['B', 'Me', 'A', 'C'])
+    await profiles.move(id('B'), 3)
+    expect(names()).toEqual(['Me', 'A', 'B', 'C'])
+    await profiles.move(id('Me'), 99)
+    expect(names()).toEqual(['A', 'B', 'C', 'Me'])
+    await profiles.save({ ...profiles.all.value[0], name: 'Z' })
+    await profiles.save(ProfileEntity({ name: 'New', avatar: 'x', color: 0 }))
+    expect(names()).toEqual(['Z', 'B', 'C', 'Me', 'New'])
+  })
+
+  it('shows an order that is being made, with a profile that came in meanwhile at the end', async () => {
+    const { profiles } = await make()
+    for (const name of ['A', 'B']) await profiles.save(ProfileEntity({ name, avatar: 'x', color: 0 }))
+    const list = profiles.all.value
+    const [me, a, b] = list.map((p) => p.id)
+    expect(Profiles.arranged(list, [b, me]).map((p) => p.id)).toEqual([b, me, a])
+    expect(Profiles.arranged(list, [a, 99, b, me]).map((p) => p.id)).toEqual([a, b, me])
+  })
+
+  it('another order does not change who is watching, also when nobody was ever chosen', async () => {
+    const { profiles } = await make()
+    const kid = await profiles.save(ProfileEntity({ name: 'Kid', avatar: 'k', color: 0 }))
+    await profiles.move(kid, 1)
+    expect(profiles.all.value.map((p) => p.id)).toEqual([kid, 1])
+    expect(profiles.active.value!.id).toBe(1)
+    await profiles.select(kid)
+    await profiles.move(kid, 2)
+    expect(profiles.active.value!.id).toBe(kid)
+  })
+
   it('waits for the first profile on a cold start', async () => {
     ;(globalThis as { indexedDB: IDBFactory }).indexedDB = new IDBFactory()
     const db = await UserDatabase.create()

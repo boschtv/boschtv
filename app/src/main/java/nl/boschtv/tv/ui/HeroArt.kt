@@ -175,7 +175,7 @@ fun Modifier.drift(url: String?): Modifier {
 }
 
 /**
- * The background of a page of posters (search, genres, See all, My List): the colour of the poster the
+ * The background of a page of posters (search, See all, My List): the colour of the poster the
  * remote is on at the top, running out into the usual night blue, so these pages belong with the home screen.
  */
 @Composable

@@ -109,6 +109,9 @@ data class TitleCore(
 
 data class KeyHash(val key: String, val coreHash: Long)
 
+/** How many titles have [value] in the column that was counted. */
+data class Tally(val value: Long?, val n: Int)
+
 /** Light projection used for every row, grid and hero. */
 data class TitleRow(
     val key: String,

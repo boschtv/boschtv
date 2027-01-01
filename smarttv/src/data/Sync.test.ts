@@ -27,7 +27,7 @@ describe('SharperVersionTest', () => {
       new Listing(3, Language.ENGLISH, true, null, null, 1, false, 'mp4'),
       new Listing(4, Language.ENGLISH, true, 'Dolby Vision', null, 1, false, 'mkv'),
     ], 4)
-    expect(out).toEqual(['2;mkv;4K;same', '3;mp4;en', '4;mkv;copy;en Dolby Vision'])
+    expect(out).toEqual(['2;mkv;4K;same', '3;mp4;copy;en', '4;mkv;copy;en Dolby Vision'])
   })
 
   it('aMultiOrOtherLanguage4kIsNotMarked', () => {
@@ -53,6 +53,21 @@ describe('SharperVersionTest', () => {
 
   it('nothingIsMarkedWhenThePlayingListingNamesNoLanguage', () => {
     expect(filmAlts(new Listing(1, Language.DUTCH, false, null), [new Listing(2, Language.DUTCH, true, '4K')], 4)).toEqual(['2;;4K'])
+  })
+
+  /** A Dutch copy of a film is in English as well: the English one is no button, but stays in the player's list. */
+  it('anotherLanguageIsAChoiceOnlyWhereItSoundsDifferent', () => {
+    const plain = (id: number, l: Language, lang = 0) => new Listing(id, l, true, null, null, lang)
+    const en = plain(2, Language.ENGLISH, 1)
+    expect(filmAlts(main, [en], 4)).toEqual(['2;;copy;en'])
+    expect(filmAlts(plain(1, Language.ENGLISH), [plain(2, Language.DUTCH, 1)], 4)).toEqual(['2;;copy;nl'])
+    // Dubbed without saying so: German, and children's films.
+    expect(filmAlts(plain(1, Language.GERMAN), [en], 4)).toEqual(['2;;en'])
+    expect(filmAlts(main, [plain(2, Language.GERMAN, 1)], 4)).toEqual(['2;;de'])
+    expect(filmAlts(main, [en], 4, true)).toEqual(['2;;en'])
+    // The Dutch copy says it is dubbed, or says nothing at all.
+    expect(filmAlts(new Listing(1, Language.DUTCH, true, null, null, 0, true), [en], 4)).toEqual(['2;;en'])
+    expect(filmAlts(new Listing(1, Language.DUTCH, false, null), [en], 4)).toEqual(['2;;en'])
   })
 
   /** "2026 Movies (Sub)" and "(Dub)" of one film: both can be chosen, and each says what it is. */
@@ -328,7 +343,52 @@ describe('SyncManager', () => {
     expect(t.sourceId).toBe(1)
     expect(t.lang).toBe(0)
     expect(await db.catalog().titleCount()).toBe(1)
-    expect(t.alts!.split('\n')).toEqual(['2;mp4;en', '3;mkv;4K;same'])
+    expect(t.alts!.split('\n')).toEqual(['2;mp4;copy;en', '3;mkv;4K;same'])
+  })
+
+  it('a film listed under another one\'s number is a film of its own, whatever languages a device follows', async () => {
+    const doomsday = { tmdb: '1003596' }
+    const vod = [
+      film(1, 'EN┃ Avengers: Doomsday (2026)', '2', doomsday),
+      film(2, 'NL┃ Avengers: Endgame Encore (2026)', '1', doomsday),
+      film(3, 'EN┃ Avengers: Endgame Encore 4K (2026)', '2', doomsday),
+      film(4, 'NL┃ Avengers: Endgame (2019)', '1', { tmdb: '299534' }),
+      film(5, 'EN┃ Avengers: Endgame (2019)', '2', { tmdb: '299534' }),
+      film(6, 'NL┃ Binnenstebuiten 2 (2024)', '1', { tmdb: '1022789' }),
+      film(7, 'EN┃ Inside Out 2 (2024)', '2', { tmdb: '1022789' }),
+      film(8, 'EN┃ Avengers: Doomsday 4K (2026)', '2', doomsday),
+    ]
+    for (const languages of [[Language.DUTCH, Language.ENGLISH], [Language.ENGLISH, Language.DUTCH], [Language.ENGLISH]]) {
+      const { db, sync, prefs } = await setup()
+      await prefs.saveContent(new ContentPrefs(languages, prefs.content.value.tv))
+      provider({ vod })
+      expect((await sync.sync(src)).isSuccess).toBe(true)
+      const files = async (key: string) => {
+        const t = (await db.catalog().title(key))!
+        return [t.name, t.sourceId, ...(t.alts ?? '').split('\n').map((l) => parseInt(l, 10)).filter((id) => id > 0 && id !== t.sourceId)]
+      }
+      expect(await files('m:t1003596')).toEqual(['Avengers: Doomsday', 1, 8])
+      expect((await files('m:n:avengers endgame encore:2026'))[0]).toBe('Avengers: Endgame Encore')
+      expect(await db.catalog().titleCount()).toBe(4)
+      // The same list again changes nothing.
+      const gen = (await db.catalog().title('m:t1003596'))!.gen
+      await sync.sync(src)
+      expect((await db.catalog().title('m:t1003596'))!.gen).toBe(gen)
+    }
+  })
+
+  it('asks TMDB again about a film that went by the other one\'s name', async () => {
+    const { db, sync } = await setup()
+    const doomsday = { tmdb: '1003596' }
+    const vod = [film(1, 'EN┃ Avengers: Doomsday (2026)', '2', doomsday), film(2, 'NL┃ Avengers: Endgame Encore (2026)', '1', doomsday)]
+    provider({ vod })
+    await sync.sync(src)
+    expect((await db.catalog().title('m:t1003596'))!.sourceId).toBe(2)
+    await db.catalog().setTmdb('m:t1003596', '', null, 0, null, 'nl-NL', null, 0, '', '', '', 1)
+    provider({ vod: [...vod, film(4, 'NL┃ Avengers: Endgame (2019)', '1', { tmdb: '299534' })] })
+    await sync.sync(src)
+    const t = (await db.catalog().title('m:t1003596'))!
+    expect([t.name, t.sourceId, t.tmdbAt]).toEqual(['Avengers: Doomsday', 1, 0])
   })
 
   it('writes nothing when the list is the same, and only what changed otherwise', async () => {

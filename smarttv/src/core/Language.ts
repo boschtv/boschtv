@@ -125,6 +125,15 @@ export class Language extends KEnum<LanguageName> {
     return this === Language.FLEMISH ? 'vl' : this.iso
   }
 
+  /**
+   * Where films keep the sound they were made with and get subtitles. A provider's Dutch and English copy of a film
+   * then sound the same, while its German one is usually dubbed without saying so.
+   */
+  get keepsSound(): boolean {
+    const l = Language
+    return [l.DUTCH, l.FLEMISH, l.ENGLISH, l.SWEDISH, l.NORWEGIAN, l.DANISH, l.FINNISH, l.GREEK, l.ROMANIAN, l.BALKAN, l.SLOVENIAN].indexOf(this) >= 0
+  }
+
   /** What is spoken: Flemish is Dutch, so both make one step in the viewer's order. */
   get spoken(): Language {
     return this === Language.FLEMISH ? Language.DUTCH : this

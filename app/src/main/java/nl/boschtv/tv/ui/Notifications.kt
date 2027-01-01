@@ -81,7 +81,7 @@ fun SidePanel(
         true
     }) {
         LazyColumn(
-            Modifier.floatingPanel(360.dp).focusRequester(frame).focusable(),
+            Modifier.floatingPanel(360.dp, solid = true).focusRequester(frame).focusable(),
             state = state,
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -121,7 +121,7 @@ fun LazyListScope.panelHeading(text: String) = item { PanelSection(text) }
 
 /** A line of explanation in a [SidePanel]. */
 fun LazyListScope.panelNote(text: String) = item {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+    Text(text, style = NoteStyle, color = Ink.Muted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
 }
 
 /** When a notification came: "20:15", "Yesterday 20:15", "Tue 20:15". */

@@ -230,7 +230,6 @@ function LanguageStep(p: { onDone: () => void }): JSX.Element {
         <span className={'text-titleLarge ' + css.text + ' ' + css.languages}>{t('languages_title')}</span>
         <LanguageChoices content={content} counts={NO_LANGUAGE_COUNTS} onChange={save} />
         <span className={'text-bodyMedium lines ' + css.soft + ' ' + css.max760}>{t('languages_hint')}</span>
-        <span className={'text-bodyMedium lines ' + css.accentSoft + ' ' + css.max760}>{t('your_language_example')}</span>
         <span className={'text-titleLarge ' + css.text + ' ' + css.countries}>{t('countries_title')}</span>
         <CountryChoices content={content} counts={NO_COUNTS} onChange={save} />
         <span className={'text-bodyMedium lines ' + css.soft + ' ' + css.max760}>{t('countries_hint')}</span>

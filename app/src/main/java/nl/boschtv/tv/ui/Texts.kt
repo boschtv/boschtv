@@ -6,7 +6,14 @@ import androidx.annotation.StringRes
 import nl.boschtv.tv.R
 import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Language
+import nl.boschtv.tv.core.Mix
+import nl.boschtv.tv.core.Service
+import nl.boschtv.tv.data.Part
 import nl.boschtv.tv.data.Sort
+import nl.boschtv.tv.data.Wanted
+import nl.boschtv.tv.data.Years
+import nl.boschtv.tv.data.db.KIND_MOVIE
+import nl.boschtv.tv.data.db.KIND_SERIES
 
 /**
  * The app's texts in the TV's language, for code outside the screens (home rows, status messages,
@@ -107,6 +114,7 @@ fun Sort.title(): String = Texts.get(when (this) {
     Sort.YEAR -> R.string.sort_year
     Sort.AZ -> R.string.sort_az
     Sort.TOP -> R.string.sort_top
+    Sort.MATCH -> R.string.sort_match
 })
 
 /**
@@ -178,3 +186,46 @@ fun versionLabel(token: String): String = when (token) {
         }
     }   // quality names (4K, Dolby Vision, HEVC) read the same everywhere
 }
+
+/** "Horror, Crime and Thriller". */
+fun listed(names: List<String>): String =
+    if (names.size < 2) names.firstOrNull().orEmpty() else Texts.get(R.string.and_list, names.dropLast(1).joinToString(", "), names.last())
+
+/** "1994", "1990s", or "2020 to 2025" for what is left of a decade. */
+fun Years.title(): String = when {
+    from == to -> "$from"
+    from % 10 == 0 && to == from + 9 -> DECADES[from]?.let { Texts.get(it) } ?: Texts.get(R.string.years_range, from, to)
+    else -> Texts.get(R.string.years_range, from, to)
+}
+
+private val DECADES = mapOf(
+    1900 to R.string.years_1900s, 1910 to R.string.years_1910s, 1920 to R.string.years_1920s, 1930 to R.string.years_1930s,
+    1940 to R.string.years_1940s, 1950 to R.string.years_1950s, 1960 to R.string.years_1960s, 1970 to R.string.years_1970s,
+    1980 to R.string.years_1980s, 1990 to R.string.years_1990s, 2000 to R.string.years_2000s, 2010 to R.string.years_2010s,
+    2020 to R.string.years_2020s,
+)
+
+fun kindTitle(kind: Int?): String = Texts.get(when (kind) { KIND_MOVIE -> R.string.tab_movies; KIND_SERIES -> R.string.tab_series; else -> R.string.everything })
+
+/** The names of what was chosen in one filter: "1930s and 1940s". */
+fun Wanted.named(part: Part): String = when (part) {
+    Part.KIND -> kindTitle(kind)
+    Part.GENRES -> Mix.of(genres)?.title() ?: listed(Genre.of(genres).map { it.title() })
+    Part.YEARS -> listed(years.map { it.title() })
+}
+
+/** What the search page shows, in words: "“bat” in Horror, 1930s and 1940s". The kind is said by the count next to it. */
+fun Wanted.heading(): String {
+    val service = Service.of(services).firstOrNull()?.label
+    val chosen = listOfNotNull(service, Part.GENRES.takeIf { it in parts }?.let { named(it) }, Part.YEARS.takeIf { it in parts }?.let { named(it) }).joinToString(", ")
+    return when {
+        typed && chosen.isNotEmpty() -> Texts.get(R.string.text_in, text.trim(), chosen)
+        typed && kind != null -> Texts.get(R.string.text_in, text.trim(), kindTitle(kind))
+        chosen.isNotEmpty() -> chosen
+        kind != null -> kindTitle(kind)
+        else -> Texts.get(R.string.films_and_series)
+    }
+}
+
+/** "48 films", "3 series", or "51 titles" for both. */
+fun Wanted.counted(n: Int): String = Texts.plural(when (kind) { KIND_MOVIE -> R.plurals.n_films; KIND_SERIES -> R.plurals.n_series; else -> R.plurals.n_titles }, n)

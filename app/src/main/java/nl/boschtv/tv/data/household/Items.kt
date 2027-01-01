@@ -5,12 +5,13 @@ import nl.boschtv.tv.data.household.Opened.Is
 import nl.boschtv.tv.data.household.Opened.Newer
 import java.io.ByteArrayOutputStream
 import java.nio.charset.CodingErrorAction
+import java.time.LocalDate
 import java.util.zip.Deflater
 import java.util.zip.Inflater
 
 /**
- * What is kept of a household, one item per profile, per title and per profile's favourite channels, and how two
- * versions of an item become one: the same as sync/format/items.ts, which contracts/sync/format.json checks.
+ * What is kept of a household, one item per profile, per title, per profile's favourite channels and per month of what
+ * a profile watched (for its stats), and how two versions of an item become one: the same as sync/format/items.ts, which contracts/sync/format.json checks.
  * Merging gives the same answer in any order and any number of times.
  *
  * Two times on everything: `at` is what the app shows and sorts by, `changed` is when somebody did it. They
@@ -21,6 +22,12 @@ import java.util.zip.Inflater
  * know it was finished leaves it finished, and taking the mark off counts everywhere.
  */
 const val FORMAT = 1
+
+/** Of a month of watching: an app from before there were stats takes it for something newer, and leaves it alone. */
+private const val WATCHED_FORMAT = 2
+
+/** The newest this app can read. */
+const val READS = 2
 
 /** No item gets near this; a made-up one must not fill the memory. */
 private const val MAX_TEXT = 8 shl 20
@@ -79,13 +86,41 @@ data class ProfileItem(
     val deleted: Boolean,
     /** "Clear watch history" at this moment, for every title. */
     val cleared: Long,
+    /** Where it stands among the others, from 1, and since when; 0: nobody ever put it anywhere. */
+    val place: Int = 0,
+    val placed: Long = 0,
 ) : Item, Changed
 
+/** The order profiles are shown in. */
+val inOrder: Comparator<ProfileItem> = compareBy({ it.place == 0 }, { it.place }, { it.createdAt }, { it.profile })
+
 data class ChannelsItem(override val profile: String, val channels: List<Channel>) : Item
+
+/**
+ * One time somebody watched something on one device: of a series the whole evening, not every episode. It only ever
+ * grows, so the greatest of two versions is the right one.
+ */
+data class Sitting(
+    /** The app's key of the title, or "l:" and the name of a live channel. */
+    val key: String,
+    /** When it began, in minutes since 1970. */
+    val start: Long,
+    val minutes: Long,
+    /** How many films or episodes were seen to their end. */
+    val done: Int,
+)
+
+/** What a profile watched in one month (UTC), counted from January 1970. A month of its own, so that little is sent every time. */
+data class WatchedItem(override val profile: String, val month: Int, val sittings: List<Sitting>) : Item
+
+fun monthOf(start: Long): Int = LocalDate.ofEpochDay(Math.floorDiv(start, DAY_MINUTES)).let { (it.year - 1970) * 12 + it.monthValue - 1 }
+private fun monthStart(month: Int): Long = LocalDate.of(1970, 1, 1).plusMonths(month.toLong()).toEpochDay() * DAY_MINUTES
+private const val DAY_MINUTES = 24 * 60L
 
 fun idOf(ids: ByteArray, item: Item): String = when (item) {
     is ProfileItem -> itemId(ids, "profile" + NUL + item.profile + NUL)
     is ChannelsItem -> itemId(ids, "channels" + NUL + item.profile + NUL)
+    is WatchedItem -> itemId(ids, "watched" + NUL + item.profile + NUL + item.month)
     is TitleItem -> itemId(ids, "title" + NUL + item.profile + NUL + item.key)
 }
 
@@ -102,8 +137,20 @@ private fun pack(s: Seen): List<Any> {
 /** The item as the text that is kept, also on this device. */
 fun packed(i: Item): String = json(
     when (i) {
-        is ProfileItem -> listOf("p", i.profile, i.name, i.avatar, i.color, bit(i.kids), i.createdAt, i.changed, bit(i.deleted), i.cleared)
+        is ProfileItem -> listOf("p", i.profile, i.name, i.avatar, i.color, bit(i.kids), i.createdAt, i.changed, bit(i.deleted), i.cleared) +
+            // Only where there is one: an item from before it stays what it was.
+            if (i.placed == 0L) emptyList() else listOf(i.place, i.placed)
         is ChannelsItem -> listOf("c", i.profile, i.channels.map { listOf(it.channel, it.epgId, bit(it.on), it.at, it.changed - it.at) })
+        is WatchedItem -> {
+            // Every title once, and every time as the minutes since the one before: a month stays small.
+            val keys = LinkedHashMap<String, Int>()
+            var last = monthStart(i.month)
+            val rows = i.sittings.map { s ->
+                val k = keys.getOrPut(s.key) { keys.size }
+                listOf(s.start - last, k, s.minutes).plus(if (s.done > 0) listOf(s.done) else emptyList()).also { last = s.start }
+            }
+            listOf("w", i.profile, i.month, keys.keys.toList(), rows)
+        }
         is TitleItem -> listOf(
             "t", i.profile, i.key, i.name, i.year, i.tmdb, pack(i.list), pack(i.thumb), i.hidden, i.cleared,
             i.seen.map(::pack),
@@ -122,11 +169,25 @@ fun unpacked(text: String): Item? = runCatching {
     when (j[0]) {
         "p" -> ProfileItem(
             j[1] as String, j[2] as String, j[3] as String, j[4].int(), j[5].on(), j[6].long(), j[7].long(), j[8].on(), j[9].long(),
+            place = if (j.size > 10) j[10].int() else 0, placed = if (j.size > 11) j[11].long() else 0,
         )
         "c" -> ChannelsItem(
             j[1] as String,
             (j[2] as List<*>).map { c -> c as List<*>; Channel(c[0] as String, c[1] as String?, c[2].on(), c[3].long(), c[3].long() + c[4].long()) },
         )
+        "w" -> {
+            val month = j[2].int()
+            val keys = j[3] as List<*>
+            var last = monthStart(month)
+            WatchedItem(
+                j[1] as String, month,
+                (j[4] as List<*>).map { r ->
+                    r as List<*>
+                    last += r[0].long()
+                    Sitting(keys[r[1].int()] as String, last, r[2].long(), if (r.size > 3) r[3].int() else 0)
+                },
+            )
+        }
         "t" -> TitleItem(
             j[1] as String, j[2] as String, j[3] as String, j[4]?.int(), j[5]?.long(),
             list = j[6].mark(), thumb = j[7].mark(), hidden = j[8].long(), cleared = j[9].long(),
@@ -140,8 +201,10 @@ fun unpacked(text: String): Item? = runCatching {
     }
 }.getOrNull()
 
-fun encode(lock: ByteArray, id: String, item: Item): ByteArray =
-    byteArrayOf(FORMAT.toByte()) + seal(lock, deflate(packed(item).toByteArray()), "$FORMAT:$id")
+fun encode(lock: ByteArray, id: String, item: Item): ByteArray {
+    val format = if (item is WatchedItem) WATCHED_FORMAT else FORMAT
+    return byteArrayOf(format.toByte()) + seal(lock, deflate(packed(item).toByteArray()), "$format:$id")
+}
 
 sealed interface Opened {
     data class Is(val item: Item) : Opened
@@ -155,7 +218,7 @@ sealed interface Opened {
 
 fun decode(lock: ByteArray, id: String, data: ByteArray): Opened {
     val format = (data.firstOrNull() ?: return Damaged).toInt() and 255
-    if (format > FORMAT) return Newer
+    if (format > READS) return Newer
     val plain = open(lock, data.copyOfRange(1, data.size), "$format:$id") ?: return Damaged
     val text = runCatching {
         Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(inflate(plain))).toString()
@@ -246,20 +309,32 @@ fun merge(a: TitleItem, b: TitleItem): TitleItem {
     )
 }
 
-fun merge(a: ProfileItem, b: ProfileItem): ProfileItem =
+fun merge(a: ProfileItem, b: ProfileItem): ProfileItem {
+    // An older app sends a profile back without its place: that never wins.
+    val put = if (a.placed != b.placed) (if (a.placed > b.placed) a else b) else if (a.place >= b.place) a else b
     // Deleting a profile is final: a change made elsewhere before that device heard of it does not bring it back.
-    newest(a, b) { listOf(it.name, it.avatar, it.color, bit(it.kids)) }
-        .copy(deleted = a.deleted || b.deleted, cleared = maxOf(a.cleared, b.cleared), createdAt = minOf(a.createdAt, b.createdAt))
+    return newest(a, b) { listOf(it.name, it.avatar, it.color, bit(it.kids)) }.copy(
+        deleted = a.deleted || b.deleted, cleared = maxOf(a.cleared, b.cleared), createdAt = minOf(a.createdAt, b.createdAt),
+        place = put.place, placed = put.placed,
+    )
+}
 
 fun merge(a: ChannelsItem, b: ChannelsItem): ChannelsItem = ChannelsItem(
     a.profile,
     eachNewest(a.channels, b.channels, { it.channel }) { listOf(bit(it.on), it.epgId, it.at) }.sortedBy { it.channel },
 )
 
+fun merge(a: WatchedItem, b: WatchedItem): WatchedItem {
+    val all = LinkedHashMap<Pair<Long, String>, Sitting>()
+    for (s in a.sittings + b.sittings) all.merge(s.start to s.key, s) { x, y -> x.copy(minutes = maxOf(x.minutes, y.minutes), done = maxOf(x.done, y.done)) }
+    return WatchedItem(a.profile, a.month, all.values.sortedWith(compareBy({ it.start }, { it.key })))
+}
+
 fun merge(a: Item, b: Item): Item = when {
     a is TitleItem && b is TitleItem -> merge(a, b)
     a is ProfileItem && b is ProfileItem -> merge(a, b)
     a is ChannelsItem && b is ChannelsItem -> merge(a, b)
+    a is WatchedItem && b is WatchedItem -> merge(a, b)
     else -> error("not the same item")
 }
 

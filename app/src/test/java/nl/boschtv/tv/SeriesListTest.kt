@@ -1,6 +1,8 @@
 package nl.boschtv.tv
 
 import nl.boschtv.tv.data.SeriesList
+import nl.boschtv.tv.data.db.ContentIds
+import nl.boschtv.tv.data.db.ProgressEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -33,5 +35,22 @@ class SeriesListTest {
     @Test fun keys() {
         assertEquals(1241L, SeriesList.idOf("c:1241"))
         assertNull(SeriesList.idOf("m:t1241"))
+    }
+
+    @Test fun theNameIsWithoutWhatTmdbPutsBehindIt() {
+        assertEquals(listOf("The Godfather", "The Godfather", "Der Pate", "Alien", "Collection", "Star Wars"),
+            listOf("The Godfather Collection", "The Godfather Collectie", "Der Pate Filmreihe", "Alien - Saga", "Collection", "Star Wars").map(SeriesList::shortName))
+    }
+
+    @Test fun thePageOpensAtTheFilmYouAreAt() {
+        fun row(key: String, positionMs: Long, finished: Boolean) =
+            ProgressEntity(1, ContentIds.movie(key), key, null, null, null, null, null, null, positionMs, 100, finished, 5)
+        val keys = listOf("m:t1", "m:t2", "m:t3")
+        assertEquals(0, SeriesList.at(keys, emptyList()))
+        assertEquals(1, SeriesList.at(keys, listOf(row("m:t1", 0, true))))
+        // The one being watched comes before an earlier one not seen yet.
+        assertEquals(2, SeriesList.at(keys, listOf(row("m:t1", 0, true), row("m:t3", 40, false))))
+        assertEquals(0, SeriesList.at(keys, keys.map { row(it, 0, true) }))
+        assertEquals(0, SeriesList.at(emptyList(), emptyList()))
     }
 }

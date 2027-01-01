@@ -44,9 +44,10 @@ Only devices that are linked and have the app open take part. It is a message in
 
 ## What is synced
 
-- Profiles (name, avatar, colour, kids).
+- Profiles (name, avatar, colour, kids, place in the list).
 - Per profile: progress and history, titles hidden from Continue watching, My List, thumbs, favourite channels.
-- Not synced: provider logins, languages, playback settings, channel settings, reminders, Live TV history.
+- Per profile: what was watched, when and for how many minutes, for the stats page. One item a month, measured at about 450 bytes for a normal month and under 2 KB for a very busy one.
+- Not synced: provider logins, languages, playback settings, channel settings, reminders, the recently watched channels.
 
 ## Parts
 

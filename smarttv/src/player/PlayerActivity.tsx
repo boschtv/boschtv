@@ -27,6 +27,7 @@ import { FileInfo } from '../core/FileInfo'
 import type { JsonObj } from '../core/Json'
 import { defaultLocale } from '../core/Language'
 import { ISO3, LOCALES } from '../core/LocaleData'
+import { PlayTime } from '../core/PlayTime'
 import { SubtitleCheck } from '../core/SubtitleCheck'
 import { SubtitleCues } from '../core/SubtitleCues'
 import { SubtitlePick, type SubCandidate } from '../core/SubtitlePick'
@@ -508,6 +509,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
       for (;;) {
         await s.delay(500)
         if (this.released || !this.onScreen) continue
+        this.played.tick(this.title?.key ?? null, ui.playing.value && !this.handed)
         // The sleep timer ran out: stop and leave the app, so the TV can go to sleep by itself.
         if (this.c.sleep.due()) {
           this.save()
@@ -1971,6 +1973,9 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.c.household.paused()
   }
 
+  /** What plays counts for the stats. */
+  private readonly played = new PlayTime(now, (key, ms) => this.c.scope.launch(() => this.c.library.played(key, ms)))
+
   private save(ended: boolean = false): void {
     if (this.released || this.handed || (this.ui.elsewhere.value !== null && !this.playedHere)) return
     const ti = this.title
@@ -2288,11 +2293,13 @@ export class PlayerActivity extends Activity<PlayerIntent> {
 
   /** The film goes on without the app: iOS may end the app meanwhile. */
   override onUserLeaveHint(): void {
+    this.played.stop()
     this.save()
   }
 
   private releasePlayer(): void {
     if (this.released) return
+    this.played.stop()
     this.save()
     this.released = true
     this.elsewhere?.leave()
@@ -2345,6 +2352,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     super.onStop()
     this.onScreen = false
     if (Replays.holder === this.replayHolder) Replays.holder = null
+    this.played.stop()
     // Stop, not pause: pause keeps the connection open.
     if (!this.released) {
       this.wasPlaying = this.player.playWhenReady

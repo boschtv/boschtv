@@ -11,6 +11,7 @@ import { COPY, Card, Catalog, Enricher, SAME, Sort, TitleQuery, Version, backdro
 import { FileInfos } from './FileInfos'
 import { WhatsNew } from './NewEpisodes'
 import { MemoryStorage, Prefs } from './Prefs'
+import { Wanted } from './Wanted'
 import { Source, XtreamClient } from './xtream/Xtream'
 
 beforeAll(() => {
@@ -134,6 +135,34 @@ describe('Catalog reads', () => {
     const keys = Array.from({ length: 1200 }, (_v, i) => `x${i}`).concat(['m:t1'])
     expect(Array.from((await catalog.byKeys(keys)).keys())).toEqual(['m:t1'])
     expect(await catalog.isEmpty()).toBe(false)
+  })
+
+  it('filters and searches at once, in the order asked for, and counts what each choice would give', async () => {
+    const { db, catalog } = await setup()
+    await db.catalog().upsertTitles([
+      core('m:a', { name: 'Batman', search: 'batman', year: 1989, rating: 7, pGenres: Genre.ACTION.bit }),
+      core('m:b', { name: 'The Bat', search: 'the bat', year: 1959, rating: 9, pGenres: Genre.HORROR.bit }),
+      core('m:c', { name: 'Bat Kids', search: 'bat kids', year: 2026, rating: 5, pGenres: Genre.KIDS.bit }),
+      core('s:d', { kind: 1, name: 'Bats', search: 'bats', year: 2026, rating: 6, pGenres: maskOr(Genre.HORROR.bit, Genre.ACTION.bit) }),
+      core('m:e', { name: 'Alien', search: 'alien', year: null, rating: 8, pGenres: Genre.HORROR.bit }),
+    ])
+    await db.catalog().refreshGenres()
+    const keys = async (w: Wanted) => (await catalog.find(w)).map((c) => c.key)
+    const bat = new Wanted({ text: 'bat' })
+    // Names that begin with it first, then the best rated; another order takes its place.
+    expect(await keys(bat)).toEqual(['m:a', 's:d', 'm:c', 'm:b'])
+    expect(await keys(bat.copy({ sort: Sort.RATING }))).toEqual(['m:b', 'm:a', 's:d', 'm:c'])
+    const horror = bat.toggleGenre(Genre.HORROR)
+    expect(await keys(horror)).toEqual(['s:d', 'm:b'])
+    expect(await catalog.total(horror)).toBe(2)
+    expect(await keys(horror.toggleYears({ from: 1950, to: 1959 }).toggleYears({ from: 1980, to: 1989 }))).toEqual(['m:b'])
+    expect(await catalog.kindCounts(horror.copy({ kind: 0 }))).toEqual(new Map([[0, 1], [1, 1], [null, 2]]))
+    expect((await catalog.yearCounts(bat, 2027)).map(([y, n]) => [y.from, n])).toEqual([[2026, 2], [1980, 1], [1950, 1]])
+    const counts = await catalog.genreCounts(new Wanted())
+    // Without a question children's titles only count for their own genre.
+    expect([counts.get(Genre.HORROR), counts.get(Genre.ACTION), counts.get(Genre.KIDS), counts.has(Genre.WAR)]).toEqual([3, 2, 1, false])
+    expect((await catalog.genreCounts(horror)).get(Genre.ACTION)).toBe(1)
+    expect(await keys(new Wanted({ text: 'bat', kids: true }))).toEqual(['m:c'])
   })
 
   it('lists the services that have at least 12 titles, and the genre shares, until invalidated', async () => {

@@ -95,6 +95,8 @@
     <string name="watched">visto</string>
     <string name="mark_watched">Marcar como visto</string>
     <string name="mark_not_watched">Marcar como no visto</string>
+    <string name="n_of_n_watched">%1$d de %2$d vistos</string>
+    <string name="mark_watched_note">Cuando llegue una nueva temporada o un nuevo episodio, lo verás en Seguir viendo.</string>
     <string name="more_like_this">Más títulos similares</string>
     <string name="version_english">Audio en inglés</string>
     <string name="version_dubbed">Doblada</string>
@@ -117,9 +119,7 @@
     <string name="not_updated">Aún sin actualizar</string>
     <string name="update_catalog">Actualizar ahora</string>
     <string name="auto_updates">Se actualiza solo, varias veces al día.</string>
-    <string name="gtv_home">Pantalla de inicio de Google TV</string>
     <string name="continue_watching">Seguir viendo</string>
-    <string name="gtv_note">La app ofrece estos títulos para la fila Seguir viendo. Que Google TV los muestre depende de Google.</string>
     <string name="what_to_see">Lo que quieres ver</string>
     <string name="data">Datos</string>
     <string name="clear_history">Borrar historial</string>
@@ -128,7 +128,7 @@
     <string name="log_out">Cerrar sesión</string>
     <string name="app_language">Idioma de la app</string>
     <string name="app_language_device">Igual que este dispositivo</string>
-    <string name="app_language_hint">Solo los menús y textos de la app. Películas, series y subtítulos conservan tus idiomas.</string>
+    <string name="app_language_hint">Solo los menús. Películas y subtítulos conservan tus idiomas.</string>
     <string name="app">App</string>
     <string name="version">Versión</string>
     <string name="open_source">Código abierto (MIT) · github.com/boschtv/boschtv · allí están las licencias del software utilizado.</string>
@@ -262,9 +262,6 @@
     <string name="active">Activa</string>
     <string name="check_failed">Error al comprobar</string>
     <string name="download_failed">Error al descargar</string>
-    <string name="wn_not_tried">aún sin intentar</string>
-    <string name="wn_published">%1$d títulos publicados</string>
-    <string name="wn_failed">error: %1$s</string>
     <string name="setup_sent">Enviado. Mira tu tele.</string>
     <string name="setup_fill">Introduce un enlace, o servidor, usuario y contraseña.</string>
     <string name="setup_title">Configurar BoschTV</string>
@@ -336,6 +333,10 @@
     <string name="profile_name">Nombre</string>
     <string name="avatar">Avatar</string>
     <string name="colour">Color</string>
+    <string name="reorder">Reordenar</string>
+    <string name="reorder_pick">Elige un perfil para moverlo.</string>
+    <string name="reorder_move">Muévelo con izquierda y derecha y pulsa OK para soltarlo.</string>
+    <string name="reorder_drag">Arrastra un perfil a su nuevo lugar.</string>
     <string name="kids_profile">Perfil infantil</string>
     <string name="kids_profile_hint">Inicio, Películas, Series y Géneros solo muestran títulos infantiles.</string>
     <string name="save">Guardar</string>
@@ -698,7 +699,6 @@
     <string name="subtitle_timing_hint">Izquierda: antes · Derecha: después</string>
     <string name="use_version">Reproducir la versión en %1$s</string>
     <string name="your_language_title">Tus idiomas y países</string>
-    <string name="your_language_example">¿Ves películas inglesas con subtítulos? Pon entonces primero el idioma de los subtítulos.</string>
     <string name="language_continue">Continuar</string>
     <string name="language_later">Puedes cambiarlo más tarde en Ajustes.</string>
     <string name="os_section">Subtítulos</string>
@@ -733,10 +733,10 @@
     <string name="sub_trusted">de confianza</string>
     <string name="sub_hearing">para personas sordas</string>
     <string name="online_failed">La descarga falló. Prueba con otro.</string>
-    <string name="languages_title">Películas y series</string>
-    <string name="languages_hint">Tu primer idioma va primero, también en los subtítulos. Los siguientes añaden lo que no existe en él. El sonido queda como se hizo.</string>
-    <string name="countries_title">Canales de TV</string>
-    <string name="countries_hint">La TV en directo tiene una fila por país, en este orden. Solo deporte: únicamente los canales de deporte.</string>
+    <string name="languages_title">Tus idiomas</string>
+    <string name="languages_hint">Pon primero el idioma en el que quieres los subtítulos. Cuando es posible, oyes el audio original. Lo que no esté en tu primer idioma lo tendrás en el siguiente.</string>
+    <string name="countries_title">Países para los canales de TV</string>
+    <string name="countries_hint">La TV en directo muestra los canales de estos países, en este orden.</string>
     <string name="sport_only">Solo deporte</string>
     <string name="add_choice">Añadir</string>
     <string name="remove_choice">Quitar</string>
@@ -799,4 +799,96 @@
     <string name="devices_same">La misma persona que «%1$s»</string>
     <string name="devices_someone_else">Otra persona</string>
     <string name="devices_who_later">No se comparte nada hasta que elijas. También puedes hacerlo más tarde en Ajustes, en Tus dispositivos.</string>
+    <string name="sort_match">Mejor resultado</string>
+    <string name="search_field">Título, canal o programa</string>
+    <string name="and_list">%1$s y %2$s</string>
+    <string name="text_in">«%1$s» en %2$s</string>
+    <string name="any">Todos</string>
+    <string name="any_year">Todos los años</string>
+    <string name="only_years_with">Solo aparecen los años en los que hay algo.</string>
+    <string name="clear_filters">Borrar filtros</string>
+    <string name="nothing_all">Nada coincide con todo esto.</string>
+    <string name="only_drop">Quitar solo %1$s</string>
+    <string name="without_filters">Sin los filtros</string>
+    <string name="years_range">%1$d a %2$d</string>
+    <string name="years_1900s">Años 1900</string>
+    <string name="years_1910s">Años 1910</string>
+    <string name="years_1920s">Años 1920</string>
+    <string name="years_1930s">Años 30</string>
+    <string name="years_1940s">Años 40</string>
+    <string name="years_1950s">Años 50</string>
+    <string name="years_1960s">Años 60</string>
+    <string name="years_1970s">Años 70</string>
+    <string name="years_1980s">Años 80</string>
+    <string name="years_2020s">Años 2020</string>
+    <plurals name="n_series"><item quantity="one">%d serie</item><item quantity="other">%d series</item><item quantity="many">%d series</item></plurals>
+    <plurals name="choose_many"><item quantity="one">Elige todos los que quieras. Ahora %d título.</item><item quantity="other">Elige todos los que quieras. Ahora %d títulos.</item><item quantity="many">Elige todos los que quieras. Ahora %d títulos.</item></plurals>
+    <plurals name="without_filters_n"><item quantity="one">Sin los filtros hay %1$d título para «%2$s».</item><item quantity="other">Sin los filtros hay %1$d títulos para «%2$s».</item><item quantity="many">Sin los filtros hay %1$d títulos para «%2$s».</item></plurals>
+    <plurals name="show_those"><item quantity="one">Mostrar ese título</item><item quantity="other">Mostrar esos %d</item><item quantity="many">Mostrar esos %d</item></plurals>
+    <plurals name="show_n_titles"><item quantity="one">Mostrar %d título</item><item quantity="other">Mostrar %d títulos</item><item quantity="many">Mostrar %d títulos</item></plurals>
+    <string name="on_now_until">Ahora, hasta las %1$s</string>
+    <string name="popular_now">Popular ahora</string>
+    <plurals name="n_on_now"><item quantity="one">%d ahora</item><item quantity="other">%d ahora</item><item quantity="many">%d ahora</item></plurals>
+    <plurals name="show_all_n"><item quantity="one">Mostrar todo (%d)</item><item quantity="other">Mostrar todo (%d)</item><item quantity="many">Mostrar todo (%d)</item></plurals>
+    <string name="move_this">Izquierda y derecha mueven %1$s. OK lo suelta, Atrás lo devuelve a su sitio.</string>
+    <string name="move_pick">Elige lo que quieres mover y pulsa OK.</string>
+    <string name="add_language">Añadir un idioma</string>
+    <string name="add_country">Añadir un país</string>
+    <string name="add_at_end">Se añade al final. Después puedes moverlo.</string>
+    <string name="have_titles">Tu suscripción tiene títulos en estos</string>
+    <string name="have_channels">Tu suscripción tiene canales de estos</string>
+    <string name="have_none">Aún nada en estos</string>
+    <string name="country_which">¿Qué canales de este país quieres ver?</string>
+    <string name="sport_only_hint">Fútbol, motor y otros canales de deporte.</string>
+    <string name="remove_named">Quitar %1$s</string>
+    <string name="one_stays">Siempre queda uno. Añade otro antes de quitar este.</string>
+    <string name="watching">Ver</string>
+    <string name="frame_rate">Seguir la frecuencia de la película</string>
+    <string name="frame_rate_hint">Lo decide la tele. Muestra dónde encontrarlo.</string>
+    <string name="os_account_short">5 descargas al día sin cuenta, 20 con una gratuita.</string>
+    <string name="not_signed_in">Sin iniciar sesión</string>
+    <string name="your_subscriptions">Tus suscripciones</string>
+    <string name="sub_user">Usuario %1$s</string>
+    <string name="sub_until">válida hasta el %1$s</string>
+    <string name="sub_other">Cambiar a ella u olvidarla.</string>
+    <string name="sub_switch">Cambiar a esta suscripción</string>
+    <string name="sub_switch_hint">La app se abre de nuevo. Perfiles, historial y Mi lista se conservan.</string>
+    <string name="sub_forget">Olvidar esta suscripción</string>
+    <string name="sub_forget_hint">Sus datos de acceso se borran de este dispositivo.</string>
+    <string name="library">Películas, series y canales</string>
+    <string name="last_at">Última: %1$s</string>
+    <string name="what_found">Lo que se encontró</string>
+    <string name="what_found_hint">Por si falta algo en tu lista.</string>
+    <string name="asks_first">Te pregunta antes.</string>
+    <string name="log_out_sure">¿Cerrar sesión en este dispositivo?</string>
+    <string name="log_out_keeps">Perfiles, historial y Mi lista se quedan para la próxima vez.</string>
+    <string name="clear_sure">¿Borrar el historial de %1$s?</string>
+    <string name="clear_what">Seguir viendo, lo visto y las cifras de este perfil se borran en todos los dispositivos. Mi lista se queda.</string>
+    <string name="share_same">Los mismos perfiles e historial</string>
+    <string name="more">Más</string>
+    <string name="remove_device_hint">Conserva sus perfiles e historial, pero ya no los comparte.</string>
+    <string name="stop_syncing">Dejar de sincronizar</string>
+    <string name="stop_syncing_hint">En este dispositivo o en todos.</string>
+    <string name="this_app">Esta app</string>
+    <string name="history">Historial</string>
+    <string name="about">Acerca de</string>
+    <string name="credits">Código abierto, créditos y licencias</string>
+    <string name="your_stats">Tus cifras</string>
+    <string name="stats_since">Desde el %1$s</string>
+    <string name="stats_all_devices">%1$s, en todos tus dispositivos juntos</string>
+    <string name="stats_this_device">%1$s, en este dispositivo</string>
+    <string name="stats_empty">Aún no hay nada. Las películas, series y la TV en directo que veas desde ahora cuentan aquí.</string>
+    <string name="stats_time">Visto</string>
+    <string name="stats_films">Películas terminadas</string>
+    <string name="stats_episodes">Episodios terminados</string>
+    <string name="stats_weekdays">Cuándo ves</string>
+    <string name="stats_months">Por mes</string>
+    <string name="stats_most">Lo más visto</string>
+    <string name="stats_channels">Canales</string>
+    <string name="stats_longest">Día más largo</string>
+    <string name="stats_streak">Más días seguidos</string>
+    <string name="stats_binge">Más episodios seguidos</string>
+    <string name="duration_h">%1$d h</string>
+    <plurals name="screens_at_once"><item quantity="one">%d pantalla a la vez</item><item quantity="other">%d pantallas a la vez</item><item quantity="many">%d pantallas a la vez</item></plurals>
+    <plurals name="n_days"><item quantity="one">%d día</item><item quantity="other">%d días</item><item quantity="many">%d días</item></plurals>
 </resources>

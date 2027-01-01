@@ -21,6 +21,7 @@ import nl.boschtv.tv.data.db.AppDatabase
 import nl.boschtv.tv.data.db.EpisodeEntity
 import nl.boschtv.tv.data.db.KIND_MOVIE
 import nl.boschtv.tv.data.db.ROW_COLUMNS
+import nl.boschtv.tv.data.db.Tally
 import nl.boschtv.tv.data.db.TitleEntity
 import nl.boschtv.tv.data.db.TitleRow
 import nl.boschtv.tv.data.xtream.XtreamClient
@@ -81,7 +82,7 @@ fun filmLength(providerSecs: Long, tmdbMinutes: Int?, playedMs: Long?): Long {
     }
 }
 
-enum class Sort { NEW, RATING, YEAR, AZ, TOP }
+enum class Sort { NEW, RATING, YEAR, AZ, TOP, /** What fits best with what was typed: names that begin with it first. */ MATCH }
 
 /** Declarative catalog filter; the single place SQL for title lists is built. */
 @Immutable
@@ -97,6 +98,8 @@ data class TitleQuery(
     val year: Int? = null,
     val minYear: Int? = null,
     val maxYear: Int? = null,
+    /** Any of these. */
+    val years: List<Years> = emptyList(),
     val minRating: Double = 0.0,
     val text: String? = null,
     /** A GLOB on the name as the provider wrote it, for text in another alphabet than A to Z ([SearchText.glob]). */
@@ -119,6 +122,7 @@ data class TitleQuery(
         year?.let { w += "year = ?"; args += it }
         minYear?.let { w += "year >= ?"; args += it }
         maxYear?.let { w += "year <= ?"; args += it }
+        if (years.isNotEmpty()) { w += years.joinToString(" OR ", "(", ")") { "year BETWEEN ? AND ?" }; for (y in years) { args += y.from; args += y.to } }
         if (minRating > 0) { w += "rating >= ?"; args += minRating }
         if (sort == Sort.TOP) w += "topRank > 0"
         text?.let { w += "search LIKE ?"; args += "%$it%" }
@@ -130,8 +134,7 @@ data class TitleQuery(
         val args = ArrayList<Any>()
         val lead = if (dutchFirst) "lang, " else ""
         val order = when {
-            text != null -> "(search LIKE ?) DESC, lang, rating DESC".also { }
-            name != null -> "lang, rating DESC"
+            sort == Sort.MATCH -> if (text != null) "(search LIKE ?) DESC, lang, rating DESC" else "lang, rating DESC"
             sort == Sort.NEW -> "${lead}addedTs DESC"
             sort == Sort.RATING -> "${lead}rating DESC, addedTs DESC"
             sort == Sort.YEAR -> "year DESC, addedTs DESC"
@@ -139,7 +142,7 @@ data class TitleQuery(
             else -> "topRank"
         }
         val sql = StringBuilder("SELECT $ROW_COLUMNS FROM titles").append(where(args)).append(" ORDER BY ").append(order)
-        if (text != null) args += "$text%"
+        if (sort == Sort.MATCH && text != null) args += "$text%"
         sql.append(" LIMIT ? OFFSET ?"); args += limit; args += offset
         return SimpleSQLiteQuery(sql.toString(), args.toTypedArray())
     }
@@ -147,6 +150,12 @@ data class TitleQuery(
     fun count(): SimpleSQLiteQuery {
         val args = ArrayList<Any>()
         return SimpleSQLiteQuery("SELECT COUNT(*) FROM titles" + where(args), args.toTypedArray())
+    }
+
+    /** How many titles there are of each value of [column]. */
+    fun tally(column: String): SimpleSQLiteQuery {
+        val args = ArrayList<Any>()
+        return SimpleSQLiteQuery("SELECT $column AS value, COUNT(*) AS n FROM titles${where(args)} GROUP BY $column", args.toTypedArray())
     }
 }
 
@@ -220,20 +229,51 @@ class Catalog(
     }
     suspend fun title(key: String): TitleEntity? = withContext(Dispatchers.IO) { dao.title(key) }
 
-    suspend fun search(text: String, limit: Int = 60, services: Long = 0): List<Card> {
-        val words = SearchText.words(text)
-        SearchText.glob(words)?.let { glob ->
-            if (words.sumOf { it.length } < 2) return emptyList()
-            // The database finds more than was asked: what stays is what the rules of the language say.
-            val found = cards(TitleQuery(name = glob, genresNone = 0, limit = 2000, services = services))
-            return withContext(Dispatchers.Default) {
-                found.map { it to SearchText.fold(it.title) }.filter { (_, name) -> SearchText.all(words, name) }
-                    .sortedBy { (_, name) -> !name.startsWith(words.first()) }.take(limit).map { it.first }
-            }
+    /** The titles with [text] in their name, the best first. */
+    suspend fun search(text: String, limit: Int = 60): List<Card> = Wanted(text).let { if (it.typed) find(it, limit) else emptyList() }
+
+    /** What the search page shows for [w]. */
+    suspend fun find(w: Wanted, limit: Int = 60, offset: Int = 0): List<Card> =
+        if (w.named) named(w).drop(offset).take(limit) else cards(w.query(limit, offset))
+    suspend fun total(w: Wanted): Int = if (w.named) named(w).size else count(w.query())
+
+    private suspend fun named(w: Wanted): List<Card> {
+        // The database finds more than was asked: what stays is what the rules of the language say.
+        val found = cards(w.query(limit = 2000))
+        return withContext(Dispatchers.Default) {
+            val words = w.words
+            val fits = found.map { it to SearchText.fold(it.title) }.filter { (_, name) -> SearchText.all(words, name) }
+            (if (w.order == Sort.MATCH) fits.sortedBy { (_, name) -> !name.startsWith(words.first()) } else fits).map { it.first }
         }
-        val q = Titles.fold(text)
-        if (q.length < 2) return emptyList()
-        return cards(TitleQuery(text = q, genresNone = 0, limit = limit, services = services))
+    }
+
+    /** How many titles there are of each value of a column, for the lines of a filter. */
+    private suspend fun tally(w: Wanted, column: String, value: (Card) -> Long?): List<Tally> =
+        if (w.named) named(w).groupingBy(value).eachCount().map { Tally(it.key, it.value) }
+        else withContext(Dispatchers.IO) { dao.tally(w.query().tally(column)) }
+
+    /** What each kind would show with the other choices as they are; null is both. */
+    suspend fun kindCounts(w: Wanted): Map<Int?, Int> {
+        val found = tally(w.without(Part.KIND), "kind") { it.kind.toLong() }
+        return found.associate<Tally, Int?, Int> { it.value?.toInt() to it.n } + (null to found.sumOf { it.n })
+    }
+
+    /** The years with something in them, next to the other choices, and how much. */
+    suspend fun yearCounts(w: Wanted, thisYear: Int): Map<Years, Int> {
+        val found = tally(w.without(Part.YEARS), "year") { it.year?.toLong() }
+        return Years.choices(thisYear).associateWith { y -> found.sumOf { t -> if (t.value != null && t.value in y.from..y.to) t.n else 0 } }.filterValues { it > 0 }
+    }
+
+    /** What would be left with each genre as well; one that is chosen already counts what there is now. */
+    suspend fun genreCounts(w: Wanted): Map<Genre, Int> {
+        val q = w.query()
+        val found = if (w.named) tally(w, "genres") { it.genres }
+            else withContext(Dispatchers.IO) { dao.tally(q.copy(genresNone = 0).tally("genres")) }
+        return Genre.entries.associateWith { g ->
+            // Sport and children's titles stay out, except for what asks for them.
+            val hidden = q.genresNone and (q.genresAll or q.genresAny or g.bit).inv()
+            found.sumOf { t -> val m = t.value ?: 0L; if (m and g.bit != 0L && m and hidden == 0L) t.n else 0 }
+        }.filterValues { it > 0 }
     }
 
     /** Services that actually have content on this line, most titles first. */
@@ -459,7 +499,7 @@ class Catalog(
         }
         val t = dao.title(p.titleKey) ?: return@withContext null
         // The chosen version only while this provider still has it; otherwise the title's own.
-        val chosen = p.streamId?.takeIf { id -> versions(t).any { it.streamId == id } }
+        val chosen = p.streamId?.takeIf { id -> allVersions(t).any { it.streamId == id } }
         if (chosen != null) src.movie(chosen, p.container ?: t.container) else src.movie(t.sourceId, t.container)
     }
 

@@ -17,7 +17,9 @@ import type { Catalog } from '../Catalog'
 import { Library } from '../Library'
 import { Profiles } from '../Profiles'
 import type { Prefs } from '../Prefs'
+import type { Idb } from '../../kit/idb'
 import type { KnownTitle } from './Homes'
+import type { Known } from './Reconciler'
 import { Household, type Login } from './Household'
 import { HouseholdApi } from './HouseholdApi'
 import { Room, type Given } from './Room'
@@ -56,6 +58,7 @@ async function tv(name: string, catalog: KnownTitle[] = [], logins: Login[] = [P
   const eps = (key: string) => [1, 2, 3, 4].map((i) =>
     EpisodeEntity({ id: `${key}-1-${i}`, titleKey: key, season: 1, number: i, name: `Name ${i}`, container: 'mkv', durationSecs: 2400, image: null, plot: null }))
   const lib = new Library(user, app.channels(), {
+    title: async (key: string) => (titles.has(key) ? { key, addedTs: 0, detailAt: 0 } : null),
     episodes: async (key: string) => (titles.has(key) ? eps(key) : []), detail: async (key: string) => (titles.has(key) ? {} : null), byKeys: async () => new Map(),
   } as unknown as Catalog, profiles)
   const h = await Household.open(new HouseholdApi(new Http({ transport: 'fetch' }), 'https://sync.test', APP), scope, {
@@ -133,6 +136,28 @@ describe.skipIf(!there)('the household', () => {
     Clock.reset()
     scopes.splice(0).forEach((s) => s.cancel())
     households.splice(0).forEach(off)
+  })
+
+  it('shows the profiles in the same order everywhere, the last one chosen', async () => {
+    const login = provider()
+    const a = await tv('Living room', [], [login])
+    await a.profiles.save({ ...a.profiles.all.value[0]!, name: 'Floris' })
+    await a.profiles.save(ProfileEntity({ name: 'Kid', avatar: 'x', color: 2 }))
+    await a.profiles.save(ProfileEntity({ name: 'Guest', avatar: 'x', color: 3 }))
+    await a.h.create(login)
+    const b = await tv('Bedroom', [], [login])
+    await letIn(b, login)
+    const order = (x: typeof a) => x.profiles.all.value.map((p) => p.name)
+    const move = (x: typeof a, name: string, place: number) => x.profiles.move(x.profiles.all.value.find((p) => p.name === name)!.id, place)
+    await move(b, 'Guest', 1)
+    await b.h.sync()
+    await a.h.sync()
+    expect([order(a), order(b)]).toEqual([['Guest', 'Floris', 'Kid'], ['Guest', 'Floris', 'Kid']])
+    // A new name on one and a new order on the other: both stay.
+    await a.profiles.save({ ...a.profiles.all.value[0]!, name: 'Visitor' })
+    await move(b, 'Kid', 1)
+    for (const x of [b, a, b]) await x.h.sync()
+    expect([order(a), order(b)]).toEqual([['Kid', 'Visitor', 'Floris'], ['Kid', 'Visitor', 'Floris']])
   })
 
   it('lets a second TV in, which takes over the profiles instead of adding its own empty one', async () => {
@@ -422,6 +447,47 @@ describe.skipIf(!there)('the household', () => {
       expect(await x.minutes('m:t1')).toBe(0)
       expect(await x.minutes('m:t2')).toBe(25)
     }
+  })
+
+  it('adds up what was watched on both TVs for the stats, until the history is cleared', async () => {
+    const { a, b } = await pair()
+    const minute = 60_000
+    const seen = async (x: Tv) => (await x.lib.watchedSince(0)).map((w) => [w.titleKey, Math.floor(w.ms / minute), w.done])
+    await a.lib.played('m:t1', 42 * minute)
+    await a.lib.playedLive('NPO 1', 30 * minute)
+    await a.lib.playedLive('Zapped past', 20_000)
+    await b.lib.played('s:t2', 12 * minute)
+    for (const x of [a, b, a]) await x.h.sync()
+    for (const x of [a, b]) expect((await seen(x)).sort()).toEqual([['l:NPO 1', 30, 0], ['m:t1', 42, 0], ['s:t2', 12, 0]])
+    // Going on with it on one TV only makes that line longer.
+    await a.lib.played('m:t1', 5 * minute)
+    for (const x of [a, b]) await x.h.sync()
+    for (const x of [a, b]) expect(await seen(x)).toContainEqual(['m:t1', 47, 0])
+    const sent = calls.length
+    for (const x of [a, b]) await x.h.sync()
+    expect(calls.slice(sent)).not.toContain('push')
+    await b.lib.clearHistory()
+    for (const x of [b, a, b]) await x.h.sync()
+    for (const x of [a, b]) expect(await seen(x)).toEqual([])
+  })
+
+  it('reads again what an older version of the app had to leave alone', async () => {
+    const { a, b } = await pair()
+    await a.lib.played('m:t1', 42 * 60_000)
+    await a.h.sync()
+    await b.h.sync()
+    // As an app of before the stats kept it.
+    await b.user.watched().clear(b.user.profileTable.values()[0]!.id)
+    await b.h.flush()
+    const kept = (b.h as unknown as { idb: Idb }).idb
+    const me = (await kept.get<{ reads?: number }>('meta', 'me'))!
+    delete me.reads
+    const items = (await kept.getAll<Known>('items')).filter((it) => it.item?.kind === 'watched')
+    expect(items.length).toBe(1)
+    await kept.batch([{ op: 'put', store: 'meta', values: [me] }, { op: 'put', store: 'items', values: items.map((it) => ({ ...it, item: null, newer: true })) }])
+    const again = await b.restart()
+    await again.h.sync()
+    expect((await again.lib.watchedSince(0)).map((w) => w.titleKey)).toEqual(['m:t1'])
   })
 
   it('removes a profile everywhere, and never the last one', async () => {

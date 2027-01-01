@@ -3,8 +3,8 @@ import { inflateSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { cleanCode, fromBase64, text, toBase64, utf8 } from '../format/bytes'
 import * as c from '../format/crypto'
-import { decode, encode, idOf, merge, withMarks, type Item, type TitleItem } from '../format/items'
-import { channels, clash, dice, film, profile, series } from './samples'
+import { decode, encode, idOf, merge, monthOf, READS, withMarks, type Item, type TitleItem } from '../format/items'
+import { channels, clash, dice, film, MONTH, profile, second, series, watched } from './samples'
 
 const keys = c.householdKeys(c.random(32))
 
@@ -60,7 +60,7 @@ describe('keys and codes', () => {
 
 describe('items', () => {
   it('come back as they went', () => {
-    for (const i of [profile, channels, film, series(dice(1), 200, 'Voorbeeld', 5)] as Item[]) {
+    for (const i of [profile, second, channels, film, series(dice(1), 200, 'Voorbeeld', 5), watched(dice(2), 90, 20)] as Item[]) {
       const id = idOf(keys.ids, i)
       expect(decode(keys.lock, id, encode(keys.lock, id, i))).toEqual(i)
     }
@@ -70,13 +70,13 @@ describe('items', () => {
     const id = idOf(keys.ids, film), data = encode(keys.lock, id, film)
     expect(decode(keys.lock, idOf(keys.ids, profile), data)).toBe('damaged')
     expect(decode(keys.lock, id, new Uint8Array(0))).toBe('damaged')
-    data[0] = 2
+    data[0] = READS + 1
     expect(decode(keys.lock, id, data)).toBe('newer')
   })
 
   it('merge the same in any order, and any number of times', () => {
     const d = dice(7)
-    for (const kind of ['title', 'profile', 'channels'] as const) {
+    for (const kind of ['title', 'profile', 'channels', 'watched'] as const) {
       for (let n = 0; n < 5000; n++) {
         const [a, b, x] = [clash(d, kind), clash(d, kind), clash(d, kind)]
         const ab = merge(a, b)
@@ -86,6 +86,17 @@ describe('items', () => {
         expect(merge(ab, x)).toEqual(merge(a, merge(b, x)))
       }
     }
+  })
+
+  it('about watching are for newer apps only, and stay small', () => {
+    // A busy month: eight sittings a day, of sixty titles and channels.
+    const month = watched(dice(4), 240, 60), id = idOf(keys.ids, month), data = encode(keys.lock, id, month)
+    expect(data[0]).toBe(2)
+    expect(idOf(keys.ids, { ...month, month: MONTH + 1 })).not.toBe(id)
+    expect(month.sittings.every((s) => monthOf(s.start) === MONTH)).toBe(true)
+    expect(data.length).toBeLessThan(2_500)
+    // What most people watch.
+    expect(encode(keys.lock, id, watched(dice(4), 45, 15)).length).toBeLessThan(700)
   })
 
   it('keep what each TV did', () => {

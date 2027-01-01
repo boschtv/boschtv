@@ -199,6 +199,17 @@ export class Recommender {
     return neighbours(lists)
   }
 
+  /** What people watch now, for the search page before anything was asked: this week's list, or what the provider calls popular. */
+  async popular(services: number, kids: boolean, limit: number = 20): Promise<Card[]> {
+    const keys = (await this.trends.keys('trend')).slice(0, 400)
+    const cards = await this.catalog.byKeys(keys)
+    const hot = keys
+      .map((k) => cards.get(k))
+      .filter((it): it is Card => it !== undefined && (services === 0 || maskHas(it.services, services)) && maskHas(it.genres, Genre.KIDS.bit) === kids)
+    if (hot.length >= 5) return hot.slice(0, limit)
+    return this.catalog.cards(new TitleQuery({ services, genresAll: kids ? Genre.KIDS.bit : 0, sort: Sort.TOP, dutchFirst: false, limit }))
+  }
+
   /**
    * The film series this profile is in the middle of: a film of it was watched in the last month and another
    * part is still to see. Without that month one film seen long ago kept its row for ever. One row per series, all its films this line has in order of release, most recently watched

@@ -24,6 +24,7 @@ import nl.boschtv.tv.R
 import nl.boschtv.tv.data.ChannelVersion
 import nl.boschtv.tv.data.LiveChannel
 import nl.boschtv.tv.data.Watching
+import nl.boschtv.tv.core.PlayTime
 import nl.boschtv.tv.data.db.LiveHistoryEntity
 import nl.boschtv.tv.data.db.ProgrammeEntity
 import nl.boschtv.tv.data.household.Given
@@ -722,6 +723,9 @@ class LiveSession(private val c: AppContainer) {
         if (state.replay == null) state.problem = null
     }
 
+    /** What plays counts for the stats. */
+    private val played = PlayTime(android.os.SystemClock::elapsedRealtime) { channel, ms -> c.scope.launch { c.library.playedLive(channel, ms) } }
+
     private var lastSaved = 0L
     private var watchedSince = 0L
 
@@ -732,6 +736,8 @@ class LiveSession(private val c: AppContainer) {
                 if (state.behind && state.replay == null) state.lagMs = (System.currentTimeMillis() - position()).coerceAtLeast(0)
                 // A clip that has played to its end goes back to live.
                 state.clip?.let { if (!state.paused && !state.buffering && position() >= it.to) goLive() }
+                // What is watched later than it was on counts too.
+                played.tick(state.current?.name, shown && counted && made?.isPlaying == true)
                 if (!shown || made == null) { watchedSince = 0; stuckFor = 0; continue }
                 readStats()
                 unstick()

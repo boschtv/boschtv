@@ -83,6 +83,30 @@ class UserDataTest {
         assertEquals(5L, a.changedAt)
     }
 
+    @Test fun aProfileMovesAndTheRestKeepsItsOrder() {
+        val all = listOf("Me", "A", "B", "C").mapIndexed { i, n -> ProfileEntity(id = i + 1L, name = n, avatar = "x", color = 0) }
+        fun moved(id: Long, place: Int) = nl.boschtv.tv.data.Profiles.moved(all, id, place).map { it.name }
+        assertEquals(listOf("B", "Me", "A", "C"), moved(3, 1))
+        assertEquals(listOf("A", "B", "Me", "C"), moved(1, 3))
+        assertEquals(listOf("A", "B", "C", "Me"), moved(1, 99))
+        assertEquals(listOf("Me", "A", "B", "C"), moved(9, 1))
+    }
+
+    @Test fun anotherOrderDoesNotChangeWhoIsWatching() {
+        val all = listOf("Me", "Kid").mapIndexed { i, n -> ProfileEntity(id = i + 1L, name = n, avatar = "x", color = 0, createdAt = 5) }
+        val turned = nl.boschtv.tv.data.Profiles.moved(all, 2, 1)
+        fun watching(id: Long) = nl.boschtv.tv.data.Profiles.watching(turned, id)?.name
+        assertEquals(listOf("Kid", "Me"), turned.map { it.name })
+        assertEquals("Me", watching(0)); assertEquals("Me", watching(9)); assertEquals("Kid", watching(2))
+    }
+
+    @Test fun anOrderBeingMadeShowsAProfileThatCameInMeanwhileAtTheEnd() {
+        val all = (1L..3L).map { ProfileEntity(id = it, name = "$it", avatar = "x", color = 0, createdAt = it) }
+        fun order(vararg ids: Long) = nl.boschtv.tv.data.Profiles.arranged(all, ids.toList()).map { it.id }
+        assertEquals(listOf(3L, 1L, 2L), order(3, 1))
+        assertEquals(listOf(2L, 3L, 1L), order(2, 99, 3, 1))
+    }
+
     @Test fun progressWasChangedWhenItWasSavedUnlessSaidOtherwise() {
         val p = ProgressEntity(1, "m:a", "a", null, null, null, null, null, null, 1, 2, false, 50)
         assertEquals(50L, p.changedAt)
