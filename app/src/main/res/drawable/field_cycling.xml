@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="451dp"
+    android:height="254dp"
+    android:viewportWidth="451"
+    android:viewportHeight="254">
+  <path android:strokeWidth="2" android:strokeLineJoin="round" android:pathData="M-6 195H457M-6 240H457M-6 176C40 158 84 160 130 176M320 178C366 158 412 156 457 172M-6 150L48 104L66 118L112 72L134 92L172 104L228 58L268 104L304 84L330 60L352 82L366 72L420 120L434 108L457 128">
+    <aapt:attr name="android:strokeColor"><gradient android:type="radial" android:centerX="225.5" android:centerY="127" android:gradientRadius="125"><item android:offset="0.5" android:color="#00FFFFFF"/><item android:offset="1" android:color="#2BFFFFFF"/></gradient></aapt:attr>
+  </path>
+  <path android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M-8 218L18 218M38 218L64 218M84 218L110 218M130 218L156 218M176 218L202 218M222 218L248 218M268 218L294 218M314 218L340 218M360 218L386 218M406 218L432 218M452 218L457 218">
+    <aapt:attr name="android:strokeColor"><gradient android:type="radial" android:centerX="225.5" android:centerY="127" android:gradientRadius="125"><item android:offset="0.5" android:color="#00FFFFFF"/><item android:offset="1" android:color="#2BFFFFFF"/></gradient></aapt:attr>
+  </path>
+</vector>

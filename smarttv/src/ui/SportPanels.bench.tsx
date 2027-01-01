@@ -7,6 +7,7 @@
  *     #bench/tournament    an evening of darts (?quarters=1: the last eight, ?night=1: a fight night)
  *     #bench/weekend       a Grand Prix with its race on
  *     #bench/clubs         the clubs and drivers to follow
+ *     #bench/sport-art     every sport's own design: as a tile, as a small sign and (?wide=darts) as the big picture
  */
 import type { ReactNode } from 'react'
 import type { AppContainer } from '../App'
@@ -17,14 +18,17 @@ import { fixture } from '../data/sport/Fixtures'
 import quarters from '../data/sport/fixtures/quarters.txt?raw'
 import worlds from '../data/sport/fixtures/worlds.txt?raw'
 import { LiveSport } from '../data/sport/LiveSport'
-import { EventState, Sport, SportEvent, Team } from '../data/sport/Model'
+import { EventState, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
+import { Tournament } from '../data/sport/Tournament'
 import type { Benches } from '../workbench'
 import { ClubsPanel } from './ClubsPanel'
 import { LocalContainer } from './Components'
 import { phoneFrame } from './phoneFrame'
 import { PanelBack } from './LineUps'
 import { MatchPanel } from './MatchStats'
+import { KindArt, signOf, SportWide } from './SportArt'
+import { SymIcon } from './Sym'
 import { TournamentPanel } from './TournamentPanel'
 import { WeekendPanel } from './WeekendPanel'
 
@@ -106,6 +110,25 @@ export const benches: Benches = {
         onCamera={(ch) => log('camera ' + ch.name)}
         onReplay={(v) => log('replay ' + v.channel.name)}
       />,
+    )
+  },
+
+  'sport-art': async (params) => {
+    const wide = SportKind.entries.find((k) => k.name.toLowerCase() === params.get('wide'))
+    if (wide) {
+      const night = new Tournament('x', 'x', wide, null, [], [])
+      return <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 760 }}><SportWide event={new SportEvent('x', Sport.TOURNAMENT, 'x', 'x', 0, 0, EventState.PRE, '', null, null, null, night)} /></div>
+    }
+    return (
+      <div style={{ position: 'absolute', left: 40, top: 30, width: 1860 }}>
+        {SportKind.entries.map((k) => (
+          <div key={k.name} data-kind={k.name} style={{ position: 'relative', display: 'inline-block', width: 440, height: 248, marginRight: 20, marginBottom: 16, borderRadius: 20, overflow: 'hidden' }}>
+            <KindArt kind={k} />
+            <SymIcon sym={signOf(k)} size={40} style={{ position: 'absolute', left: 16, bottom: 12 }} />
+            <SymIcon sym={signOf(k)} size={26} style={{ position: 'absolute', left: 108, bottom: 18 }} />
+          </div>
+        ))}
+      </div>
     )
   },
 

@@ -172,3 +172,17 @@ test('clubs: a club is followed, and its alerts stay off until they are switched
   await page.screenshot({ path: SHOTS + 'clubs-mine.png' })
   expect(errors).toEqual([])
 })
+
+test('every sport has its own design, with its sign and the lines of its field', async ({ page }) => {
+  await page.goto('/#bench/sport-art')
+  const tiles = page.getByTestId('art-kind')
+  await expect(tiles).toHaveCount(16)
+  for (const tile of await tiles.all()) await expect(tile.locator('svg')).toHaveCount(2)
+  await page.screenshot({ path: SHOTS + 'sport-art.png' })
+  for (const kind of ['darts', 'golf', 'snooker']) {
+    await page.goto('/#bench/sport-art?wide=' + kind)
+    await page.reload()
+    await expect(page.getByTestId('wide-kind')).toHaveAttribute('data-kind', kind.toUpperCase())
+    await page.screenshot({ path: SHOTS + 'sport-art-wide-' + kind + '.png' })
+  }
+})

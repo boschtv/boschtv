@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="451dp"
+    android:height="254dp"
+    android:viewportWidth="451"
+    android:viewportHeight="254">
+  <path android:strokeWidth="2" android:strokeLineJoin="round" android:pathData="M-6 120.63L457 226.52M-6 158C90 176 190 214 262 262M-6 84L34 46L74 88L98 66L154 157.22M238 176.43L296 92L312 106L366 38L424 112L440 98L457 116M14 65L26 72L34 63L43 72L52.5 65M345 64.5L356 73L366 62L376 73L386.5 64.5">
+    <aapt:attr name="android:strokeColor"><gradient android:type="radial" android:centerX="225.5" android:centerY="127" android:gradientRadius="125"><item android:offset="0.5" android:color="#00FFFFFF"/><item android:offset="1" android:color="#2BFFFFFF"/></gradient></aapt:attr>
+  </path>
+</vector>
