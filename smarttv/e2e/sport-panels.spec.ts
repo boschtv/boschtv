@@ -30,25 +30,78 @@ const press = async (page: Page, key: string, times = 1) => {
   }
 }
 
-test('line-ups: from the match panel to the pitch, Left and Right change sides', async ({ page }) => {
-  const errors = await open(page, 'line-ups', 'match-panel')
-  await page.screenshot({ path: SHOTS + 'match.png' })
-  expect(await focusedText(page)).toContain('Line-ups')
-  await press(page, 'Enter')
-  const pitch = page.getByTestId('lineup-panel')
-  await expect(pitch).toBeVisible()
+const trackY = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const m = /translate3d\(-?[\d.]+px, (-?[\d.]+)px/.exec((document.querySelector('[data-testid="match-panel"] [data-track]') as HTMLElement).style.transform)
+    return m ? Number(m[1]) : 0
+  })
+
+test('football: the overview, every number, and where the shots were', async ({ page }) => {
+  const errors = await open(page, 'football', 'match-panel')
+  const panel = page.getByTestId('match-panel')
+  expect(await focusedText(page)).toBe('Overview')
+  await expect(panel).toContainText('WHO WAS ON TOP')
+  await expect(panel).toContainText("77' Kristian Hlynsson")
+  await page.screenshot({ path: SHOTS + 'football.png' })
+  // Down reads on, and Up first reads back.
+  await press(page, 'ArrowDown', 3)
   await page.waitForTimeout(450)
+  expect(await trackY(page)).toBeLessThan(0)
+  await expect(panel).toContainText('LAST FIVE')
+  await page.screenshot({ path: SHOTS + 'football-down.png' })
+  await press(page, 'ArrowUp', 3)
+  await page.waitForTimeout(450)
+  expect(await trackY(page)).toBe(0)
+  await press(page, 'ArrowRight')
+  expect(await focusedText(page)).toBe('Numbers')
+  for (const it of ['ATTACK', 'PASSING', '443', '494', '24/54']) await expect(panel).toContainText(it)
+  await page.waitForTimeout(450)
+  await page.screenshot({ path: SHOTS + 'football-numbers.png' })
+  await press(page, 'ArrowRight')
+  expect(await focusedText(page)).toBe('Shots')
+  await expect(panel).toContainText('FC Twente 17')
+  await expect(panel).toContainText('Daouda Weidmann')
+  await page.waitForTimeout(450)
+  await page.screenshot({ path: SHOTS + 'football-shots.png' })
+  expect(errors).toEqual([])
+})
+
+test('football: numbers that come in after the place in the league leave the overview at its top', async ({ page }) => {
+  const errors = await open(page, 'football?late=1', 'match-panel')
+  const panel = page.getByTestId('match-panel')
+  await expect(panel).toContainText('PLACE AND LAST FIVE')
+  await expect(panel).toContainText('WHO WAS ON TOP')
+  await page.waitForTimeout(450)
+  expect(await trackY(page)).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('line-ups: one side at a time, Left and Right change sides, Down reads on', async ({ page }) => {
+  const errors = await open(page, 'line-ups', 'match-panel')
+  await press(page, 'ArrowRight')
+  expect(await focusedText(page)).toBe('Line-ups')
+  const pitch = page.getByTestId('line-ups')
   await expect(pitch).toContainText('4-4-2')
   await expect(pitch).toContainText('Koeman')
+  await page.waitForTimeout(450)
   await page.screenshot({ path: SHOTS + 'line-ups.png' })
+  // Down goes to the side that is shown, not to the one under the tab.
+  await press(page, 'ArrowDown')
+  expect(await focusedText(page)).toBe('Almere City')
   await press(page, 'ArrowRight')
   await expect(pitch).toContainText('5-4-1')
   await expect(pitch).toContainText('De Leeuw')
-  // Down reads on to who came on for whom.
+  // Down reads on to who came on for whom, and Up goes all the way back.
   await press(page, 'ArrowDown', 3)
   await page.waitForTimeout(450)
+  expect(await focusedText(page)).toBe('Willem II')
   await expect(pitch).toContainText('Slory')
   await page.screenshot({ path: SHOTS + 'line-ups-away.png' })
+  await press(page, 'ArrowUp', 3)
+  await page.waitForTimeout(450)
+  expect(await trackY(page)).toBe(0)
+  await press(page, 'ArrowUp')
+  expect(await focusedText(page)).toBe('Line-ups')
   expect(errors).toEqual([])
 })
 

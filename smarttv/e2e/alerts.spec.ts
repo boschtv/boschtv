@@ -31,7 +31,7 @@ const trackY = (page: Page, root: string): Promise<number> =>
     return m ? Number(m[1]) : 0
   }, root)
 
-test('match panel: size, newest moment first, OK replays, the numbers scroll with Down', async ({ page }) => {
+test('match panel: size, newest moment first, OK replays, Up goes back to the tabs', async ({ page }) => {
   const errors: string[] = []
   await open(page, 'match-panel', errors)
   const panel = page.getByTestId('match-panel')
@@ -43,29 +43,29 @@ test('match panel: size, newest moment first, OK replays, the numbers scroll wit
   expect(b.x + b.width).toBeCloseTo(1920 - 56, 0)
   // 484 dp (968 px) high at most: the screen less the margins (the rim takes 4 px of it here).
   expect(b.height).toBeLessThanOrEqual(968)
-  // The newest first: the red card of minute 58.
-  expect(await focusedText(page)).toContain("58' Declan Rice")
+  expect(await focusedText(page)).toBe('Overview')
   await page.screenshot({ path: SHOTS + 'match-panel.png' })
+  // The newest first: the red card of minute 58.
+  await page.keyboard.press('ArrowDown')
+  expect(await focusedText(page)).toContain("58' Declan Rice")
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   expect((await log(page)).filter((l) => l.indexOf('replay') === 0)).toEqual(["replay 58' Declan Rice", "replay 58' Declan Rice"])
-  // Down along the moments, and the last one's Down goes on to the numbers: the list scrolls.
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   expect(await focusedText(page)).toContain("23' Bukayo Saka")
-  // The last moment is the last line to select: the list has scrolled so far that the numbers and their
-  // source are all in view, and one more Down stays there.
+  // The last moment is the last line: all of it is in view, and one more Down stays there.
   await page.keyboard.press('ArrowDown')
   await settle(page)
-  const lastBottom = await page.evaluate(() => {
-    const items = document.querySelectorAll('[data-testid="match-panel"] [data-index]')
-    return (items[items.length - 1] as HTMLElement).getBoundingClientRect().bottom
-  })
-  expect(lastBottom).toBeLessThanOrEqual(b.y + b.height)
+  expect(await focusedText(page)).toContain("23' Bukayo Saka")
+  const last = await box(page, '[data-testid="match-panel"] [data-focused]')
+  expect(last.y + last.height).toBeLessThanOrEqual(b.y + b.height)
   await page.screenshot({ path: SHOTS + 'match-panel-scrolled.png' })
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp')
+  expect(await focusedText(page)).toBe('Overview')
   expect(errors).toEqual([])
 })
 
-test('match panel without replay: the panel holds the remote and Down/Up scroll it', async ({ page }) => {
+test('match panel without replay: the numbers on their own tab', async ({ page }) => {
   const errors: string[] = []
   await open(page, 'match-panel', errors)
   await page.goto('/#bench/match-panel?replay=0')
@@ -74,20 +74,13 @@ test('match panel without replay: the panel holds the remote and Down/Up scroll 
   await settle(page)
   await expect(page.getByText('Watch again', { exact: false })).toHaveCount(0)
   await expect(page.locator('[data-focused]')).toHaveCount(1)
-  expect(await trackY(page, '[data-testid="match-panel"]')).toBe(0)
   await page.screenshot({ path: SHOTS + 'match-panel-top.png' })
-  // The statistic bars are 4 dp high: 8 px.
-  const bar = await page.evaluate(() => (document.querySelector('[data-testid="match-panel"] [class*="barHome"]') as HTMLElement).getBoundingClientRect().height)
-  expect(bar).toBeCloseTo(8, 0)
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
   await settle(page)
-  const y = await trackY(page, '[data-testid="match-panel"]')
-  // 320 px, as animateScrollBy(320f) (less when the list ends first).
-  expect(y).toBeLessThan(0)
-  await page.keyboard.press('ArrowUp')
-  await settle(page)
-  expect(await trackY(page, '[data-testid="match-panel"]')).toBeGreaterThan(y)
-  await page.screenshot({ path: SHOTS + 'match-panel-bottom.png' })
+  expect(await focusedText(page)).toBe('Numbers')
+  await expect(page.getByTestId('match-panel')).toContainText('Possession')
+  await expect(page.getByTestId('match-panel')).toContainText('ATTACK')
+  await page.screenshot({ path: SHOTS + 'match-panel-numbers.png' })
   expect(errors).toEqual([])
 })
 

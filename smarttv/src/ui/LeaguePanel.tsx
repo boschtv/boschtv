@@ -14,7 +14,6 @@ import { LazyListState } from '../kit/lazy/LazyListState'
 import { DP } from '../kit/stage'
 import { dayName, dayNumber, hm } from '../player/TimelineClock'
 import { floatingPanel, floatingPanelFocus, solidPanel, useContainer } from './Components'
-import { PanelBack } from './LineUps'
 import { useScoreShown } from './LiveHome'
 import { MatchSection, PanelTabs, readsOn } from './MatchParts'
 import { MatchPanel } from './MatchStats'
@@ -75,7 +74,6 @@ export function LeaguePanel(p: { league: League; facts: LeagueFacts | null; grou
   const chip = useFocusRequester()
   const [match, setMatch] = useState<SportEvent | null>(null)
   const [left, setLeft] = useState<string | null>(null)
-  const back = useConst(() => new PanelBack())
   const line = useFocusRequester()
   useLaunched(
     async (s) => {
@@ -129,9 +127,9 @@ export function LeaguePanel(p: { league: League; facts: LeagueFacts | null; grou
     })
   }
   return (
-    <PanelOver onDone={() => (match === null ? p.onDone() : back.back() || setMatch(null))}>
+    <PanelOver onDone={() => (match === null ? p.onDone() : setMatch(null))}>
       {match !== null ? (
-        <MatchPanel match={new LiveSport.Match(match, [])} back={back} />
+        <MatchPanel match={new LiveSport.Match(match, [])} solid />
       ) : (
         <FocusGroup className={floatingPanel + ' ' + solidPanel + ' ' + css.panel} focus={{ ...floatingPanelFocus, onPreviewKey: readsOn(list, () => onTabs.current && !picks) }} data-testid="league-panel">
           <LeagueHeader league={league} facts={facts} group={group} />

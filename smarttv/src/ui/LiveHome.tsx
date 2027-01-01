@@ -79,7 +79,6 @@ import { ClubsHeader, startOrScore } from './AlertCard'
 import { ClubsPanel, nameOf, SPORTS } from './ClubsPanel'
 import { AfterLine, LogoPicture, PanelButtons, PictureHeader, SportPicture, type PanelButton } from './Popup'
 import popup from './Popup.module.css'
-import { PanelBack } from './LineUps'
 import { goalText, MatchPanel } from './MatchStats'
 import { AlertPanel } from './AlertPanel'
 import { panelHeading, PanelOver, panelNote, SidePanel } from './Notifications'
@@ -1161,16 +1160,11 @@ function MatchChoice(p: {
   return <MatchVersions m={m} onDone={p.onDone} onPick={p.onPick} />
 }
 
-/** The line-ups and numbers of a match over the page: Back goes out of a line-up first, then closes. */
+/** The line-ups and numbers of a match over the page. */
 function StatsOver(p: { m: LiveSport.Match; onDone: () => void }): JSX.Element {
-  const back = useConst(() => new PanelBack())
   return (
-    <PanelOver
-      onDone={() => {
-        if (!back.back()) p.onDone()
-      }}
-    >
-      <MatchPanel match={p.m} back={back} />
+    <PanelOver onDone={p.onDone}>
+      <MatchPanel match={p.m} />
     </PanelOver>
   )
 }

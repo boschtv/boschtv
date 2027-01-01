@@ -168,8 +168,11 @@ object EspnParser {
             val stats = teams.firstOrNull { it.str("homeAway") == where }?.list("statistics").orEmpty().mapNotNull { it.asObj() }
                 .associate { it.str("name") to it.str("displayValue") }
             fun n(key: String) = stats[key]?.toDoubleOrNull()?.toInt()
+            fun tries(good: String, all: String): Tries? = n(all)?.let { Tries(n(good) ?: return null, it) }
             return SideStats(stats["possessionPct"]?.toDoubleOrNull(), n("totalShots"), n("shotsOnTarget"), n("wonCorners"),
-                n("foulsCommitted"), n("yellowCards"), n("redCards"))
+                n("foulsCommitted"), n("yellowCards"), n("redCards"), n("offsides"), n("saves"), n("blockedShots"),
+                tries("accuratePasses", "totalPasses"), tries("accurateCrosses", "totalCrosses"), tries("accurateLongBalls", "totalLongBalls"),
+                tries("effectiveTackles", "totalTackles"), n("interceptions"), n("totalClearance"))
         }
         val events = root.list("keyEvents").mapNotNull { it.asObj() }
         if (teams.isEmpty() && events.isEmpty()) return null
@@ -192,8 +195,30 @@ object EspnParser {
             Moment(kind, e.obj("clock")?.str("displayValue").orEmpty(), player(e), isHome(e), time(e.str("wallclock")),
                 penalty = kind == MomentKind.GOAL && "penalty" in type, ownGoal = kind == MomentKind.GOAL && "own" in type)
         }
-        return MatchStats(side("home"), side("away"), goals, reds, moments, lineUp(root, "home", moments), lineUp(root, "away", moments))
+        val form = root.list("lastFiveGames").mapNotNull { it.asObj() }.associate { it.obj("team")?.str("id") to form(it) }
+        val awayId = header.firstOrNull { it.str("homeAway") == "away" }?.str("id")
+        return MatchStats(side("home"), side("away"), goals, reds, moments, lineUp(root, "home", moments), lineUp(root, "away", moments),
+            shots(root, header.firstOrNull { it.str("homeAway") == "home" }?.obj("team")?.str("displayName")), form[homeId].orEmpty(), form[awayId].orEmpty())
     }
+
+    /** The shots in the commentary. It names the side, without its number; a penalty after extra time is no shot. */
+    private fun shots(root: JsonObj, home: String?): List<Shot> = root.list("commentary").mapNotNull { it.asObj()?.obj("play") }.mapNotNull { p ->
+        val type = p.obj("type")?.str("type").orEmpty()
+        val end = when {
+            (p.obj("period")?.int("number") ?: 0) > 4 -> return@mapNotNull null
+            type.startsWith("goal") || type == "penalty---scored" -> ShotEnd.GOAL
+            type == "shot-on-target" || type == "penalty---saved" -> ShotEnd.TARGET
+            type == "shot-blocked" -> ShotEnd.BLOCKED
+            type == "shot-off-target" || type == "shot-hit-woodwork" || type == "penalty---missed" -> ShotEnd.OFF
+            else -> return@mapNotNull null
+        }
+        Shot(p.obj("clock")?.str("displayValue").orEmpty(), p.list("participants").firstOrNull().asObj()?.obj("athlete")?.str("displayName").orEmpty(),
+            p.obj("team")?.str("displayName") == home, end, p.double("fieldPositionX") ?: return@mapNotNull null, p.double("fieldPositionY") ?: return@mapNotNull null)
+    }
+
+    private fun form(side: JsonObj): List<Form> = side.list("events").mapNotNull { it.asObj() }.sortedBy { it.str("gameDate").orEmpty() }.mapNotNull {
+        when (it.str("gameResult")) { "W" -> Form.WON; "D" -> Form.DRAWN; "L" -> Form.LOST; else -> null }
+    }.takeLast(5)
 
     /** Null as long as ESPN has no eleven for this side. */
     private fun lineUp(root: JsonObj, where: String, moments: List<Moment>): LineUp? {
@@ -210,13 +235,15 @@ object EspnParser {
             val mine = moments.filter { it.home == home && it.player == name }
             val on = subs.firstOrNull { it.first == name }
             return Player(name, a.str("shortName") ?: name, p.str("jersey"), off = subs.firstOrNull { it.second == name }?.third, on = on?.third, forName = on?.second,
-                goals = mine.count { it.kind == MomentKind.GOAL && !it.ownGoal }, yellow = mine.any { it.kind == MomentKind.YELLOW }, red = mine.any { it.kind == MomentKind.RED })
+                goals = mine.count { it.kind == MomentKind.GOAL && !it.ownGoal }, yellow = mine.any { it.kind == MomentKind.YELLOW }, red = mine.any { it.kind == MomentKind.RED },
+                photo = a.obj("headshot")?.str("href"))
         }
         val all = side.list("roster").mapNotNull { it.asObj() }
         val eleven = all.filter { it.bool("starter") }.mapNotNull { p -> player(p)?.let { p.obj("position")?.str("abbreviation").orEmpty() to it } }
         if (eleven.size != 11) return null
         val formation = side.str("formation")
-        return LineUp(formation, Formation.rows(formation, eleven), all.filter { !it.bool("starter") }.mapNotNull { player(it) }, side.obj("uniform")?.str("color") ?: side.obj("team")?.str("color"))
+        return LineUp(formation, Formation.rows(formation, eleven), all.filter { !it.bool("starter") }.mapNotNull { player(it) }, side.obj("uniform")?.str("color") ?: side.obj("team")?.str("color"),
+            side.obj("uniform")?.str("alternateColor"), side.obj("uniform")?.str("type") == "home", side.obj("team")?.str("id").orEmpty())
     }
 
     /** Every club of a competition, by name. */
@@ -249,7 +276,7 @@ object EspnParser {
                 team = t.str("displayName") ?: return@mapNotNull null,
                 shortName = t.str("shortDisplayName") ?: t.str("displayName")!!,
                 abbreviation = t.str("abbreviation").orEmpty(),
-                logo = t.list("logos").firstOrNull().asObj()?.str("href"),
+                logo = t.list("logos").firstOrNull().asObj()?.str("href")?.let(::onDark),
                 played = stats["gamesPlayed"] ?: (won + drawn + lost + late), won = won, drawn = drawn, lost = lost,
                 goalsFor = n("pointsFor"), goalsAgainst = n("pointsAgainst"), points = n("points"),
                 note = e.obj("note")?.str("description"),
@@ -274,6 +301,9 @@ object EspnParser {
     private fun stats(e: JsonObj): Map<String?, Int?> =
         e.list("stats").mapNotNull { it.asObj() }.associate { it.str("name") to (it.double("value")?.toInt() ?: it.int("displayValue")) }
 
+    /** The American clubs have a logo for a dark ground too; the usual one of some is dark itself. */
+    internal fun onDark(logo: String): String = logo.replace(Regex("(/teamlogos/(?:nba|nfl|nhl))/500/"), "$1/500-dark/")
+
     private fun team(c: JsonObj, state: EventState, sport: Sport): Team? {
         val t = c.obj("team") ?: return null
         val name = t.str("displayName") ?: t.str("name") ?: return null
@@ -284,7 +314,7 @@ object EspnParser {
             abbreviation = t.str("abbreviation").orEmpty(),
             // A city alone says which football club it is, not which American one: New York has teams in every league.
             aliases = Names.aliases(name, t.str("shortDisplayName"), t.str("location").takeIf { sport == Sport.SOCCER }, t.str("name")),
-            logo = t.str("logo") ?: t.list("logos").firstOrNull().asObj()?.str("href"),
+            logo = (t.str("logo") ?: t.list("logos").firstOrNull().asObj()?.str("href"))?.let(::onDark),
             score = if (state == EventState.PRE) null else c.int("score"),
             color = t.str("color"), alternateColor = t.str("alternateColor"),
             place = t.str("location").takeIf { sport != Sport.SOCCER },

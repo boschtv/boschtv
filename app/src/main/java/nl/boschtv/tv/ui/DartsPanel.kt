@@ -254,7 +254,7 @@ private fun BoxScope.HeaderSide(s: Side, face: Face?, right: Boolean, lost: Bool
 }
 
 /** "27th", and "27e" in Dutch; the other languages say it with the number itself. */
-private fun ordinal(n: Int): String = when (AppLanguage.locale.language) {
+internal fun ordinal(n: Int): String = when (AppLanguage.locale.language) {
     "en" -> "$n" + when { n % 100 in 11..13 -> "th"; n % 10 == 1 -> "st"; n % 10 == 2 -> "nd"; n % 10 == 3 -> "rd"; else -> "th" }
     "nl" -> "${n}e"
     else -> "$n"

@@ -103,7 +103,32 @@ data class SideStats(
     val fouls: Int?,
     val yellowCards: Int?,
     val redCards: Int?,
+    val offsides: Int? = null,
+    val saves: Int? = null,
+    val blocked: Int? = null,
+    val passes: Tries? = null,
+    val crosses: Tries? = null,
+    val longBalls: Tries? = null,
+    val tackles: Tries? = null,
+    val interceptions: Int? = null,
+    val clearances: Int? = null,
 )
+
+/** Something tried [all] times that worked [good] times: passes that arrived, tackles that were won. */
+data class Tries(val good: Int, val all: Int) {
+    /** What part worked, 0 to 100; null when nothing was tried. */
+    val percent: Int? get() = if (all <= 0) null else Math.round(100.0 * good / all).toInt()
+}
+
+enum class ShotEnd { GOAL, TARGET, OFF, BLOCKED }
+
+/**
+ * A shot and where it was taken: [x] 0 to 100 towards the goal that is attacked, [y] 0 to 100 from the right of the side
+ * that attacks to its left. [minute] as ESPN writes it ("45'+3'").
+ */
+data class Shot(val minute: String, val player: String, val home: Boolean, val end: ShotEnd, val x: Double, val y: Double)
+
+enum class Form { WON, DRAWN, LOST }
 
 /** [minute] as ESPN writes it ("45'+3'"). */
 data class Goal(val minute: String, val scorer: String, val home: Boolean, val penalty: Boolean, val ownGoal: Boolean)
@@ -121,14 +146,20 @@ data class Moment(val kind: MomentKind, val minute: String, val player: String, 
 
 data class MatchStats(val home: SideStats, val away: SideStats, val goals: List<Goal>, val redCards: List<RedCard>,
                       /** Goals and cards in the order they happened. */ val moments: List<Moment> = emptyList(),
-                      /** From about an hour before the start; null until then. */ val homeLineUp: LineUp? = null, val awayLineUp: LineUp? = null)
+                      /** From about an hour before the start; null until then. */ val homeLineUp: LineUp? = null, val awayLineUp: LineUp? = null,
+                      /** Every shot in the order they came; empty where ESPN has no positions. */ val shots: List<Shot> = emptyList(),
+                      /** Each side's matches before this one, at most five, the last one last. */ val homeForm: List<Form> = emptyList(), val awayForm: List<Form> = emptyList())
 
 /** Who plays for one side: [rows] from the goalkeeper forward, each from left to right as the side itself sees it. */
-data class LineUp(val formation: String?, val rows: List<List<Player>>, val bench: List<Player>, /** The shirt, "ffffff". */ val color: String?)
+data class LineUp(val formation: String?, val rows: List<List<Player>>, val bench: List<Player>, /** The shirt, "ffffff". */ val color: String?,
+                  /** The second colour of the shirt. */ val trim: String? = null, /** Plays in the home shirt, the one everybody knows. */ val homeKit: Boolean = false, val teamId: String = "") {
+    /** Whether nearly everyone has a photo. A few photos between shirts would look broken: then it is shirts for all. */
+    val photos: Boolean get() = rows.flatten().let { all -> all.isNotEmpty() && all.count { it.photo != null } >= all.size - 2 }
+}
 
 /** [off] and [on]: the minute he was replaced or came on. [forName]: whom he came on for. */
 data class Player(val name: String, val shortName: String, val number: String?, val off: String? = null, val on: String? = null, val forName: String? = null,
-                  val goals: Int = 0, val yellow: Boolean = false, val red: Boolean = false)
+                  val goals: Int = 0, val yellow: Boolean = false, val red: Boolean = false, val photo: String? = null)
 
 /** A line of a league table. [note] is what the place leads to ("Champions League", "Relegation"). */
 data class TableRow(

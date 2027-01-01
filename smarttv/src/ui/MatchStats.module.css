@@ -1,202 +1,292 @@
-/* MatchStats.kt: floatingPanel(460.dp), a list with 24 dp across and 22 dp up and down, 6 dp between lines. */
+/* MatchStats.kt: floatingPanel(460.dp).fillMaxHeight(): the screen less the panel's 28 dp above and below. */
 .panel {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 460dp;
+  height: 484dp;
 }
 
-/* Holds the remote on the panel itself (the Kotlin list is focusable) when there is no moment to select. */
-.frame {
+.list {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.switch {
+  padding: 8dp 10dp 0;
+}
+
+.choice {
+  padding: 0 10dp;
+}
+
+.air {
+  height: 8dp;
+}
+
+.weight {
+  flex: 1 1 0%;
+}
+
+.none {
+  padding: 12dp 24dp;
+  color: var(--ink-muted);
+  font-size: 13sp;
+  line-height: 17sp;
+}
+
+/* ---- the header -------------------------------------------------------------------------------- */
+
+.header,
+.slim {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.header {
+  height: 128dp;
+}
+
+.slim {
+  height: 56dp;
+}
+
+.half {
   position: absolute;
   left: 0;
   top: 0;
-  width: 1dp;
-  height: 1dp;
+  width: 100%;
+  height: 100%;
 }
 
-/* As tall as its lines, at most the screen less the panel's margins. */
-.lines {
-  max-height: 482dp;
+.faint {
+  position: absolute;
+  top: -31dp;
+  width: 190dp;
+  height: 190dp;
+  opacity: 0.1;
 }
 
-.head {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
+.faintHome {
+  left: -62dp;
 }
 
-.badge {
-  flex-shrink: 0;
-  margin-right: 8dp;
+.faintAway {
+  right: -62dp;
 }
 
-.league {
-  color: var(--ink-accent-soft);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Row(fillMaxWidth, padding(top = 8.dp)): the two teams weigh the same, the score between them. */
-.score {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  padding-top: 8dp;
-}
-
-.team {
-  flex: 1 1 0;
-  min-width: 0;
+.club {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 148dp;
+  padding: 0 8dp;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+}
+
+.clubHome {
+  left: 0;
+}
+
+.clubAway {
+  right: 0;
 }
 
 .crest {
-  width: 48dp;
-  height: 48dp;
-  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56dp;
+  height: 56dp;
   margin-bottom: 8dp;
-}
-
-.teamName {
   color: var(--ink-text);
-  text-align: center; /* cut after 2 lines in the markup (kit/Lines) */
+  font-size: 20sp;
+  font-weight: 700;
+  line-height: 24sp;
 }
 
-.middle {
+.fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.clubName,
+.slimName {
+  max-width: 100%;
+  color: var(--ink-text);
+  font-size: 13sp;
+  font-weight: 600;
+  line-height: 17sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.above {
+  max-width: 100%;
+  color: var(--ink-text);
+  font-size: 11sp;
+  font-weight: 400;
+  line-height: 15sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slimRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 20dp;
+}
+
+.slimCrest {
+  flex-shrink: 0;
+  width: 26dp;
+  height: 26dp;
+}
+
+.slimName {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.slimHome {
+  padding-left: 9dp;
+}
+
+.slimAway {
+  padding-right: 9dp;
+  text-align: right;
+}
+
+.slimMiddle {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  flex-shrink: 0;
+  width: 110dp;
 }
 
-/* The markup adds text-displayMedium (34 / 38 sp). */
-.scoreLine {
+.slimScore {
   color: var(--ink-text);
+  font-size: 23sp;
+  font-weight: 700;
+  line-height: 27sp;
   white-space: nowrap;
 }
 
-.clock {
+.slimBelow {
+  color: var(--ink-text);
+  font-size: 10sp;
+  font-weight: 500;
+  line-height: 14sp;
   white-space: nowrap;
 }
 
-/* Row(fillMaxWidth, padding(top = 4.dp), spacedBy(16.dp)): both sides weigh the same. */
+/* ---- the overview ------------------------------------------------------------------------------ */
+
 .events {
   display: flex;
-  flex-direction: row;
-  padding-top: 4dp;
+  padding: 9dp 24dp 2dp;
 }
 
-.sideEvents {
-  flex: 1 1 0;
+.side {
+  flex: 1 1 0%;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
-.sideEvents > * + * {
-  margin-top: 4dp;
-}
-
 .homeEvents {
-  align-items: flex-end;
+  align-items: flex-start;
+  padding-right: 8dp;
 }
 
 .awayEvents {
-  align-items: flex-start;
+  align-items: flex-end;
+  padding-left: 8dp;
 }
 
 .event {
+  max-width: 100%;
+  margin-bottom: 2dp;
   color: var(--ink-soft);
+  font-size: 12sp;
+  line-height: 16sp;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
 
-/* A red card: a 10 x 14 dp red rectangle with 2 dp corners and the minute and name beside it. */
 .red {
   display: flex;
-  flex-direction: row;
   align-items: center;
   max-width: 100%;
 }
 
 .redCard {
-  width: 10dp;
-  height: 14dp;
   flex-shrink: 0;
+  width: 8dp;
+  height: 11dp;
   margin-right: 6dp;
   border-radius: 2dp;
   background: #e5484d;
 }
 
-.statsTitle {
-  color: var(--ink-text);
-  padding-top: 10dp;
-}
-
-/* bodyLarge in Muted: "No numbers yet" or "…" while they load. */
-.none {
-  color: var(--ink-muted);
-}
-
-.source {
-  color: var(--ink-muted);
-  padding-top: 14dp;
-}
-
-/* StatRow: the numbers on a line (80 dp each side, the label between), a 4 dp bar below split by share.
-   The values are titleSmall, the label bodySmall: Android's own styles (Roboto), from the theme classes. */
-.statRow {
-  width: 100%;
-}
-
-.statValues {
+.form {
   display: flex;
-  flex-direction: row;
   align-items: center;
+  height: 26dp;
+  padding: 0 24dp;
 }
 
-.statHome {
-  width: 80dp;
-  flex-shrink: 0;
+.place {
   color: var(--ink-text);
+  font-size: 13sp;
+  font-weight: 600;
+  line-height: 17sp;
+  white-space: nowrap;
 }
 
-.statAway {
-  width: 80dp;
+.placeHome {
+  margin-right: 9dp;
+}
+
+.placeAway {
+  margin-left: 9dp;
+}
+
+.chip {
   flex-shrink: 0;
-  text-align: end;
+  width: 19dp;
+  height: 19dp;
+  border-radius: 50%;
   color: var(--ink-text);
-}
-
-.statLabel {
-  flex: 1 1 0;
-  min-width: 0;
+  font-size: 10sp;
+  font-weight: 700;
+  line-height: 19dp;
   text-align: center;
-  color: var(--ink-soft);
 }
 
-.bar {
-  display: flex;
-  flex-direction: row;
-  height: 4dp;
-  margin-top: 3dp;
-}
-
-.barHome {
-  flex-basis: 0;
-  flex-shrink: 1;
-  border-radius: 2dp;
-  background: var(--ink-accent);
-}
-
-.barAway {
-  flex-basis: 0;
-  flex-shrink: 1;
+.chip + .chip {
   margin-left: 4dp;
-  border-radius: 2dp;
-  background: #6b7194;
+}
+
+.won {
+  background: #2e8b62;
+}
+
+.drawn {
+  background: #3d4266;
+}
+
+.lost {
+  background: #8e3040;
 }

@@ -1,0 +1,81 @@
+/* MatchCharts.kt */
+.top {
+  padding: 2dp 24dp 0;
+}
+
+.map {
+  padding: 9dp 24dp 0;
+}
+
+.drawing {
+  display: block;
+}
+
+.map .drawing {
+  border-radius: 10dp;
+  overflow: hidden;
+}
+
+.key {
+  display: flex;
+  justify-content: space-between;
+  padding: 10dp 24dp 0;
+}
+
+.keyItem {
+  display: flex;
+  align-items: center;
+  color: var(--ink-soft);
+  font-size: 11sp;
+  line-height: 15sp;
+  white-space: nowrap;
+}
+
+.dot {
+  flex-shrink: 0;
+  margin-right: 6dp;
+}
+
+.shooter {
+  display: flex;
+  align-items: center;
+  height: 21dp;
+  padding: 0 24dp;
+}
+
+.shooterName {
+  flex-shrink: 0;
+  width: 118dp;
+  color: var(--ink-soft);
+  font-size: 12sp;
+  line-height: 16sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pip {
+  flex-shrink: 0;
+  width: 20dp;
+  height: 6dp;
+  margin-left: 4dp;
+  border-radius: 3dp;
+}
+
+.shots {
+  margin-left: 9dp;
+  color: var(--ink-text);
+  font-size: 13sp;
+  font-weight: 600;
+  line-height: 17sp;
+}
+
+/* Words in a drawing. */
+.axis {
+  fill: var(--ink-muted);
+}
+
+.club {
+  fill: var(--ink-text);
+  font-weight: 600;
+}

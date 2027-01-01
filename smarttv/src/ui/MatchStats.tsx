@@ -1,65 +1,123 @@
 /**
- * ui/MatchStats.kt: the match on the channel you are watching, as a panel: score, clock, who scored, red
- * cards, the goals and cards to watch again, and the numbers (possession, shots, corners ...).
+ * ui/MatchStats.kt: a football match as a panel: the score large at the top, and under it who was on top when, all
+ * the numbers, where the shots came from and who plays.
  */
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Scores } from '../data/sport/Scores'
-import { EventState, MatchStats, MomentKind, type Goal, type Moment, type SideStats } from '../data/sport/Model'
+import { SportTile } from '../data/sport/SportTile'
+import { EventState, Form, Leagues, MatchStats, MomentKind, type Goal, type Moment, type SideStats, type SportEvent, type Team, type Tries } from '../data/sport/Model'
 import type { LiveSport } from '../data/sport/LiveSport'
-import { useConst, useFlow, useLaunched } from '../kit/hooks'
-import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
+import { Football } from '../data/sport/Football'
+import { useFlow, useLaunched } from '../kit/hooks'
+import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { EmojiText } from '../kit/Emoji'
 import { Image } from '../kit/Image'
 import { LazyColumn } from '../kit/lazy/LazyList'
-import { Lines } from '../kit/Lines'
 import { LazyListState } from '../kit/lazy/LazyListState'
 import { coerceIn } from '../kit/collections'
-import { DP } from '../kit/stage'
 import { ifBlank, isNotBlank } from '../kit/strings'
 import { dayLabel } from '../player/TimelineClock'
 import { LiveBadge } from '../player/LiveActivity'
-import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
-import { LineUpPanel, scrollsPast, type PanelBack } from './LineUps'
+import { ChoiceRow, floatingPanel, floatingPanelFocus, solidPanel } from './components/Basics'
+import { ordinal } from './DartsPanel'
+import { LineUps } from './LineUps'
+import { AWAY_BAR, HOME_BAR, OnTopChart, ShooterLine, ShotKey, ShotMap } from './MatchCharts'
+import { DuelLine, MatchSection, PanelFoot, PanelTabs, readsOn, VersusMiddle } from './MatchParts'
 import { scoreLine, useScoreShown } from './LiveHome'
 import { useContainer } from './Components'
 import { t } from './Texts'
 import type { StringKey } from './Texts'
 import css from './MatchStats.module.css'
 
-/** One line of the numbers: the label in the middle, each side's value, and a bar split by their share. */
+/**
+ * One line of the numbers: the label, each side's value, and which part of both together is the home side's. [left] and
+ * [right] are the lengths of the bars, 0 to 1: a percentage as it is, a count against the larger of the two.
+ */
 export interface StatLine {
   label: string
   home: string
   away: string
   homeShare: number
+  left: number
+  right: number
 }
 
-/** The lines worth showing: those ESPN has a number for on at least one side. */
-export function statLines(h: SideStats, a: SideStats, labels: (key: StringKey) => string): StatLine[] {
-  function share(x: number | null, y: number | null): number {
-    const hx = x ?? 0
-    const ay = y ?? 0
-    return hx + ay <= 0 ? 0.5 : hx / (hx + ay)
-  }
-  function count(label: StringKey, x: number | null, y: number | null): StatLine | null {
-    return x === null && y === null ? null : { label: labels(label), home: String(x ?? 0), away: String(y ?? 0), homeShare: share(x, y) }
-  }
-  let possession: StatLine | null = null
+type Labels = (key: StringKey) => string
+
+const isLine = (x: StatLine | null): x is StatLine => x !== null
+
+const line = (label: string, home: string, away: string, h: number, a: number, of: number = Math.max(h, a)): StatLine => ({
+  label,
+  home,
+  away,
+  homeShare: h + a <= 0 ? 0.5 : h / (h + a),
+  left: of <= 0 ? 0 : h / of,
+  right: of <= 0 ? 0 : a / of,
+})
+
+const count = (label: string, x: number | null, y: number | null): StatLine | null => (x === null && y === null ? null : line(label, String(x ?? 0), String(y ?? 0), x ?? 0, y ?? 0))
+
+/** "28/41": how many worked and how many were tried, with the bars for what worked. */
+function tries(label: string, x: Tries | null, y: Tries | null): StatLine | null {
+  if (x === null && y === null) return null
+  const text = (it: Tries | null) => `${it?.good ?? 0}/${it?.all ?? 0}`
+  return line(label, text(x), text(y), x?.good ?? 0, y?.good ?? 0)
+}
+
+function possession(h: SideStats, a: SideStats, label: string): StatLine | null {
   // In the first minute ESPN says 0 and 0: no number yet, not "0% - 100%".
-  if ((h.possession ?? 0) + (a.possession ?? 0) > 0) {
-    // Rounded so the two add up to 100 (63.5 / 36.5 is 64% / 36%, not 64% / 37%).
-    const hp = coerceIn(Math.round(h.possession ?? 100 - (a.possession ?? 50)), 0, 100)
-    possession = { label: labels('stat_possession'), home: `${hp}%`, away: `${100 - hp}%`, homeShare: share(h.possession, a.possession) }
-  }
-  const all = [
-    possession,
-    count('stat_shots', h.shots, a.shots),
-    count('stat_on_target', h.onTarget, a.onTarget),
-    count('stat_corners', h.corners, a.corners),
-    count('stat_fouls', h.fouls, a.fouls),
-    count('stat_yellow', h.yellowCards, a.yellowCards),
-  ]
-  return all.filter((x): x is StatLine => x !== null)
+  if ((h.possession ?? 0) + (a.possession ?? 0) <= 0) return null
+  // Rounded so the two add up to 100 (63.5 / 36.5 is 64% / 36%, not 64% / 37%).
+  const hp = coerceIn(Math.round(h.possession ?? 100 - (a.possession ?? 50)), 0, 100)
+  return line(label, `${hp}%`, `${100 - hp}%`, h.possession ?? 0, a.possession ?? 0, 100)
+}
+
+/** The lines worth showing first: those ESPN has a number for on at least one side. */
+export function statLines(h: SideStats, a: SideStats, labels: Labels): StatLine[] {
+  return [
+    possession(h, a, labels('stat_possession')),
+    count(labels('stat_shots'), h.shots, a.shots),
+    count(labels('stat_on_target'), h.onTarget, a.onTarget),
+    count(labels('stat_corners'), h.corners, a.corners),
+    count(labels('stat_fouls'), h.fouls, a.fouls),
+    count(labels('stat_yellow'), h.yellowCards, a.yellowCards),
+  ].filter(isLine)
+}
+
+/** Numbers that belong together, under a heading; [note] says how a pair of them reads. */
+export interface StatGroup {
+  title: string | null
+  lines: StatLine[]
+  note?: string
+}
+
+/** All the numbers there are, by what they say: the ball, the attack, the passing, the defence and the cards. */
+export function statGroups(h: SideStats, a: SideStats, labels: Labels): StatGroup[] {
+  const n = (label: StringKey, x: number | null, y: number | null) => count(labels(label), x, y)
+  const hp = h.passes?.percent ?? null
+  const ap = a.passes?.percent ?? null
+  const accuracy = hp === null && ap === null ? null : line(labels('stat_accuracy'), `${hp ?? 0}%`, `${ap ?? 0}%`, hp ?? 0, ap ?? 0, 100)
+  const reds = (h.redCards ?? 0) + (a.redCards ?? 0) > 0 ? n('stat_red', h.redCards, a.redCards) : null
+  const pairs = [tries(labels('stat_crosses'), h.crosses, a.crosses), tries(labels('stat_long_balls'), h.longBalls, a.longBalls)].filter(isLine)
+  const group = (title: string | null, lines: Array<StatLine | null>, note?: string): StatGroup => ({ title, lines: lines.filter(isLine), note })
+  return [
+    group(null, [possession(h, a, labels('stat_possession'))]),
+    group(labels('group_attack'), [
+      n('stat_shots', h.shots, a.shots),
+      n('stat_on_target', h.onTarget, a.onTarget),
+      n('stat_blocked', h.blocked, a.blocked),
+      n('stat_corners', h.corners, a.corners),
+      n('stat_offsides', h.offsides, a.offsides),
+    ]),
+    group(labels('group_passing'), [n('stat_passes', h.passes?.all ?? null, a.passes?.all ?? null), accuracy, ...pairs], pairs.length === 0 ? undefined : labels('numbers_arrived')),
+    group(labels('group_defence'), [
+      n('stat_tackles', h.tackles?.all ?? null, a.tackles?.all ?? null),
+      n('stat_interceptions', h.interceptions, a.interceptions),
+      n('stat_clearances', h.clearances, a.clearances),
+      n('stat_saves', h.saves, a.saves),
+    ]),
+    group(labels('group_discipline'), [n('stat_fouls', h.fouls, a.fouls), n('stat_yellow', h.yellowCards, a.yellowCards), reds]),
+  ].filter((it) => it.lines.length > 0)
 }
 
 const words = (m: Moment): string => [m.minute, m.player].filter((x) => isNotBlank(x)).join(' ')
@@ -81,25 +139,24 @@ export function goalText(g: Goal): string {
   return s
 }
 
+type MatchTab = 'OVERVIEW' | 'NUMBERS' | 'SHOTS' | 'LINE_UPS'
+type Replay = ((moment: Moment) => void) | null
+type Places = readonly [number | null, number | null]
+type Add = (key: string, size: number, node: ReactNode) => void
+
 /**
- * The match on the channel you are watching: score, clock, who scored, red cards, and the numbers
- * (possession, shots, corners ...). Kept up to date while it is open: ESPN's summary is cached for a minute.
+ * A football match, kept up to date while it is open: ESPN's summary is cached for a minute. [solid]: over a page full
+ * of words. [replay]: a goal or a card can be watched again on this channel.
  */
-export function MatchPanel(p: { match: LiveSport.Match; back: PanelBack; replay?: ((moment: Moment) => void) | null }): JSX.Element {
-  return <MatchPanelBody key={p.match.event.id} match={p.match} back={p.back} replay={p.replay ?? null} />
+export function MatchPanel(p: { match: LiveSport.Match; solid?: boolean; replay?: Replay }): JSX.Element {
+  return <MatchPanelBody key={p.match.event.id} match={p.match} solid={p.solid === true} replay={p.replay ?? null} />
 }
 
-interface PanelProps {
-  match: LiveSport.Match
-  back: PanelBack
-  replay: ((moment: Moment) => void) | null
-}
-
-function MatchPanelBody(p: PanelProps): JSX.Element {
+function MatchPanelBody(p: { match: LiveSport.Match; solid: boolean; replay: Replay }): JSX.Element {
   const c = useContainer()
-  const [lineUps, setLineUps] = useState(false)
   const [m, setM] = useState(p.match)
   const [stats, setStats] = useState<MatchStats | null>(null)
+  const [places, setPlaces] = useState<Places>([null, null])
   const [loaded, setLoaded] = useState(false)
   useLaunched(async (s) => {
     let cur = p.match
@@ -113,193 +170,240 @@ function MatchPanelBody(p: PanelProps): JSX.Element {
       await s.delay(30_000)
     }
   }, [])
-  if (stats !== null && lineUps) return <LineUpPanel e={m.event} stats={stats} />
-  const openLineUps = () => {
-    setLineUps(true)
-    p.back.step = () => setLineUps(false)
-  }
-  return <MatchList m={m} stats={stats} loaded={loaded} replay={p.replay} onLineUps={openLineUps} />
-}
-
-function MatchList(p: {
-  m: LiveSport.Match
-  stats: MatchStats | null
-  loaded: boolean
-  replay: ((moment: Moment) => void) | null
-  onLineUps: () => void
-}): JSX.Element {
-  const { m, stats, loaded, replay } = p
-  const first = useFocusRequester()
-  const firstMoment = useFocusRequester()
-  const toResults = useFocusRequester()
-  const hiding = useFlow(Scores.hide)
-  const toLineUps = useFocusRequester()
+  useLaunched(async (s) => {
+    const league = Leagues.of(p.match.event.league)
+    if (league === null) return
+    const tables = await s.guard(c.sport.tables(league))
+    const place = (team: Team | null): number | null => {
+      for (const g of tables) for (const r of g.rows) if (r.teamId && team !== null && r.teamId === team.id) return r.rank
+      return null
+    }
+    setPlaces([place(p.match.event.home), place(p.match.event.away)])
+  }, [])
   const e = m.event
   const shown = useScoreShown(e)
-  const hasLineUps = stats !== null && (stats.homeLineUp ?? stats.awayLineUp) !== null
-  // Newest first: the goal just scored is the one to see again.
-  const moments = stats !== null ? stats.moments.slice().reverse() : []
-  const canReplay = shown && replay !== null && moments.some((it) => it.at !== null)
-  const results = hiding && e.state !== EventState.PRE
+  const hiding = useFlow(Scores.hide)
+  const groups = useMemo(() => (stats === null ? [] : statGroups(stats.home, stats.away, (k) => t(k))), [stats])
+  const tabs: Array<[MatchTab, string]> = [['OVERVIEW', t('match_overview')]]
+  if (shown && groups.length > 0) tabs.push(['NUMBERS', t('match_numbers')])
+  if (shown && stats !== null && stats.shots.length > 0) tabs.push(['SHOTS', t('stat_shots')])
+  if (stats !== null && (stats.homeLineUp ?? stats.awayLineUp) !== null) tabs.push(['LINE_UPS', t('lineups')])
+  const [wanted, setWanted] = useState<MatchTab>('OVERVIEW')
+  const tab: MatchTab = tabs.some((it) => it[0] === wanted) ? wanted : 'OVERVIEW'
+  const chip = useFocusRequester()
+  const onTabs = useRef(false)
   useLaunched(async (s) => {
     await s.delay(80)
-    ;(hasLineUps ? toLineUps : results ? toResults : canReplay ? firstMoment : first).requestFocus()
-  }, [hasLineUps, canReplay && !hiding])
-  const list = useConst(() => new LazyListState())
+    chip.requestFocus()
+  }, [])
+  const list = useMemo(() => new LazyListState(), [tab])
+  // What comes in later lands above what is there already, and a list stays with the line it was on: back to the top.
+  const charted = shown && stats !== null && stats.shots.length > 0
+  useLayoutEffect(() => {
+    void list.scrollToItem(0)
+  }, [stats !== null, charted])
+
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
-  const add = (key: string, size: number, node: ReactNode) => items.push({ key, size, node })
-  add(
-    'head',
-    20,
-    <div className={css.head}>
-      {e.state === EventState.LIVE ? <LiveBadge className={css.badge} /> : null}
-      <div className={'text-labelLarge ' + css.league}>{[e.leagueName, m.versions[0]?.name].filter((it) => it !== undefined).join(' · ').toUpperCase()}</div>
-    </div>,
-  )
-  add(
-    'score',
-    110,
-    <div className={css.score}>
-      <TeamSide logo={e.home?.logo ?? null} name={e.home?.shortName ?? e.home?.name ?? ''} />
-      <div className={css.middle}>
-        <div className={'text-displayMedium ' + css.scoreLine}>{scoreLine(m, shown)}</div>
-        <div className={'text-titleMedium ' + css.clock} style={{ color: e.state === EventState.LIVE ? '#E5484D' : 'var(--ink-muted)' }}>
-          {e.state === EventState.LIVE ? e.clock : e.state === EventState.DONE ? t('match_done') : dayLabel(e.start).trim() || t('today') /* the time stands above it */}
-        </div>
-      </div>
-      <TeamSide logo={e.away?.logo ?? null} name={e.away?.shortName ?? e.away?.name ?? ''} />
-    </div>,
-  )
-  if (shown && stats !== null && (stats.goals.length > 0 || stats.redCards.length > 0)) {
-    add(
-      'events',
-      40,
-      <div className={css.events}>
-        <Events s={stats} home={true} />
-        <span style={{ width: 16 * DP + 'px', flexShrink: 0 }} />
-        <Events s={stats} home={false} />
-      </div>,
-    )
-  }
-  if (hasLineUps) {
-    const formations = [stats?.homeLineUp?.formation, stats?.awayLineUp?.formation].filter((x): x is string => x !== null && x !== undefined).join(' – ')
-    add(
-      'lineups',
-      56,
-      <ChoiceRow text={t('lineups')} selected={false} onClick={p.onLineUps} focus={{ requester: toLineUps }} icon="Group" opens detail={formations.length > 0 ? formations : undefined} />,
-    )
-  }
-  if (results) {
-    add(
-      'results',
-      56,
-      <ChoiceRow
-        text={t('scores_show')}
-        selected={false}
-        onClick={() => Scores.toggle(e)}
-        focus={hasLineUps ? undefined : { requester: toResults }}
-        icon="Trophy"
-        toggle={shown}
-        detail={shown ? undefined : t('results_hidden')}
-      />,
-    )
-  }
-  if (canReplay) {
-    add('moments', 20, <PanelSection text={t('match_moments')} />)
-    moments.forEach((mo, i) => {
-      const team = mo.home ? e.home : e.away
+  const add: Add = (key, size, node) => items.push({ key, size, node })
+  if (tab === 'OVERVIEW') {
+    if (hiding && e.state !== EventState.PRE)
       add(
-        'm' + i,
-        42,
-        <ChoiceRow
-          text={momentText(mo)}
-          selected={false}
-          onClick={() => {
-            if (mo.at !== null) replay?.(mo)
-          }}
-          focus={i === 0 ? { requester: firstMoment } : undefined}
-          detail={team?.shortName ?? team?.name}
-          icon="Replay"
-          opens={mo.at !== null}
-        />,
+        'results',
+        62,
+        <div className={css.switch}>
+          <ChoiceRow text={t('scores_show')} selected={false} onClick={() => Scores.toggle(e)} icon="Trophy" toggle={shown} detail={shown ? undefined : t('results_hidden')} />
+        </div>,
       )
+    addOverview(add, e, stats, shown, loaded, shown || e.state === EventState.PRE ? places : [null, null], p.replay)
+  } else if (tab === 'NUMBERS') {
+    groups.forEach((g, i) => {
+      add('g' + i, g.title === null ? 8 : 30, g.title === null ? <div className={css.air} /> : <MatchSection text={g.title} note={g.note} />)
+      g.lines.forEach((l) => add('g' + i + l.label, 23, <NumberLine l={l} />))
     })
-  }
-  if (shown) {
-    add('statsTitle', 30, <div className={'text-titleMedium ' + css.statsTitle}>{t('match_stats')}</div>)
-    const lines = stats !== null ? statLines(stats.home, stats.away, (k) => t(k)) : []
-    if (lines.length === 0) {
-      add('none', 22, <div className={'text-bodyLarge lines ' + css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
-    } else {
-      lines.forEach((l, i) => add('s' + i, 30, <StatRow l={l} />))
-    }
-  }
-  add('source', 30, <div className={'text-labelMedium lines ' + css.source}>{t('stats_source')}</div>)
+  } else if (tab === 'SHOTS') {
+    add('map', 253, <ShotMap e={e} s={stats!} />)
+    add('key', 27, <ShotKey />)
+    const most = Football.shooters(stats!)
+    if (most.length > 0) add('most', 30, <MatchSection text={t('shots_most')} />)
+    most.forEach((it, i) => add('most' + i, 21, <ShooterLine p={it} />))
+  } else add('line-ups', 800, <LineUps e={e} stats={stats!} shown={shown} />)
+
   return (
-    <FocusGroup className={floatingPanel + ' ' + css.panel} focus={{ ...floatingPanelFocus, onPreviewKey: scrollsPast(list) }} data-testid="match-panel">
-      {/* Nothing to select: the panel itself holds the remote. */}
-      <Focusable className={css.frame} focus={{ requester: first, canFocus: !hasLineUps && !results && !canReplay }} />
+    <FocusGroup
+      className={floatingPanel + ' ' + css.panel + (p.solid ? ' ' + solidPanel : '')}
+      focus={{ ...floatingPanelFocus, onPreviewKey: readsOn(list, () => onTabs.current || tab === 'LINE_UPS', () => tab === 'LINE_UPS') }}
+      data-testid="match-panel"
+    >
+      <MatchHeader m={m} shown={shown} big={tab === 'OVERVIEW'} />
+      <PanelTabs tabs={tabs} selected={tab} focus={chip} onSelect={setWanted} onFocus={(it) => void (onTabs.current = it)} />
       <LazyColumn
+        key={tab}
         state={list}
         count={items.length}
-        itemKey={(i) => items[i].key}
-        keyless
-        itemSize={(i) => items[i].size}
-        spacing={6}
-        contentPadding={{ start: 24, end: 24, top: 22, bottom: 22 }}
-        className={css.lines}
+        itemKey={(i) => items[i]!.key}
+        itemSize={(i) => items[i]!.size}
+        contentPadding={{ bottom: 10 }}
+        className={css.list}
       >
-        {(i) => items[i].node}
+        {(i) => items[i]!.node}
       </LazyColumn>
+      <PanelFoot text={t(e.state === EventState.LIVE ? 'stats_source' : tab === 'SHOTS' ? 'shots_espn' : 'numbers_espn')} />
     </FocusGroup>
   )
 }
 
-function TeamSide(p: { logo: string | null; name: string }): JSX.Element {
+function addOverview(add: Add, e: SportEvent, s: MatchStats | null, shown: boolean, loaded: boolean, places: Places, replay: Replay): void {
+  const lines = shown && s !== null ? statLines(s.home, s.away, (k) => t(k)).slice(0, 3) : []
+  if (shown && s !== null) {
+    if (s.shots.length > 0)
+      add(
+        'top',
+        169,
+        <>
+          <MatchSection text={t(e.state === EventState.LIVE ? 'match_on_top_live' : 'match_on_top')} note={t('match_on_top_note')} />
+          <OnTopChart s={s} />
+        </>,
+      )
+    // Newest first: the goal just scored is the one to see again.
+    const again = replay !== null && s.moments.some((it) => it.at !== null) ? s.moments.slice().reverse() : []
+    if (again.length > 0) {
+      add('again', 30, <MatchSection text={t('match_moments')} />)
+      again.forEach((mo, i) => {
+        const team = mo.home ? e.home : e.away
+        add(
+          'm' + i,
+          42,
+          <div className={css.choice}>
+            <ChoiceRow
+              text={momentText(mo)}
+              selected={false}
+              onClick={() => {
+                if (mo.at !== null) replay?.(mo)
+              }}
+              detail={team?.shortName ?? team?.name}
+              icon="Replay"
+              opens={mo.at !== null}
+            />
+          </div>,
+        )
+      })
+    } else if (s.goals.length > 0 || s.redCards.length > 0)
+      add(
+        'events',
+        40,
+        <div className={css.events}>
+          <Events s={s} home={true} />
+          <Events s={s} home={false} />
+        </div>,
+      )
+    if (lines.length > 0) add('three', 30, <MatchSection text={t('match_three')} />)
+    lines.forEach((l, i) => add('three' + i, 23, <NumberLine l={l} />))
+  }
+  const placed = places[0] !== null || places[1] !== null
+  if (placed || (s !== null && (s.homeForm.length > 0 || s.awayForm.length > 0)))
+    add(
+      'form',
+      56,
+      <>
+        <MatchSection text={t(placed ? 'match_place_form' : 'match_last_five')} />
+        <div className={css.form}>
+          {places[0] !== null ? <span className={css.place + ' ' + css.placeHome}>{ordinal(places[0])}</span> : null}
+          <FormChips form={s?.homeForm ?? []} />
+          <span className={css.weight} />
+          <FormChips form={s?.awayForm ?? []} />
+          {places[1] !== null ? <span className={css.place + ' ' + css.placeAway}>{ordinal(places[1])}</span> : null}
+        </div>
+      </>,
+    )
+  if (shown && lines.length === 0) add('none', 42, <div className={css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
+}
+
+const NumberLine = ({ l }: { l: StatLine }): JSX.Element => (
+  <DuelLine label={l.label} leftText={l.home} rightText={l.away} left={l.left} right={l.right} leftColor={HOME_BAR} rightColor={AWAY_BAR} />
+)
+
+/** The matches before this one, the last one at the right. */
+function FormChips({ form }: { form: readonly Form[] }): JSX.Element {
   return (
-    <div className={css.team}>
-      {p.logo !== null ? <Image src={p.logo} scale="fit" className={css.crest} /> : <div className={css.crest} />}
-      <Lines max={2} className={'text-titleMedium ' + css.teamName}>{p.name}</Lines>
+    <>
+      {form.map((f, i) => (
+        <span key={i} className={css.chip + ' ' + (f === Form.WON ? css.won : f === Form.LOST ? css.lost : css.drawn)}>
+          {t(f === Form.WON ? 'form_won' : f === Form.LOST ? 'form_lost' : 'form_drawn')}
+        </span>
+      ))}
+    </>
+  )
+}
+
+/** Each club's half in its own colour with the score between them; [big] on the first tab, one line on the others. */
+function MatchHeader(p: { m: LiveSport.Match; shown: boolean; big: boolean }): JSX.Element {
+  const { m, shown, big } = p
+  const e = m.event
+  const [left, right] = SportTile.colours(e.home, e.away)
+  const day = dayLabel(e.start).trim() || t('today')
+  const below = e.state === EventState.LIVE ? e.clock : e.state === EventState.DONE ? t('match_done') : day
+  return (
+    <div className={big ? css.header : css.slim} style={{ background: left }}>
+      <svg className={css.half} viewBox="0 0 100 100" preserveAspectRatio="none">
+        <polygon points="53.5,0 101,0 101,100 46.5,100" fill={right} />
+      </svg>
+      {big ? (
+        <>
+          <span className={css.faint + ' ' + css.faintHome}><Image src={e.home?.logo ?? null} scale="fit" className={css.fill} /></span>
+          <span className={css.faint + ' ' + css.faintAway}><Image src={e.away?.logo ?? null} scale="fit" className={css.fill} /></span>
+          <Club team={e.home} at={css.clubHome!} />
+          <Club team={e.away} at={css.clubAway!} />
+          <VersusMiddle
+            above={e.state === EventState.LIVE ? <LiveBadge /> : <span className={css.above}>{e.state === EventState.PRE ? e.leagueName : `${e.leagueName} · ${day}`}</span>}
+            score={scoreLine(m, shown)}
+            big={shown || e.state === EventState.PRE}
+            below={[below]}
+          />
+        </>
+      ) : (
+        <div className={css.slimRow}>
+          <span className={css.slimCrest}><Image src={e.home?.logo ?? null} scale="fit" className={css.fill} /></span>
+          <span className={css.slimName + ' ' + css.slimHome}>{e.home?.shortName ?? ''}</span>
+          <span className={css.slimMiddle}>
+            <span className={css.slimScore}>{scoreLine(m, shown)}</span>
+            <span className={css.slimBelow}>{below}</span>
+          </span>
+          <span className={css.slimName + ' ' + css.slimAway}>{e.away?.shortName ?? ''}</span>
+          <span className={css.slimCrest}><Image src={e.away?.logo ?? null} scale="fit" className={css.fill} /></span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Club(p: { team: Team | null; at: string }): JSX.Element {
+  return (
+    <div className={css.club + ' ' + p.at}>
+      <span className={css.crest}>{p.team?.logo ? <Image src={p.team.logo} scale="fit" className={css.fill} /> : p.team?.abbreviation ?? ''}</span>
+      <span className={css.clubName}>{p.team?.shortName ?? p.team?.name ?? ''}</span>
     </div>
   )
 }
 
 /** One side's goals and red cards, in the order they happened. */
 function Events(p: { s: MatchStats; home: boolean }): JSX.Element {
-  const rows: ReactNode[] = []
-  p.s.goals.forEach((g, i) => {
-    if (g.home === p.home)
-      rows.push(
-        <div key={'g' + i} className={'text-bodyMedium ' + css.event}>
-          <EmojiText>{'⚽ ' + goalText(g)}</EmojiText>
-        </div>,
-      )
-  })
-  p.s.redCards.forEach((r, i) => {
-    if (r.home === p.home)
-      rows.push(
-        <div key={'r' + i} className={css.red}>
-          <div className={css.redCard} />
-          <div className={'text-bodyMedium ' + css.event}>{[r.minute, r.player].filter((x) => isNotBlank(x)).join(' ')}</div>
-        </div>,
-      )
-  })
-  return <div className={css.sideEvents + ' ' + (p.home ? css.homeEvents : css.awayEvents)}>{rows}</div>
-}
-
-function StatRow(p: { l: StatLine }): JSX.Element {
-  const h = coerceIn(p.l.homeShare, 0.02, 0.98)
   return (
-    <div className={css.statRow}>
-      <div className={css.statValues}>
-        <div className={'text-titleSmall ' + css.statHome}>{p.l.home}</div>
-        <div className={'text-bodySmall ' + css.statLabel}>{p.l.label}</div>
-        <div className={'text-titleSmall ' + css.statAway}>{p.l.away}</div>
-      </div>
-      <div className={css.bar}>
-        <div className={css.barHome} style={{ flexGrow: h }} />
-        <div className={css.barAway} style={{ flexGrow: 1 - h }} />
-      </div>
+    <div className={css.side + ' ' + (p.home ? css.homeEvents : css.awayEvents)}>
+      {p.s.goals
+        .filter((it) => it.home === p.home)
+        .map((g, i) => (
+          <div key={'g' + i} className={css.event}>
+            <EmojiText>{'⚽ ' + goalText(g)}</EmojiText>
+          </div>
+        ))}
+      {p.s.redCards
+        .filter((it) => it.home === p.home)
+        .map((r, i) => (
+          <div key={'r' + i} className={css.red}>
+            <span className={css.redCard} />
+            <span className={css.event}>{[r.minute, r.player].filter((x) => isNotBlank(x)).join(' ')}</span>
+          </div>
+        ))}
     </div>
   )
 }

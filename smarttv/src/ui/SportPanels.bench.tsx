@@ -31,7 +31,6 @@ import { ClubsPanel } from './ClubsPanel'
 import { LocalContainer } from './Components'
 import { type ShortcutTile, SportsFan } from './LiveHome'
 import { phoneFrame } from './phoneFrame'
-import { PanelBack } from './LineUps'
 import { MatchPanel } from './MatchStats'
 import { SportStatsPage } from './SportStatsPage'
 import { KindArt, signOf, SportArt, SportWide } from './SportArt'
@@ -114,7 +113,22 @@ export const benches: Benches = {
     const e = new SportEvent('lineups', Sport.SOCCER, 'ned.2', 'Keuken Kampioen Divisie', now - 70 * 60_000, now + 40 * 60_000, EventState.LIVE, "61'", team('3735', 'Almere City', 1), team('156', 'Willem II', 1))
     const stats = EspnParser.summary(fixture('summary-lineups.json'))
     if (params.get('phone') === '1') return onPhone(withSport(c, { stats: async () => stats }), new LiveSport.Match(e, versions(chs, e, 1)))
-    return over(withSport(c, { stats: async () => stats }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} back={new PanelBack()} replay={null} />))
+    return over(withSport(c, { stats: async () => stats }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} />))
+  },
+
+  football: async (params, c) => {
+    const chs = (await c.live.snapshot()).all
+    const live = params.get('live') === '1'
+    const start = Date.now() - (live ? 80 * 60_000 : 26 * 3_600_000)
+    const team = (id: string, name: string, color: string, score: number) => new Team(id, name, name, name.slice(0, 3).toUpperCase(), [], 'https://a.espncdn.com/i/teamlogos/soccer/500/' + id + '.png', score, color)
+    const stats = EspnParser.summary(fixture('summary-shots.json'))!
+    const home = stats.homeLineUp
+    const away = stats.awayLineUp
+    const e = new SportEvent('shots', Sport.SOCCER, 'ned.1', 'Eredivisie', start, start + 110 * 60_000, live ? EventState.LIVE : EventState.DONE, live ? "78'" : '', team(home?.teamId ?? '142', 'Feyenoord', 'e6001a', 1), team(away?.teamId ?? '152', 'FC Twente', 'e2001a', 4))
+    // The numbers after the place in the league, as they come in on a TV.
+    const late = async (it: typeof stats) => (params.get('late') === '1' ? new Promise<typeof stats>((done) => setTimeout(() => done(it), 700)) : it)
+    const replay = params.get('replay') === '1' ? () => log('replay') : null
+    return over(withSport(c, { stats: async () => late(stats), tables: async (l: League) => tablesOf(l) }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} replay={replay} />))
   },
 
   tournament: async (params, c) => {
