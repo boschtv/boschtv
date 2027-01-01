@@ -6,7 +6,7 @@
   flex-shrink: 0;
   overflow: hidden;
   border-radius: 12dp;
-  background: rgba(10, 10, 36, 0.95);
+  background: rgba(10, 13, 34, 0.95);
   color: var(--ink-text);
 }
 
@@ -247,7 +247,7 @@
   align-items: center;
   overflow: hidden;
   border-radius: 10dp;
-  background: rgba(10, 10, 36, 0.94);
+  background: rgba(10, 13, 34, 0.94);
   color: var(--ink-text);
 }
 
