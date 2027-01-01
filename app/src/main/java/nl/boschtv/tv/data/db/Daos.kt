@@ -30,6 +30,15 @@ interface CatalogDao {
     @Query("DELETE FROM episodes WHERE titleKey IN (:keys)") suspend fun deleteEpisodesOf(keys: List<String>)
     @Query("UPDATE titles SET detailAt = 0 WHERE `key` IN (:keys)") suspend fun expireDetail(keys: List<String>)
     @Query("UPDATE titles SET tmdbAt = 0 WHERE `key` IN (:keys)") suspend fun askTmdbAgain(keys: List<String>)
+    /**
+     * These go by the name of another title than before: what the provider's page said was about that other
+     * one. TMDB goes by the number, so its answer stays; only where it was refused for the name it is asked again.
+     */
+    @Query(
+        "UPDATE titles SET dPlot = NULL, dBackdrop = NULL, dGenres = 0, durationSecs = 0, actors = NULL, director = NULL, trailer = NULL, " +
+            "enriched = 0, detailAt = 0, tmdbAt = CASE WHEN tBackdrop IS NULL THEN 0 ELSE tmdbAt END WHERE `key` IN (:keys)"
+    )
+    suspend fun forgetDetail(keys: List<String>)
     /** What is stored, by fingerprint: what a catalog update compares against. */
     @Query("SELECT `key`, coreHash FROM titles") suspend fun hashes(): List<KeyHash>
     @Query("DELETE FROM titles WHERE `key` IN (:keys)") suspend fun deleteTitles(keys: List<String>)

@@ -51,7 +51,13 @@ import java.util.concurrent.TimeUnit
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-const val CATALOG_FORMAT = 8L
+const val CATALOG_FORMAT = 9L
+
+/**
+ * Catalogs stored before this one can still have the description and picture of the film that was listed under
+ * another one's number ("Avengers: Doomsday" with those of "Avengers: Endgame Encore").
+ */
+private const val PARTED_CLEANLY = 9L
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -327,6 +333,7 @@ class SyncManager(
         // What is stored now, by fingerprint: unchanged titles are not written again.
         val stored = db.catalog().hashes().associate { it.key to it.coreHash }
         val seen = HashSet<String>(stored.size + 1024)
+        val cleanParted = prefs.catalogFormat() < PARTED_CLEANLY
         // Titles stored under their TMDB number, by kind, name and year: a list that leaves the number out
         // (providers do, now and then) keeps them under the same key instead of making them new titles.
         val known = HashMap<String, String>()
@@ -352,14 +359,14 @@ class SyncManager(
         val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, profile, known, languages, fetched(0.12f, 0.5f, R.string.step_movies)) ?: keepStored(KIND_MOVIE, stored.keys, seen)
         complete(movies, KIND_MOVIE, stored.keys)
         step(0.5f, Texts.get(R.string.step_save_movies))
-        changed += store(movies, gen, stored, seen) { within(0.5f, 0.55f, it, Texts.get(R.string.step_save_movies)) }
+        changed += store(movies, gen, stored, seen, cleanParted) { within(0.5f, 0.55f, it, Texts.get(R.string.step_save_movies)) }
 
         step(0.55f, Texts.get(R.string.step_series))
         val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, profile, known, languages, fetched(0.55f, 0.82f, R.string.step_series)) ?: keepStored(KIND_SERIES, stored.keys, seen)
         if (languages.isNotEmpty()) prefs.saveLanguageCounts(languages)
         complete(series, KIND_SERIES, stored.keys)
         step(0.82f, Texts.get(R.string.step_save_series))
-        changed += store(series, gen, stored, seen) { within(0.82f, 0.86f, it, Texts.get(R.string.step_save_series)) }
+        changed += store(series, gen, stored, seen, cleanParted) { within(0.82f, 0.86f, it, Texts.get(R.string.step_save_series)) }
 
         step(0.86f, Texts.get(R.string.step_channels))
         val live = syncChannels(src, liveCats.map { it.id }, liveInfo, gen, content, profile, fetched(0.86f, 0.97f, R.string.step_channels))
@@ -545,9 +552,10 @@ class SyncManager(
 
     /**
      * Writes the titles that are new or changed since [stored] and adds every key to [seen].
+     * [cleanParted]: films another one was taken out of are written again without what was gathered for them.
      * [onPart]: how much of it is done, 0 to 1. @return how many were written.
      */
-    private suspend fun store(items: Collection<Candidate>, gen: Long, stored: Map<String, Long>, seen: MutableSet<String>, onPart: (Float) -> Unit): Int {
+    private suspend fun store(items: Collection<Candidate>, gen: Long, stored: Map<String, Long>, seen: MutableSet<String>, cleanParted: Boolean, onPart: (Float) -> Unit): Int {
         val parted = items.filter { it.parted }.mapTo(HashSet()) { it.key }
         var written = 0
         var done = 0
@@ -563,17 +571,21 @@ class SyncManager(
                     .takeIf { it.isNotEmpty() }?.joinToString("\n"),
                 pPlot = c.plot, pBackdrop = c.backdrop, gen = gen,
             ).let { it.copy(coreHash = it.fingerprint()) }
-        }.filter { core -> seen += core.key; stored[core.key] != core.coreHash }.chunked(400).forEach { chunk ->
+        }.filter { core -> seen += core.key; stored[core.key] != core.coreHash || (cleanParted && core.key in parted) }.chunked(400).forEach { chunk ->
             written += chunk.size
             db.withTransaction {
                 // A title that now points at another entry of the provider (another language version, a
                 // re-upload): its stored episode list belongs to the old entry and must not be used again.
                 // A first catalog has nothing older to compare with.
                 val moved = if (stored.isEmpty()) emptyList() else db.catalog().movedTitles(chunk.map { it.key }, chunk.map { "${it.key}|${it.sourceId}" })
-                db.catalog().upsertTitles(if (stored.isEmpty()) chunk else keepProviderArt(chunk))
+                // One that goes by the name of another title now: nothing gathered under the old name is about it.
+                val had = if (stored.isEmpty()) emptyMap() else db.catalog().namesOf(chunk.map { it.key }).associate { it.key to it.name }
+                val other = chunk.filter { c -> had[c.key]?.let { (cleanParted && c.key in parted) || !Titles.sameTitle(c.name, listOf(it)) } == true }.mapTo(HashSet()) { it.key }
+                db.catalog().upsertTitles(if (stored.isEmpty()) chunk else keepProviderArt(chunk, other))
                 if (moved.isNotEmpty()) { db.catalog().deleteEpisodesOf(moved); db.catalog().expireDetail(moved) }
+                if (other.isNotEmpty()) db.catalog().forgetDetail(other.toList())
                 // It went by the other film's name until now, and TMDB's answer was refused for that.
-                moved.filter { it in parted }.takeIf { it.isNotEmpty() }?.let { db.catalog().askTmdbAgain(it) }
+                (other + moved).filter { it in parted }.takeIf { it.isNotEmpty() }?.let { db.catalog().askTmdbAgain(it) }
             }
             onPart(done.toFloat() / items.size)
         }
@@ -583,9 +595,10 @@ class SyncManager(
     /**
      * A list that leaves out a title's poster, picture or description does not blank what an earlier list
      * gave. Its fingerprint stays the provider's own, so an unchanged title is still not written again.
+     * Not for [other]: what those had is another title's.
      */
-    private suspend fun keepProviderArt(chunk: List<TitleCore>): List<TitleCore> {
-        val lacking = chunk.filter { it.poster.isNullOrBlank() || it.pBackdrop == null || it.pPlot == null }.map { it.key }
+    private suspend fun keepProviderArt(chunk: List<TitleCore>, other: Set<String>): List<TitleCore> {
+        val lacking = chunk.filter { it.key !in other }.filter { it.poster.isNullOrBlank() || it.pBackdrop == null || it.pPlot == null }.map { it.key }
         if (lacking.isEmpty()) return chunk
         val had = db.catalog().providerArt(lacking).associateBy { it.key }
         return chunk.map { c ->
