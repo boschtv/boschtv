@@ -11,7 +11,7 @@
  *  - `finishAffinity()` (sleep timer, nobody answering "Still watching") closes every activity, which leaves
  *    the app as on Android.
  */
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { App, type AppContainer } from '../App'
 import { ContentIds } from '../data/db/UserDatabase'
 import { KIND_MOVIE, type EpisodeEntity, type TitleEntity } from '../data/db/Entities'
@@ -22,6 +22,7 @@ import type { Segments } from '../data/SkipTimes'
 import type { Given, Room } from '../data/household/Room'
 import { FileInfos, KnownFile } from '../data/FileInfos'
 import { resumeMs } from '../data/Library'
+import { formatInt } from '../data/Sync'
 import { Copies, EpisodeCopy } from '../core/Copies'
 import { FileInfo } from '../core/FileInfo'
 import type { JsonObj } from '../core/Json'
@@ -47,7 +48,7 @@ import type { Scope } from '../kit/scope'
 import { VerticalScroll } from '../kit/scroll'
 import { DP } from '../kit/stage'
 import { AlertToast, ReminderCard, ReplayCard, alertKey, reminderKey } from '../ui/Alerts'
-import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, Pill, floatingPanel, floatingPanelFocus, sized, Art } from '../ui/components/Basics'
+import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, PanelTabs, Pill, TabFocus, floatingPanel, floatingPanelFocus, sized, Art } from '../ui/components/Basics'
 import { TitleOrLogo } from '../ui/HeroArt'
 import { SymIcon } from '../ui/Sym'
 import { t, Texts, versionLabel, versionNames, type StringKey } from '../ui/Texts'
@@ -83,7 +84,7 @@ export interface OnlineTab {
 }
 
 /** [folded]: not in the viewer's languages, so it sits behind "More languages" until asked for. */
-/** [detail]: a second, smaller line, what the file is ("1080p · HEVC · 3.1 Mbps"). */
+/** [detail]: a second, smaller line. [badges]: what it is in a word or two each ("5.1", "HDR"), at the end of the line. */
 export class TrackOption {
   constructor(
     readonly label: string,
@@ -91,7 +92,13 @@ export class TrackOption {
     readonly folded: boolean = false,
     readonly detail: string | null = null,
     readonly select: () => void = () => {},
+    readonly badges: readonly string[] = [],
   ) {}
+
+  /** [detail] and [badges] as one line of text: the phone's lists. */
+  get line(): string | null {
+    return [this.detail, ...this.badges].filter((it) => it !== null && it !== '').join(' \u00b7 ') || null
+  }
 
   /** Kotlin's data class `copy(selected = …, select = …)`. */
   copy(changes: { label?: string; selected?: boolean; folded?: boolean; detail?: string | null; select?: () => void }): TrackOption {
@@ -101,6 +108,7 @@ export class TrackOption {
       changes.folded ?? this.folded,
       changes.detail !== undefined ? changes.detail : this.detail,
       changes.select ?? this.select,
+      this.badges,
     )
   }
 }
@@ -193,6 +201,8 @@ export class VodUi {
   /** Episodes of this season still to come after this one; said above the next-episode button when 1 or 2. */
   readonly seasonLeft = new MutableStateFlow(0)
   readonly tracksOpen = new MutableStateFlow(false)
+  /** The panel shows what OpenSubtitles has, in place of the tabs; Back goes back to those. */
+  readonly onlineOpen = new MutableStateFlow(false)
   /** How fast it plays: one of [Playback.SPEEDS]. */
   readonly speed = new MutableStateFlow(1)
   readonly speedOpen = new MutableStateFlow(false)
@@ -880,15 +890,12 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     })
   }
 
-  /** What a version's file is, leaving out what its name already says (no "4K" under "4K"). */
-  private fileLine(name: string, f: FileInfo | null | undefined): string | null {
-    if (!f) return null
-    const line = f
-      .describe()
-      .split(' · ')
-      .filter((p) => name.toLowerCase().indexOf(p.toLowerCase()) < 0)
-      .join(' · ')
-    return line.trim() === '' ? null : line
+  /** What a version's file is, leaving out what its name already says (no "4K" next to "4K"); the codec only when there is nothing else to say. */
+  private fileBadges(name: string, f: FileInfo | null | undefined): string[] {
+    if (!f) return []
+    const unsaid = (parts: Array<string | null>): string[] => parts.filter((p): p is string => p !== null && name.toLowerCase().indexOf(p.toLowerCase()) < 0)
+    const out = unsaid([f.resolution, f.hdr, f.rate])
+    return out.length > 0 ? out : unsaid([f.codec])
   }
 
   /**
@@ -935,11 +942,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     // Copies without subtitles in the picture may have some of their own.
     const clean = picture.without.filter((i) => split.versions.indexOf(i) >= 0)
     for (const which of [picture.alike, clean]) versionNames(all, which, (i) => known[i] ?? null, (i) => open[i] === true).forEach((n, at) => names.set(which[at]!, n))
-    const lines = all.map((_, i) => {
-      const subs = versionParts(all, i)[0] === 'multi' ? this.subsLine(texts(i)) : null
-      const line = [subs, this.fileLine(names.get(i) ?? '', known[i])].filter((it) => it !== null).join(' \u00b7 ')
-      return line === '' ? null : line
-    })
+    const lines = all.map((_, i) => (versionParts(all, i)[0] === 'multi' ? this.subsLine(texts(i)) : null))
+    const badges = all.map((_, i) => this.fileBadges(names.get(i) ?? '', known[i]))
     this.choices =
       ti.kind === KIND_MOVIE
         ? all.map(
@@ -956,7 +960,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
                   this.lifecycleScope.launch(async () => this.start(c.prefs.source.value.movie(v.streamId, v.container), at))
                   this.showVersions()
                 }
-              }),
+              }, badges[i]),
           )
         : all.map((v, i) => {
             const listing = i === 0 ? null : v.streamId
@@ -972,15 +976,14 @@ export class PlayerActivity extends Activity<PlayerIntent> {
                 this.lifecycleScope.launch(async (s) => s.guard(this.startEpisode(ep, at)))
                 this.showVersions()
               }
-            })
+            }, badges[i])
           })
     ui.versions.value = picture.alike.map((i) => this.choices[i]!)
     const full = versionNames(all, all.map((_, i) => i), (i) => known[i] ?? null, (i) => open[i] === true)
     ui.allVersions.value = this.choices.map((o, i) => {
       const what = versionParts(all, i)[0]
       const name = (what.startsWith('dub') ? versionLabel(what) + ' \u00b7 ' : '') + full[i]!
-      const line = [this.subsLine(texts(i)), this.fileLine(name, known[i])].filter((it) => it !== null).join(' \u00b7 ')
-      return new TrackOption(name, o.selected, false, line === '' ? null : line, o.select)
+      return new TrackOption(name, o.selected, false, this.subsLine(texts(i)), o.select, this.fileBadges(name, known[i]))
     })
     ui.otherAudio.value = split.others.map(
       (o) =>
@@ -1605,17 +1608,13 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         const name = capitalize(languageName(lang))
         const files = SubtitlePick.ranked(found, fps, quality)
           .slice(0, ONLINE_SHOWN)
-          .map((cand) => {
-            const detail = [
-              langs.length === 1 ? name : null,
-              t('sub_downloads', cand.downloads),
-              t(SubtitlePick.fpsFits(cand.fps, fps) ? 'sub_fits' : 'sub_other_speed'),
-              cand.trusted ? t('sub_trusted') : null,
-              cand.hearingImpaired ? t('sub_hearing') : null,
-            ]
-              .filter((it): it is string => it !== null)
-              .join(' · ')
-            return new TrackOption(cand.release.trim() === '' ? t('track_online', languageName(lang)) : cand.release, false, false, detail, () => this.pickOnline(w, cand))
+          .map((cand, i) => {
+            // The likeliest first, and named as such; the file's own name only says something to some.
+            const badges = [
+              fps === null ? null : t(SubtitlePick.fpsFits(cand.fps, fps) ? 'sub_fits' : 'sub_other_speed'),
+              cand.hearingImpaired ? t('sub_hearing') : cand.downloads > 0 ? formatInt(cand.downloads) + '×' : null,
+            ].filter((it): it is string => it !== null)
+            return new TrackOption(i === 0 ? t('best_match') : t('option_n', i + 1), false, false, cand.release.trim() === '' ? name : cand.release, () => this.pickOnline(w, cand), badges)
           })
         tabs.push({ language: name, files })
       }
@@ -1682,6 +1681,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
     this.fileGen++
     this.dropOnline()
     ui.onlineResults.value = null
+    ui.onlineOpen.value = false
     this.inPlayer = this.episode
     this.inFile = this.title === null ? null : this.playingListing(this.title)
     const player = this.player
@@ -2051,6 +2051,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         info: TrackInfo
         label: string
         kind: string | null
+        badges: string[]
         selected: boolean
         select: () => void
       }
@@ -2072,7 +2073,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         const plain = lang ?? f.label ?? t('track_n', i + 1)
         const name = type === 'text' && info.hearingImpaired && !TrackList.hearingImpaired(plain) ? plain + ' (CC)' : plain
         const label = [name, kind].filter((it): it is string => it !== null).join(' · ')
-        found.push({ info, label, kind, selected: f.selected, select: () => {
+        found.push({ info, label, kind, badges: type === 'audio' ? LiveSession.audioBadges(f) : [], selected: f.selected, select: () => {
           if (type === 'audio') {
             const lang = SubtitleCheck.norm(f.language)
             this.wantAudio = lang
@@ -2093,7 +2094,7 @@ export class PlayerActivity extends Activity<PlayerIntent> {
           return isOriginal(f.info) ? [soundLabel(null, original, original), f.kind].filter((it) => it !== null).join(' · ') : f.label
         }),
       )
-      return order.map((i, n) => new TrackOption(labels[n]!, found[i]!.selected, folded.has(i), null, found[i]!.select))
+      return order.map((i, n) => new TrackOption(labels[n]!, found[i]!.selected, folded.has(i), null, found[i]!.select, found[i]!.badges))
     }
     ui.audio.value = options('audio')
     if (ui.audio.value.length > 0 && this.title !== null) this.askOriginal(this.title)
@@ -2234,6 +2235,10 @@ export class PlayerActivity extends Activity<PlayerIntent> {
         if (event.repeatCount === 0) this.nextPressed()
         return true
       case Key.BACK:
+        if (ui.tracksOpen.value && ui.onlineOpen.value) {
+          ui.onlineOpen.value = false
+          return true
+        }
         if (ui.tracksOpen.value) {
           ui.tracksOpen.value = false
           return true
@@ -2680,6 +2685,7 @@ const Controls = memo(function Controls(q: {
                 icon="Subtitles"
                 label={t(versions.length > 1 ? 'subs_audio_version' : 'subs_audio')}
                 onClick={() => {
+                  ui.onlineOpen.value = false
                   ui.tracksOpen.value = true
                 }}
                 plain
@@ -2848,207 +2854,352 @@ function FloatingLayer(p: { ui: VodUi; player: Engine; onNext: () => void; float
   )
 }
 
-function TrackPanel(p: { ui: VodUi }): JSX.Element {
+/** A line of the track panel: a heading ([section]), the timing of the subtitles ([timing]), or something to choose. */
+interface PanelLine {
+  text: string
+  on?: boolean
+  detail?: string | null
+  badges?: readonly string[]
+  opens?: boolean
+  section?: boolean
+  timing?: boolean
+  act?: () => void
+}
+
+/** About how high it is, in dp: for a panel that keeps its size when another tab opens. */
+function lineHeight(it: PanelLine): number {
+  return it.section ? 35 : !it.detail ? 37 : 45
+}
+
+type TrackTab = 'audio' | 'subtitles' | 'version'
+
+/** The most a panel of the player can be high: the screen with its edges left free. */
+const PANEL_MAX = 484
+
+/**
+ * What you hear, the subtitles and which copy of the film plays: a tab each, which already says what is on.
+ * Left and right switch, down goes to the choices. "Search online" opens [OnlinePanel] in its place.
+ */
+function TrackPanel(p: { ui: VodUi }): JSX.Element | null {
   const { ui } = p
-  const first = useFocusRequester()
-  useEffect(() => {
-    const timer = setTimeout(() => first.requestFocus(), 80)
-    return () => clearTimeout(timer)
-  }, [first])
   // The languages you did not ask for stay folded away until you open them.
   const [allText, setAllText] = useState(false)
   const [allAudio, setAllAudio] = useState(false)
+  const [picked, setPicked] = useState<TrackTab | null>(null)
   const versions = useFlow(ui.versions)
   const text = useFlow(ui.text)
   const audio = useFlow(ui.audio)
   const otherAudio = useFlow(ui.otherAudio)
-  const sounds = audio.concat(otherAudio)
   const shiftSubs = useFlow(ui.shiftSubs)
   const onlineOn = useFlow(ui.onlineOn)
-  const subOffset = useFlow(ui.subOffset)
   const useRegular = useFlow(ui.useRegular)
   const otherSubs = useFlow(ui.otherSubs)
   const searchOnline = useFlow(ui.searchOnline)
-  const results = useFlow(ui.onlineResults)
-  const searching = useFlow(ui.onlineSearching)
-  const tab = useFlow(ui.onlineTab)
-  // "Search online" goes away when it is pressed: the remote goes along to what comes in its place, unless it has moved on.
-  const found = useFocusRequester()
-  const follow = useRef(false)
-  useEffect(() => {
-    if (!follow.current || results === null) return
-    const timer = setTimeout(() => found.requestFocus(), 80)
-    return () => clearTimeout(timer)
-  }, [found, results, searching])
-  const panelFocus = useConst(
-    (): FocusProps => ({
-      ...floatingPanelFocus,
-      onPreviewKey: (e) => {
-        if (e.action === 'down' && e.key !== Key.DPAD_CENTER) follow.current = false
-      },
-    }),
-  )
-  const close = () => {
-    ui.tracksOpen.value = false
-  }
-  const items: JSX.Element[] = []
-  const section = (title: StringKey, all: TrackOption[], open: boolean, onOpen: () => void, top: boolean, focusFirst: boolean) => {
-    if (all.length === 0) return
+  const online = useFlow(ui.onlineOpen)
+  // Back from what OpenSubtitles has: on the line that opened it.
+  const back = useRef(false)
+  const choose = (o: TrackOption): PanelLine => ({
+    text: o.label,
+    on: o.selected,
+    detail: o.detail,
+    badges: o.badges,
+    act: () => {
+      o.select()
+      ui.tracksOpen.value = false
+    },
+  })
+  const choices = (all: readonly TrackOption[], open: boolean, onOpen: () => void): PanelLine[] => {
     const shown = all.filter((it) => open || !it.folded || it.selected)
-    items.push(top ? <PanelHeader key={'h/' + title} title={t(title)} /> : <div key={'h/' + title} className={css.sectionGap}><PanelSection text={t(title)} /></div>)
-    shown.forEach((o, i) => {
-      items.push(
-        <ChoiceRow
-          key={title + '/' + i}
-          text={o.label}
-          selected={o.selected}
-          onClick={() => {
-            o.select()
-            close()
-          }}
-          focus={i === 0 && focusFirst ? { requester: first } : undefined}
-          detail={o.detail}
-        />,
-      )
-    })
     const hidden = all.length - shown.length
-    if (hidden > 0) items.push(<ChoiceRow key={title + '/more'} text={t('more_languages', hidden)} selected={false} onClick={onOpen} opens />)
+    const out = shown.map(choose)
+    if (hidden > 0) out.push({ text: t('more_languages', hidden), opens: true, act: onOpen })
+    return out
   }
-  // What you hear, then which copy of that, then the subtitles. What you hear is always there, also when there
-  // is no other: then it only tells, and the panel opens on the first real choice. A sound can be a track of
-  // this file or another version; which one is the player's business.
-  const hasAudio = sounds.length > 0
-  const pickAudio = sounds.length > 1
-  if (hasAudio) section('audio', sounds, allAudio, () => setAllAudio(true), true, pickAudio)
-  if (versions.length > 1) section('version', versions, true, () => {}, !hasAudio, !pickAudio)
-  const above = hasAudio || versions.length > 1
-  const picked = pickAudio || versions.length > 1 // where it opens is above the subtitles
-  section('subtitles', text, allText, () => setAllText(true), !above, !picked)
-  // A file without subtitles of its own: what else there is still stands under "Subtitles".
-  const onlyElsewhere = text.length === 0 && (useRegular !== null || searchOnline !== null)
-  if (onlyElsewhere)
-    items.push(above ? <div key="h/subtitles" className={css.sectionGap}><PanelSection text={t('subtitles')} /></div> : <PanelHeader key="h/subtitles" title={t('subtitles')} />)
-  const elsewhereFirst = onlyElsewhere && !picked ? { requester: first } : undefined
-  // Downloaded subtitles: their timing (left/right), and the way back to the file that has subtitles of its own.
-  if (shiftSubs !== null && onlineOn) items.push(<TimingRow key="timing" offsetMs={subOffset} shift={shiftSubs} />)
-  if (useRegular !== null)
-    items.push(
-      <ChoiceRow
-        key="regular"
-        text={useRegular.label}
-        selected={false}
-        onClick={() => {
-          useRegular.select()
-          close()
-        }}
-        focus={elsewhereFirst}
-      />,
-    )
-  // Subtitles another version has (it switches), then what OpenSubtitles offers (one download each).
-  section('in_other_versions', otherSubs, true, () => {}, false, false)
-  if (searchOnline !== null) {
-    if (results === null) items.push(<ChoiceRow key="search" text={t('search_online')} selected={false} onClick={() => { follow.current = true; searchOnline() }} focus={useRegular === null ? elsewhereFirst : undefined} opens />)
-    else {
-      items.push(
-        <div key="os" className={css.sectionGap}>
-          <PanelSection text={t('opensubtitles')} />
-        </div>,
-      )
-      if (searching) items.push(<ChoiceRow key="searching" text={t('searching_online')} selected={false} onClick={() => {}} focus={{ requester: found }} />)
-      else if (results.every((it) => it.files.length === 0)) items.push(<ChoiceRow key="none" text={t('online_none_found')} selected={false} onClick={() => {}} focus={{ requester: found }} />)
-      else {
-        const tabs = results.length > 1
-        // A tab per language, with how many there are.
-        if (tabs)
-          items.push(
-            <FocusGroup key="os/tabs" className={css.onlineTabs} focus={{ enter: () => found }} data-testid="vod-online-tabs">
-              {results.map((it, i) => (
-                <Pill key={it.language} text={it.language + '  ' + it.files.length} selected={i === tab} height={28} onClick={() => { ui.onlineTab.value = i }} focus={i === tab ? { requester: found } : undefined} />
-              ))}
-            </FocusGroup>,
-          )
-        const files = results[tab]?.files ?? []
-        if (files.length === 0) items.push(<ChoiceRow key="none" text={t('online_none_found')} selected={false} onClick={() => {}} />)
-        files.forEach((o, i) =>
-          items.push(
-            <ChoiceRow
-              key={'os/' + tab + '/' + i}
-              focus={!tabs && i === 0 ? { requester: found } : undefined}
-              text={o.label}
-              selected={false}
-              onClick={() => {
-                o.select()
-                close()
-              }}
-              detail={o.detail}
-            />,
-          ),
-        )
-      }
-    }
-  }
-  return (
-    <FocusGroup className={css.panelHolder} focus={panelFocus} data-testid="vod-tracks">
-      <VerticalScroll className={floatingPanel + ' ' + css.panel} style={{ width: 360 * DP + 'px' }} margin={18}>
-        <div className={css.panelLines}>{items}</div>
-      </VerticalScroll>
-    </FocusGroup>
-  )
-}
-
-/** How fast it plays: normal, or one of the quicker speeds. Opens on the one that is set. */
-function SpeedPanel(p: { ui: VodUi; onPick: (speed: number) => void; speeds: readonly number[] }): JSX.Element {
-  const { ui } = p
-  const current = useFocusRequester()
-  const speed = useFlow(ui.speed)
+  // A sound can be a track of this file or another version; which one is the player's business.
+  const sounds = audio.concat(otherAudio)
+  const lines = new Map<TrackTab, PanelLine[]>()
+  // What you hear is always there, also when there is no other: then it only tells.
+  if (sounds.length > 0) lines.set('audio', choices(sounds, allAudio, () => setAllAudio(true)))
+  const subs = choices(text, allText, () => setAllText(true))
+  // The way back to the file that has subtitles of its own; subtitles another version has (it switches).
+  if (useRegular !== null) subs.push({ ...choose(useRegular), on: false })
+  if (otherSubs.length > 0) subs.push({ text: t('in_other_versions'), section: true }, ...choices(otherSubs, true, () => {}))
+  const shifts = shiftSubs !== null && onlineOn
+  if (subs.length > 0 && (shifts || searchOnline !== null)) subs.push({ text: t('subs_not_right'), section: true })
+  if (shifts) subs.push({ text: t('subs_timing'), timing: true })
+  if (searchOnline !== null)
+    subs.push({
+      text: t('search_online'),
+      opens: true,
+      act: () => {
+        if (ui.onlineResults.value === null) searchOnline()
+        back.current = true
+        ui.onlineOpen.value = true
+      },
+    })
+  if (subs.length > 0) lines.set('subtitles', subs)
+  if (versions.length > 1) lines.set('version', choices(versions, true, () => {}))
+  const tabs = Array.from(lines.keys())
+  // Opens on the first real choice: the subtitles, else another sound, else another version.
+  const tab: TrackTab | undefined =
+    picked !== null && lines.has(picked)
+      ? picked
+      : text.length > 0 || useRegular !== null || otherSubs.length > 0
+        ? 'subtitles'
+        : sounds.length > 1
+          ? 'audio'
+          : lines.has('version')
+            ? 'version'
+            : lines.has('subtitles')
+              ? 'subtitles'
+              : tabs[0]
   useEffect(() => {
-    const timer = setTimeout(() => current.requestFocus(), 80)
-    return () => clearTimeout(timer)
-  }, [current])
+    if (picked === null && tab !== undefined) setPicked(tab)
+  }, [picked, tab])
+  const value = (it: TrackTab): string =>
+    it === 'audio'
+      ? (sounds.filter((o) => o.selected)[0] ?? sounds[0])?.label ?? ''
+      : it === 'subtitles'
+        ? text.filter((o) => o.selected)[0]?.label ?? t('off')
+        : versions.filter((o) => o.selected)[0]?.label ?? ''
+  if (tab === undefined) return null
+  // As high as its longest tab, so that nothing moves when another one opens.
+  let longest = 0
+  lines.forEach((l) => (longest = Math.max(longest, l.reduce((sum, it) => sum + lineHeight(it), 0))))
   return (
-    <FocusGroup className={css.panelHolder} focus={floatingPanelFocus} data-testid="vod-speed">
-      <div className={floatingPanel + ' ' + css.panel} style={{ width: 280 * DP + 'px' }}>
-        <div className={css.panelLines}>
-          <PanelHeader title={t('speed')} />
-          {Playback.SPEEDS.filter((s) => p.speeds.indexOf(s) >= 0).map((s) => (
-            <ChoiceRow
-              key={s}
-              text={s === 1 ? t('speed_normal') : Playback.speedLabel(s)}
-              selected={s === speed}
-              onClick={() => {
-                p.onPick(s)
-                ui.speedOpen.value = false
-              }}
-              focus={s === speed ? { requester: current } : undefined}
-            />
-          ))}
-        </div>
+    <FocusGroup className={css.panelHolder} focus={floatingPanelFocus} data-testid="vod-tracks">
+      <div className={floatingPanel + ' ' + css.panel + ' ' + css.panelColumn} style={{ width: 360 * DP + 'px', minHeight: Math.min(36 + 54 + longest, PANEL_MAX) * DP + 'px' }}>
+        {online ? (
+          <OnlineLines ui={ui} />
+        ) : (
+          <TrackTabs
+            ui={ui}
+            tabs={tabs.map((it) => ({ id: it, value: value(it) }))}
+            tab={tab}
+            rows={lines.get(tab)!}
+            back={back.current}
+            onTab={(it) => {
+              back.current = false
+              setPicked(it)
+            }}
+          />
+        )}
       </div>
     </FocusGroup>
   )
 }
 
-/** "Subtitle timing  +0.3 s": left makes the lines come earlier, right later; OK does nothing. */
-function TimingRow(p: { offsetMs: number; shift: (step: number) => void }): JSX.Element {
-  const tenths = Math.trunc(Math.abs(p.offsetMs) / 100)
-  const value = (p.offsetMs > 0 ? '+' : p.offsetMs < 0 ? '−' : '') + `${Math.trunc(tenths / 10)}.${tenths % 10} s`
-  const shift = useRef(p.shift)
-  shift.current = p.shift
+function TrackTabs(p: { ui: VodUi; tabs: Array<{ id: TrackTab; value: string }>; tab: TrackTab; rows: PanelLine[]; back: boolean; onTab: (it: TrackTab) => void }): JSX.Element {
+  const { tabs, tab, rows } = p
+  const focus = useConst(() => new TabFocus(3))
+  const lead = useFocusRequester()
+  useEffect(() => {
+    const timer = setTimeout(() => lead.requestFocus(), 80)
+    return () => clearTimeout(timer)
+  }, [lead])
+  const open = tabs.findIndex((it) => it.id === tab)
+  const on = rows.findIndex((it) => it.on === true)
+  const at = p.back && tab === 'subtitles' ? rows.length - 1 : Math.max(0, on)
+  return (
+    <>
+      {tabs.length > 1 ? (
+        <PanelTabs
+          tabs={tabs.map((it) => ({ title: t(it.id), value: it.value }))}
+          open={open}
+          onClick={() => lead.requestFocus()}
+          focus={focus}
+          onFocus={(i) => {
+            const to = tabs[i]
+            if (to && to.id !== tab) p.onTab(to.id)
+          }}
+          testId="vod-track-tabs"
+        />
+      ) : (
+        <PanelHeader title={t(tab)} />
+      )}
+      <PanelLines
+        key={tab}
+        ui={p.ui}
+        rows={rows}
+        at={at}
+        lead={lead}
+        below={tabs.length > 1}
+        side={(step) => {
+          if (tabs[open + step]) focus.go(open + step)
+        }}
+      />
+    </>
+  )
+}
+
+/**
+ * The lines under the tabs. [lead]: on the one that is on ([at]); coming down from the tabs goes there.
+ * Left and right go to the tab next to this one ([side]).
+ */
+function PanelLines(p: { ui: VodUi; rows: PanelLine[]; at: number; lead: FocusRequester; below: boolean; side: (step: number) => void }): JSX.Element {
+  const { lead, at } = p
+  const box = useRef<HTMLDivElement | null>(null)
+  // A long list starts with the one that is on in sight.
+  useLayoutEffect(() => {
+    const lines = box.current
+    const row = lines?.children[Math.max(0, at - 4)] as HTMLElement | undefined
+    const scroller = lines?.parentElement
+    if (lines && row && scroller) scroller.scrollTop = row.offsetTop - lines.offsetTop
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return (
+    <FocusGroup
+      className={css.panelList + (p.below ? ' ' + css.belowTabs : '')}
+      style={{ display: 'flex', flexDirection: 'column' }}
+      focus={{
+        enter: () => lead,
+        onKey: (e) => {
+          const step = e.key === Key.DPAD_LEFT ? -1 : e.key === Key.DPAD_RIGHT ? 1 : 0
+          if (step === 0) return false
+          if (e.action === 'down') p.side(step)
+          return true
+        },
+      }}
+    >
+      <VerticalScroll>
+        <div className={css.panelLines} ref={box}>
+          {p.rows.map((o, i) =>
+            o.section ? (
+              <PanelSection key={i} text={o.text} />
+            ) : o.timing ? (
+              <TimingRow key={i} text={o.text} ui={p.ui} />
+            ) : (
+              <ChoiceRow
+                key={i}
+                text={o.text}
+                selected={o.on === true}
+                onClick={o.act ?? (() => {})}
+                focus={i === at ? { requester: lead } : undefined}
+                detail={o.detail}
+                badges={o.badges}
+                opens={o.opens}
+              />
+            ),
+          )}
+        </div>
+      </VerticalScroll>
+    </FocusGroup>
+  )
+}
+
+/** What OpenSubtitles has for this film or episode, the best match first: a pill per language, each with how many there are. */
+function OnlineLines(p: { ui: VodUi }): JSX.Element {
+  const { ui } = p
+  const results = useFlow(ui.onlineResults) ?? []
+  const searching = useFlow(ui.onlineSearching)
+  const tab = useFlow(ui.onlineTab)
+  const lead = useFocusRequester()
+  const count = results.length
+  const focus = useMemo(() => new TabFocus(count), [count])
+  // The remote is on "Searching…", and then on the best match.
+  useEffect(() => {
+    const timer = setTimeout(() => lead.requestFocus(), 80)
+    return () => clearTimeout(timer)
+  }, [lead, searching])
+  const files = results[tab]?.files ?? []
+  const rows: PanelLine[] = searching
+    ? [{ text: t('searching_online') }]
+    : files.length === 0
+      ? [{ text: t('online_none_found') }]
+      : files.map((o) => ({
+          text: o.label,
+          detail: o.detail,
+          badges: o.badges,
+          act: () => {
+            o.select()
+            ui.tracksOpen.value = false
+          },
+        }))
+  const choice = !searching && results.length > 1 && results.some((it) => it.files.length > 0)
+  return (
+    <>
+      <PanelHeader title={t('subs_online')} subtitle={t('opensubtitles')} />
+      {choice ? (
+        <FocusGroup className={css.onlineTabs} focus={{ enter: () => focus.enter(tab) }} data-testid="vod-online-tabs">
+          {results.map((it, i) => (
+            <Pill
+              key={it.language}
+              text={it.language + ' \u00b7 ' + it.files.length}
+              selected={i === tab}
+              height={28}
+              onClick={() => {
+                ui.onlineTab.value = i
+              }}
+              focus={{
+                requester: focus.requesters[i],
+                onFocusChanged: (s) => {
+                  if (s.isFocused) ui.onlineTab.value = i
+                },
+              }}
+            />
+          ))}
+        </FocusGroup>
+      ) : null}
+      <PanelLines
+        key={tab}
+        ui={ui}
+        rows={rows}
+        at={0}
+        lead={lead}
+        below={false}
+        side={(step) => {
+          if (choice && results[tab + step]) focus.go(tab + step)
+        }}
+      />
+    </>
+  )
+}
+
+/** How fast it plays: normal, or one of the quicker speeds, next to each other. Opens on the one that is set. */
+function SpeedPanel(p: { ui: VodUi; onPick: (speed: number) => void; speeds: readonly number[] }): JSX.Element {
+  const { ui } = p
+  const speed = useFlow(ui.speed)
+  const speeds = Playback.SPEEDS.filter((s) => p.speeds.indexOf(s) >= 0)
+  const at = Math.max(0, speeds.indexOf(speed))
+  const focus = useConst(() => new TabFocus(Playback.SPEEDS.length))
+  useEffect(() => {
+    const timer = setTimeout(() => focus.go(at), 80)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return (
+    <FocusGroup className={css.panelHolder} focus={floatingPanelFocus} data-testid="vod-speed">
+      <div className={floatingPanel + ' ' + css.panel} style={{ width: 360 * DP + 'px' }}>
+        <PanelHeader title={t('speed')} />
+        <div style={{ height: 6 * DP + 'px' }} />
+        <PanelTabs
+          tabs={speeds.map((s) => ({ title: null, value: s === 1 ? t('speed_normal') : Playback.speedLabel(s) }))}
+          open={at}
+          onClick={(i) => {
+            p.onPick(speeds[i]!)
+            ui.speedOpen.value = false
+          }}
+          focus={focus}
+        />
+      </div>
+    </FocusGroup>
+  )
+}
+
+/** "Timing  ‹ +0.3 s ›": left makes the lines come earlier, right later; OK does nothing. */
+function TimingRow(p: { text: string; ui: VodUi }): JSX.Element {
+  const offsetMs = useFlow(p.ui.subOffset)
+  const tenths = Math.trunc(Math.abs(offsetMs) / 100)
+  const value = (offsetMs > 0 ? '+' : offsetMs < 0 ? '−' : '') + `${Math.trunc(tenths / 10)}.${tenths % 10} s`
+  const shift = useConst(() => (step: number) => p.ui.shiftSubs.value?.(step))
   const focus = useConst(() => ({
     onPreviewKey: (e: KeyEvent) => {
-      if (e.action !== 'down') return false
-      if (e.key === Key.DPAD_LEFT) {
-        shift.current(-1)
-        return true
-      }
-      if (e.key === Key.DPAD_RIGHT) {
-        shift.current(1)
-        return true
-      }
-      return false
+      if (e.action !== 'down' || (e.key !== Key.DPAD_LEFT && e.key !== Key.DPAD_RIGHT)) return false
+      shift(e.key === Key.DPAD_LEFT ? -1 : 1)
+      return true
     },
   }))
-  return <ChoiceRow text={t('subtitle_timing')} selected={false} onClick={() => {}} focus={focus} detail={t('subtitle_timing_hint')} value={value} testId="vod-timing" />
+  return <ChoiceRow text={p.text} selected={false} onClick={() => {}} focus={focus} value={value} steps={shift} testId="vod-timing" />
 }
 
 /**

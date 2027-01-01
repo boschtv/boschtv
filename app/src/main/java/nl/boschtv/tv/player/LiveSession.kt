@@ -800,7 +800,7 @@ class LiveSession(private val c: AppContainer) {
         val p = made ?: return
         val languages = listOf(Locale.getDefault().language, "nl", "en").distinct()
         fun options(type: Int): List<TrackOption> {
-            class Found(val info: nl.boschtv.tv.core.TrackInfo, val label: String, val detail: String?, val selected: Boolean, val select: () -> Unit)
+            class Found(val info: nl.boschtv.tv.core.TrackInfo, val label: String, val badges: List<String>, val selected: Boolean, val select: () -> Unit)
             val found = tracks.groups.filter { it.type == type }.flatMap { g ->
                 (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
                     val f = g.getTrackFormat(i)
@@ -811,9 +811,9 @@ class LiveSession(private val c: AppContainer) {
                     val name = (lang ?: f.label ?: Texts.get(R.string.track_n, i + 1)).let {
                         if (type == C.TRACK_TYPE_TEXT && info.hearingImpaired && !nl.boschtv.tv.core.TrackList.hearingImpaired(it)) "$it (CC)" else it
                     }
-                    // Sound: what it is (Stereo, Dolby Digital 5.1), the thing to change when a soundbar stays silent.
-                    val detail = if (type == C.TRACK_TYPE_AUDIO) audioName(f) else null
-                    Found(info, name, detail, g.isTrackSelected(i)) {
+                    // Sound: what it is (Stereo, Dolby 5.1), the thing to change when a soundbar stays silent.
+                    val badges = if (type == C.TRACK_TYPE_AUDIO) audioBadges(f) else emptyList()
+                    Found(info, name, badges, g.isTrackSelected(i)) {
                         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                             .setTrackTypeDisabled(type, false)
                             .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i)).build()
@@ -828,7 +828,7 @@ class LiveSession(private val c: AppContainer) {
             // Central NL is tagged Dutch and speaks English, with Dutch subtitles in the picture).
             val labels = if (type == C.TRACK_TYPE_AUDIO && found.size == 1) listOf(Texts.get(R.string.sound_original))
                 else nl.boschtv.tv.core.TrackList.distinct(order.map { found[it].label })
-            return order.mapIndexed { n, i -> TrackOption(labels[n], found[i].selected, detail = found[i].detail, select = found[i].select) }
+            return order.mapIndexed { n, i -> TrackOption(labels[n], found[i].selected, badges = found[i].badges, select = found[i].select) }
         }
         state.audio = options(C.TRACK_TYPE_AUDIO)
         val text = options(C.TRACK_TYPE_TEXT)
@@ -897,6 +897,24 @@ class LiveSession(private val c: AppContainer) {
                 else -> "${f.channelCount} ch"
             }
             return listOfNotNull(codec, layout).joinToString(" ").ifBlank { "Audio" }
+        }
+
+        /** The same in a word or two each, for a line in a list: "Dolby", "5.1". Only what makes a difference to your speakers. */
+        fun audioBadges(f: androidx.media3.common.Format): List<String> {
+            val kind = when (f.sampleMimeType) {
+                "audio/ac3" -> "Dolby"
+                "audio/eac3" -> "Dolby+"
+                "audio/eac3-joc" -> "Dolby Atmos"
+                "audio/ac4" -> "Dolby AC-4"
+                "audio/vnd.dts", "audio/vnd.dts.hd" -> "DTS"
+                else -> null
+            }
+            val layout = when (f.channelCount) {
+                1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"
+                Format_NO_VALUE -> null
+                else -> "${f.channelCount} ch"
+            }
+            return listOfNotNull(kind, layout)
         }
 
         private const val Format_NO_VALUE = androidx.media3.common.Format.NO_VALUE

@@ -1756,7 +1756,7 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
               a.close()
             }}
             focus={req(o.selected || (i === 0 && !audio.some((it) => it.selected)))}
-            detail={o.detail}
+            badges={o.badges}
           />,
         ),
       )

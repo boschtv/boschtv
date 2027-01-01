@@ -967,7 +967,7 @@ class LiveActivity : ComponentActivity() {
                 SettingsPage.SOUND -> {
                     title(Texts.get(R.string.sound), Sym.Audio)
                     if (s.audio.isEmpty()) item { Text(stringResource(R.string.no_choice), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted, modifier = Modifier.focusRequester(first)) }
-                    itemsIndexed(s.audio) { i, o -> ChoiceRow(o.label, o.selected, { o.select(); close() }, if (o.selected || i == 0 && s.audio.none { it.selected }) Modifier.focusRequester(first) else Modifier, detail = o.detail) }
+                    itemsIndexed(s.audio) { i, o -> ChoiceRow(o.label, o.selected, { o.select(); close() }, if (o.selected || i == 0 && s.audio.none { it.selected }) Modifier.focusRequester(first) else Modifier, badges = o.badges) }
                     // Another language is often another channel, not another track of this one.
                     val others = showing.filter { it.channel.family != ch?.family }
                     if (others.isNotEmpty()) {

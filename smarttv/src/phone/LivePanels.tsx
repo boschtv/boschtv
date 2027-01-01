@@ -137,7 +137,7 @@ export function LiveTracksPanel(p: { big: boolean; onClose: () => void }): JSX.E
         key={i + '/' + o.label}
         big={big}
         label={o.label}
-        detail={o.detail}
+        detail={o.line}
         on={o.selected}
         testId={testId}
         onTap={() => {

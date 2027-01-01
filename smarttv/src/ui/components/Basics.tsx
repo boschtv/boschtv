@@ -7,8 +7,8 @@
 import { withEmoji } from '../../kit/Emoji'
 import { createContext, useContext, type CSSProperties, type ReactNode, useState } from 'react'
 import { App, type AppContainer } from '../../App'
-import { Cancel, type FocusProps, type FocusRequester } from '../../kit/focus/engine'
-import { Focusable } from '../../kit/focus/react'
+import { Cancel, FocusRequester, type FocusProps } from '../../kit/focus/engine'
+import { FocusGroup, Focusable } from '../../kit/focus/react'
 import { Image, type ContentScale } from '../../kit/Image'
 import { Key, now, type KeyEvent } from '../../kit/keys'
 import { LinearOutSlowInEasing, type BringIntoViewSpec } from '../../kit/lazy/layout'
@@ -425,6 +425,10 @@ export function ChoiceRow(p: {
   value?: string | null
   toggle?: boolean | null
   opens?: boolean
+  /** What it is in a word or two each ("5.1", "HDR"), as chips before the tick. */
+  badges?: readonly string[]
+  /** [value] goes up and down with right and left: an arrow on either side of it, which a mouse can click. */
+  steps?: (step: number) => void
   leading?: ReactNode
   focus?: FocusProps
   testId?: string
@@ -450,7 +454,18 @@ export function ChoiceRow(p: {
         {/* What it is underneath, smaller: "1080p · HEVC · 3.1 Mbps". */}
         {hasDetail ? <div className={'text-bodyMedium ' + css.choiceDetail + ' ' + css.oneLine}>{p.detail}</div> : null}
       </div>
-      {p.value && p.value.trim() !== '' ? <div className={'text-labelMedium ' + css.chip + ' ' + css.oneLine}>{p.value}</div> : null}
+      {p.steps && p.value ? (
+        <>
+          <StepArrow step={-1} on={p.steps} />
+          <div className={'text-bodyMedium ' + css.stepValue}>{p.value}</div>
+          <StepArrow step={1} on={p.steps} />
+        </>
+      ) : p.value && p.value.trim() !== '' ? <div className={'text-labelMedium ' + css.chip + ' ' + css.oneLine}>{p.value}</div> : null}
+      {(p.badges ?? []).map((b, i) => (
+        <div key={i} className={'text-labelMedium ' + css.chip + ' ' + css.oneLine} style={i > 0 ? { marginLeft: 5 * DP + 'px' } : undefined}>
+          {b}
+        </div>
+      ))}
       {p.toggle != null ? (
         <PanelSwitch on={p.toggle} />
       ) : p.selected ? (
@@ -463,6 +478,84 @@ export function ChoiceRow(p: {
         </span>
       ) : null}
     </Focusable>
+  )
+}
+
+function StepArrow(p: { step: -1 | 1; on: (step: number) => void }): JSX.Element {
+  return (
+    <span
+      className={css.stepArrow}
+      onClick={(e) => {
+        e.stopPropagation()
+        e.preventDefault()
+        p.on(p.step)
+      }}
+    >
+      <SymIcon sym="ExpandMore" size={20} style={{ transform: `rotate(${p.step * -90}deg)` }} />
+    </span>
+  )
+}
+
+/**
+ * The remote on a row of tabs: [enter] sends it to the open one when it comes in from elsewhere, [go] to a
+ * certain one (left and right from the lines below). Without [going] the row would send that to the open one as well.
+ */
+export class TabFocus {
+  readonly requesters: FocusRequester[] = []
+  private going: number | null = null
+
+  constructor(count: number) {
+    for (let i = 0; i < count; i++) this.requesters.push(new FocusRequester())
+  }
+
+  enter(open: number): FocusRequester | undefined {
+    return this.requesters[this.going ?? open]
+  }
+
+  go(i: number): void {
+    this.going = i
+    this.requesters[i]?.requestFocus()
+    this.going = null
+  }
+}
+
+/** One of [PanelTabs]: what it is about, small, over what is set there now ("Subtitles", "Dutch"). Without [title]: a plain choice. */
+export interface PanelTab {
+  title: string | null
+  value: string
+}
+
+/**
+ * A row of equal buttons at the top of a panel. [onFocus]: the remote only has to be on one for it to count
+ * (pages of a panel); without it OK chooses. Coming in from elsewhere goes to the one that is [open].
+ */
+export function PanelTabs(p: {
+  tabs: readonly PanelTab[]
+  open: number
+  onClick: (i: number) => void
+  focus: TabFocus
+  onFocus?: (i: number) => void
+  testId?: string
+}): JSX.Element {
+  return (
+    <FocusGroup className={css.panelTabs} focus={{ enter: () => p.focus.enter(p.open) }} data-testid={p.testId}>
+      {p.tabs.map((tab, i) => (
+        <Focusable
+          key={i}
+          className={css.panelTab + (i === p.open ? ' ' + css.panelTabOn : '') + (tab.title === null ? ' ' + css.panelTabPlain : '')}
+          onClick={() => p.onClick(i)}
+          focus={{
+            requester: p.focus.requesters[i],
+            onFocusChanged: (s) => {
+              if (s.isFocused) p.onFocus?.(i)
+            },
+          }}
+        >
+          {tab.title !== null ? <div className={css.panelTabTitle + ' ' + css.oneLine}>{tab.title}</div> : null}
+          <div className={css.panelTabValue + ' ' + css.oneLine}>{tab.value}</div>
+        </Focusable>
+      ))}
+    </FocusGroup>
   )
 }
 

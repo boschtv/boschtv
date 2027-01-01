@@ -1061,7 +1061,7 @@ export class LiveSession {
       interface Found {
         info: TrackInfo
         label: string
-        detail: string | null
+        badges: string[]
         selected: boolean
         select: () => void
       }
@@ -1076,12 +1076,12 @@ export class LiveSession {
         const lang = shown !== null ? shown.charAt(0).toUpperCase() + shown.slice(1) : null
         const plain = lang ?? f.label ?? t('track_n', i + 1)
         const name = type === 'text' && info.hearingImpaired && !TrackList.hearingImpaired(plain) ? plain + ' (CC)' : plain
-        // Sound: what it is (Stereo, Dolby Digital 5.1), the thing to change when a soundbar stays silent.
-        const detail = type === 'audio' ? LiveSession.audioName(f) : null
+        // Sound: what it is (Stereo, Dolby 5.1), the thing to change when a soundbar stays silent.
+        const badges = type === 'audio' ? LiveSession.audioBadges(f) : []
         found.push({
           info,
           label: name,
-          detail,
+          badges,
           selected: f.selected,
           select: () => {
             p.selectTrack(type, f.id)
@@ -1099,7 +1099,7 @@ export class LiveSession {
         type === 'audio' && found.length === 1 ? [t('sound_original')] : TrackList.distinct(order.map((i) => (found[i] as Found).label))
       return order.map((i, n) => {
         const f = found[i] as Found
-        return new TrackOption(labels[n] as string, f.selected, false, f.detail, f.select)
+        return new TrackOption(labels[n] as string, f.selected, false, null, f.select, f.badges)
       })
     }
     this.state.audio.value = options('audio')
@@ -1185,6 +1185,16 @@ export class LiveSession {
     if (m.indexOf('av01') >= 0 || m.indexOf('av1') >= 0) return 'AV1'
     if (m.indexOf('vp9') >= 0 || m.indexOf('vp09') >= 0) return 'VP9'
     return substringAfter(mime, '/')
+  }
+
+  /** The same in a word or two each, for a line in a list: "Dolby", "5.1". Only what makes a difference to your speakers. */
+  static audioBadges(f: Pick<Track, 'codec' | 'channels'>): string[] {
+    const kinds: { [mime: string]: string } = {
+      'audio/ac3': 'Dolby', 'audio/eac3': 'Dolby+', 'audio/eac3-joc': 'Dolby Atmos', 'audio/ac4': 'Dolby AC-4', 'audio/vnd.dts': 'DTS', 'audio/vnd.dts.hd': 'DTS',
+    }
+    const n = f.channels
+    const layout = n === null ? null : n === 1 ? 'Mono' : n === 2 ? 'Stereo' : n === 6 ? '5.1' : n === 8 ? '7.1' : `${n} ch`
+    return [kinds[audioMime(f.codec) ?? ''] ?? null, layout].filter((it): it is string => it !== null)
   }
 
   static audioName(f: Pick<Track, 'codec' | 'channels'>): string {

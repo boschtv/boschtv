@@ -318,6 +318,74 @@
   transform: rotate(-90deg);
 }
 
+/* A value that left and right change: 52.dp wide between two arrows. */
+.stepArrow {
+  flex-shrink: 0;
+  width: 20dp;
+  height: 20dp;
+  opacity: 0.6;
+}
+
+.stepValue {
+  flex-shrink: 0;
+  width: 52dp;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 12sp;
+  font-weight: 600;
+}
+
+/* PanelTabs: equal widths, 6.dp apart; 46.dp high, 38.dp without a title. */
+.panelTabs {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.panelTab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 46dp;
+  box-sizing: border-box;
+  padding: 0 10dp;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 10dp;
+  background: rgba(255, 255, 255, 0.06);
+  color: #c4c8e6;
+}
+
+.panelTab + .panelTab {
+  margin-left: 6dp;
+}
+
+.panelTabOn {
+  background: #1e275c;
+  color: #f1f0ff;
+}
+
+.panelTab[data-focused] {
+  background: #f1f0ff;
+  color: #0a0d22;
+}
+
+.panelTabPlain {
+  height: 38dp;
+  text-align: center;
+}
+
+.panelTabTitle {
+  font-size: 10sp;
+  android-lines: 13sp;
+  opacity: 0.7;
+}
+
+.panelTabValue {
+  font-size: 12sp;
+  android-lines: 16sp;
+  font-weight: 600;
+}
+
 /* PanelSwitch: 32 x 18 dp; the knob slides 14 dp (animateDpAsState's default spring, as a curve). */
 .switch {
   position: relative;
