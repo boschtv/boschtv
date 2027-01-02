@@ -381,7 +381,8 @@ function addOverview(add: Add, e: SportEvent, s: MatchStats | null, shown: boole
   const placed = places[0] !== null || places[1] !== null
   if (placed || (s !== null && (s.homeForm.length > 0 || s.awayForm.length > 0)))
     add('form', 56, <FormLine home={s?.homeForm ?? []} away={s?.awayForm ?? []} places={places} />)
-  if (shown && lines.length === 0) add('none', 42, <div className={css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
+  const waiting = e.state === EventState.PRE && (s?.homeLineUp ?? s?.awayLineUp ?? null) === null
+  if ((shown && lines.length === 0) || waiting) add('none', waiting ? 59 : 42, <div className={css.none}>{loaded ? t(waiting ? 'line_ups_later' : 'no_stats_yet') : '…'}</div>)
 }
 
 function MomentLine(p: { text: string; detail: string | undefined; onTap: (() => void) | null }): JSX.Element {

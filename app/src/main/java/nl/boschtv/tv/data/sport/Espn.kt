@@ -74,14 +74,14 @@ class Espn(http: OkHttpClient) {
     /** Stats, goals and red cards of a soccer match; null for F1 or when ESPN has nothing. */
     suspend fun summary(event: SportEvent): MatchStats? = withContext(Dispatchers.IO) {
         if (event.sport != Sport.SOCCER) return@withContext null
-        val ttl = if (event.state == EventState.LIVE) LIVE else 30 * MINUTE
+        val ttl = summaryTtl(event, System.currentTimeMillis())
         cached("$SITE/soccer/${event.league}/summary?event=${event.id}", { ttl }) { EspnParser.summary(it) }
     }
 
     /** The numbers of a basketball, American football, ice hockey or rugby game; null for another sport or when ESPN has none. */
     suspend fun game(event: SportEvent): GameStats? = withContext(Dispatchers.IO) {
         val league = Leagues.of(event.league)?.takeIf { Game.has(it.kind) } ?: return@withContext null
-        val ttl = if (event.state == EventState.LIVE) LIVE else 30 * MINUTE
+        val ttl = summaryTtl(event, System.currentTimeMillis())
         cached("$SITE/${path(league)}/summary?event=${event.id}", { ttl }) { Game.read(it, league.kind) }
     }
 
@@ -171,7 +171,14 @@ class Espn(http: OkHttpClient) {
         }
     }.getOrNull()
 
-    private companion object {
+    internal companion object {
+        /** A minute while it is played, and from an hour and a half before: the line-ups come in then. Half an hour otherwise, but not past that. */
+        fun summaryTtl(e: SportEvent, now: Long): Long = when (e.state) {
+            EventState.LIVE -> LIVE
+            EventState.PRE -> (e.start - 90 * MINUTE - now).coerceIn(LIVE, 30 * MINUTE)
+            else -> 30 * MINUTE
+        }
+
         const val SITE = "https://site.api.espn.com/apis/site/v2/sports"
         // Tables live under /apis/v2: the same path under /apis/site/v2 answers 404.
         const val CORE = "https://site.api.espn.com/apis/v2/sports"

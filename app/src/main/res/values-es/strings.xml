@@ -493,6 +493,7 @@
     <string name="stat_fouls">Faltas</string>
     <string name="stat_yellow">Tarjetas amarillas</string>
     <string name="no_stats_yet">Aún no hay datos: llegan cuando empieza el partido.</string>
+    <string name="line_ups_later">Las alineaciones suelen llegar cerca de una hora antes del inicio, los datos cuando empieza el partido.</string>
     <string name="stats_source">Se actualiza cada minuto · ESPN</string>
     <string name="shows_tonight">Programas esta noche</string>
     <string name="entertainment_on_tv">Tertulias y entretenimiento</string>

@@ -493,6 +493,7 @@
     <string name="stat_fouls">Fautes</string>
     <string name="stat_yellow">Cartons jaunes</string>
     <string name="no_stats_yet">Pas encore de chiffres : ils arrivent dès que le match a commencé.</string>
+    <string name="line_ups_later">Les compositions arrivent en général une heure environ avant le coup d’envoi, les chiffres dès que le match a commencé.</string>
     <string name="stats_source">Mis à jour chaque minute · ESPN</string>
     <string name="shows_tonight">Émissions ce soir</string>
     <string name="entertainment_on_tv">Talk-shows et divertissement</string>

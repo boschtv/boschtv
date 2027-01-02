@@ -493,6 +493,7 @@
     <string name="stat_fouls">Faul</string>
     <string name="stat_yellow">Sarı kart</string>
     <string name="no_stats_yet">Henüz veri yok: maç başlayınca gelir.</string>
+    <string name="line_ups_later">Kadrolar genellikle maçtan yaklaşık bir saat önce, veriler ise maç başlayınca gelir.</string>
     <string name="stats_source">Her dakika güncellenir · ESPN</string>
     <string name="shows_tonight">Bu akşamki programlar</string>
     <string name="entertainment_on_tv">Talk şovlar ve eğlence</string>

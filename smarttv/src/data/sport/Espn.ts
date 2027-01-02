@@ -69,6 +69,13 @@ function eventsTtl(events: SportEvent[]): number {
   return 30 * MINUTE
 }
 
+/** A minute while it is played, and from an hour and a half before: the line-ups come in then. Half an hour otherwise, but not past that. */
+export function summaryTtl(e: SportEvent, now: number): number {
+  if (e.state === EventState.LIVE) return LIVE
+  if (e.state === EventState.PRE) return Math.min(Math.max(e.start - 90 * MINUTE - now, LIVE), 30 * MINUTE)
+  return 30 * MINUTE
+}
+
 /**
  * Scores, tables and F1 results from ESPN's free JSON API (unofficial, no key). Answers are kept in
  * memory for a minute while something is live and longer otherwise. A failed request gives the last
@@ -131,7 +138,7 @@ export class Espn {
   /** Stats, goals and red cards of a soccer match; null for F1 or when ESPN has nothing. */
   async summary(event: SportEvent): Promise<MatchStats | null> {
     if (event.sport !== Sport.SOCCER) return null
-    const ttl = event.state === EventState.LIVE ? LIVE : 30 * MINUTE
+    const ttl = summaryTtl(event, Date.now())
     return this.cached(`${SITE}/soccer/${event.league}/summary?event=${event.id}`, () => ttl, (it) => EspnParser.summary(it))
   }
 
@@ -139,7 +146,7 @@ export class Espn {
   async game(event: SportEvent): Promise<GameStats | null> {
     const league = Leagues.of(event.league)
     if (league === null || !Game.has(league.kind)) return null
-    const ttl = event.state === EventState.LIVE ? LIVE : 30 * MINUTE
+    const ttl = summaryTtl(event, Date.now())
     return this.cached(`${SITE}/${pathOf(league)}/summary?event=${event.id}`, () => ttl, (it) => Game.read(it, league.kind))
   }
 
