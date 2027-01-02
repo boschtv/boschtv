@@ -13,12 +13,12 @@ const press = async (page: Page, key: string, times = 1) => {
   }
 }
 
-async function open(page: Page, bench = 'sport-stats'): Promise<string[]> {
+async function open(page: Page, bench = 'sport-stats', first = 'stats-bout'): Promise<string[]> {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.goto('/#bench/' + bench)
   await expect(page.getByTestId('sport-stats')).toBeVisible({ timeout: 20_000 })
-  await expect(page.locator('[data-testid=stats-bout][data-focused]')).toHaveCount(1)
+  await expect(page.locator(`[data-testid^="${first}"][data-focused]`)).toHaveCount(1)
   return errors
 }
 
@@ -106,8 +106,8 @@ test('stats: each card of Formula 1 opens its own part, and Back goes straight t
 })
 
 test('stats: a league with its table, results and what is coming; Back returns to its card', async ({ page }) => {
-  const errors = await open(page, 'sport-stats?follow=1')
-  await press(page, 'ArrowDown')
+  const errors = await open(page, 'sport-stats?follow=1', 'stats-FOOTBALL:')
+  await press(page, 'ArrowDown', 2)
   await press(page, 'ArrowRight')
   await press(page, 'Enter')
   const panel = page.getByTestId('league-panel')
@@ -170,4 +170,59 @@ test('stats: switching a league on puts it on the page', async ({ page }) => {
   await expect.poll(() => focused(page)).toContain('3 of 12 on')
   await expect(page.getByTestId('stats-ned.1')).toBeVisible()
   expect(errors).toEqual([])
+})
+
+const focusedId = (page: Page) => page.evaluate(() => document.querySelector('[data-focused]')?.closest('[data-testid]')?.getAttribute('data-testid') ?? '')
+
+// A league that is on the page goes before one that is not.
+const openToday = (page: Page) => open(page, 'sport-stats?today=1&follow=1', 'stats-match-eng.14')
+
+test('stats: the matches of today come first, and open their own stats', async ({ page }) => {
+  const errors = await openToday(page)
+  await page.waitForTimeout(450)
+  await page.screenshot({ path: SHOTS + 'today.png' })
+  await press(page, 'ArrowRight')
+  await expect.poll(() => focusedId(page)).toBe('stats-match-ned.14')
+  await press(page, 'Enter')
+  await expect(page.getByTestId('match-panel')).toBeVisible()
+  await press(page, 'Escape')
+  await expect(page.getByTestId('match-panel')).toHaveCount(0)
+  await expect.poll(() => focusedId(page)).toBe('stats-match-ned.14')
+  expect(errors).toEqual([])
+})
+
+test('stats: a followed club with its results, matches to come and squad; Back returns to its card', async ({ page }) => {
+  const errors = await openToday(page)
+  await press(page, 'ArrowDown')
+  const card = await focusedId(page)
+  expect(card).toContain('stats-FOOTBALL:')
+  expect(await focused(page)).toContain('PSV')
+  await press(page, 'Enter')
+  const panel = page.getByTestId('club-panel')
+  await expect(panel).toContainText('PSV')
+  await page.waitForTimeout(450)
+  await page.screenshot({ path: SHOTS + 'club-results.png' })
+  // A result opens its match; Back is on the same line.
+  await press(page, 'ArrowDown', 2)
+  const line = await focused(page)
+  await press(page, 'Enter')
+  await expect(page.getByTestId('match-panel')).toBeVisible()
+  await press(page, 'Escape')
+  await expect.poll(() => focused(page)).toBe(line)
+  await press(page, 'ArrowUp', 2)
+  await press(page, 'ArrowRight', 2)
+  await expect(panel).toContainText('Tolu Arokodare')
+  await page.waitForTimeout(450)
+  await page.screenshot({ path: SHOTS + 'club-squad.png' })
+  await press(page, 'Escape')
+  await expect(panel).toHaveCount(0)
+  await expect.poll(() => focusedId(page)).toBe(card)
+  expect(errors).toEqual([])
+})
+
+test('stats: the logo of a league stays light on the card the remote is on', async ({ page }) => {
+  await openToday(page)
+  const logo = page.locator('[data-testid="stats-match-eng.14"] [data-testid=league-logo]')
+  await expect(logo.locator('img')).toHaveCount(1)
+  expect(await logo.locator('> span').first().evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
 })

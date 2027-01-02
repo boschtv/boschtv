@@ -2,6 +2,7 @@ import { JsonObj, asObj } from '../../core/Json'
 import { distinctBy, sortedBy } from '../../kit/collections'
 import { Http } from '../../kit/http'
 import { orNull } from '../../kit/scope'
+import type { Club, Member } from './Clubs'
 import { EspnParser } from './EspnParser'
 import { type Fight, UfcParser } from './Fight'
 import { Game, type GameStats } from './Game'
@@ -200,6 +201,26 @@ export class Espn {
     ;(await Promise.all(asked.map((it) => this.cached(`${SITE}/${pathOf(league)}/scoreboard?dates=${it}&limit=200`, eventsTtl, (root) => matches(root, league)))))
       .forEach((list) => (list ?? []).forEach((e) => all.push(e)))
     return sortedBy(distinctBy(all, (it) => it.id), (it) => it.start)
+  }
+
+  /** The season of [club], played and to come, in every competition; empty when ESPN has none (rugby). */
+  async season(club: Club): Promise<SportEvent[]> {
+    const football = club.kind === SportKind.FOOTBALL
+    // What is to come is in one list for all competitions. What was played is not complete there: each competition has its own.
+    const lists: Array<[string, League | null]> = football ? [[`soccer/all/teams/${club.id}/schedule?fixture=true`, null], [`soccer/all/teams/${club.id}/schedule`, null]] : []
+    club.leagues.forEach((it) => lists.push([`${pathOf(it)}/teams/${club.id}/schedule`, it]))
+    const all: SportEvent[] = []
+    ;(await Promise.all(lists.map(([url, l]) => this.cached(`${SITE}/${url}`, eventsTtl, (it) => (l === null || football ? EspnParser.soccer(it) : EspnParser.other(it, l))))))
+      .forEach((list) => (list ?? []).forEach((e) => all.push(e)))
+    return sortedBy(distinctBy(all, (it) => it.id), (it) => it.start)
+  }
+
+  /** The players of [club] in [league]; empty when ESPN has none. */
+  async squad(league: League, club: Club): Promise<Member[]> {
+    return (await this.cached(`${SITE}/${pathOf(league)}/teams/${club.id}/roster`, () => 6 * HOUR, (it) => {
+      const squad = EspnParser.squad(it)
+      return squad.length > 0 ? squad : null
+    })) ?? []
   }
 
   async f1Standings(): Promise<F1Standings | null> {

@@ -1,7 +1,8 @@
 import { JsonObj, asObj } from '../../core/Json'
 import { Regex, toDoubleOrNull } from '../../core/Kt'
-import { distinct, mapNotNull, sortedBy } from '../../kit/collections'
+import { distinct, distinctBy, mapNotNull, sortedBy } from '../../kit/collections'
 import { containsIgnoreCase, isBlank, substringBefore } from '../../kit/strings'
+import type { Member, Role } from './Clubs'
 import type { OnCard } from './Fight'
 import { Formation } from './Formation'
 import {
@@ -98,7 +99,8 @@ function team(c: JsonObj, st: EventState, sport: Sport): Team | null {
     // A city alone says which football club it is, not which American one: New York has teams in every league.
     Names.aliases(name, t.str('shortDisplayName'), sport === Sport.SOCCER ? t.str('location') : null, t.str('name')),
     onDark(t.str('logo') ?? firstObj(t.list('logos'))?.str('href') ?? null),
-    st === EventState.PRE ? null : c.int('score'),
+    // A number on a scoreboard, an object in the season of a club.
+    st === EventState.PRE ? null : c.int('score') ?? c.obj('score')?.int('value') ?? null,
     t.str('color'), t.str('alternateColor'), sport === Sport.SOCCER ? null : t.str('location'),
   )
 }
@@ -190,10 +192,12 @@ function stats(e: JsonObj): Map<string | null, number | null> {
 
 function matches(root: JsonObj, league: League | null, sport: Sport, minutes: number): SportEvent[] {
   const lg = firstObj(root.list('leagues'))
-  const code = league?.code ?? lg?.str('slug') ?? null
-  if (code === null) return []
-  const name = league?.name ?? lg?.str('name') ?? code
   return mapNotNull(objs(root.list('events')), (e) => {
+    // The season of a club has every match with its own competition.
+    const own = e.obj('league')
+    const code = league?.code ?? own?.str('slug') ?? lg?.str('slug') ?? null
+    if (code === null) return null
+    const name = league?.name ?? (own !== null ? Leagues.of(code)?.name : null) ?? own?.str('name') ?? lg?.str('name') ?? code
     const c = firstObj(e.list('competitions'))
     if (c === null) return null
     const status = e.obj('status') ?? c.obj('status')
@@ -219,6 +223,8 @@ function matches(root: JsonObj, league: League | null, sport: Sport, minutes: nu
     )
   })
 }
+
+const ROLES: { [position: string]: Role } = { Goalkeeper: 'KEEPER', Defender: 'DEFENDER', Midfielder: 'MIDFIELDER', Forward: 'FORWARD' }
 
 const tennisGeneric = new Set(['open', 'masters', 'international', 'internationals', 'internazionali', 'championship', 'championships', 'cup',
   'tennis', 'grand', 'prix', 'presented', 'classic', 'european', 'world', 'tour', 'finals', 'women', 'ladies'])
@@ -388,6 +394,24 @@ export const EspnParser = {
   /** The scoreboard of another team sport ([Leagues.other]): the same, without goals and cards. */
   other(root: JsonObj, league: League): SportEvent[] {
     return matches(root, league, Sport.OTHER, league.minutes)
+  },
+
+  /** The players of a club, as ESPN lists them: in one list, or by line (American football, ice hockey). */
+  squad(root: JsonObj): Member[] {
+    const all = ([] as JsonObj[]).concat(...objs(root.list('athletes')).map((a) => {
+      const line = objs(a.list('items'))
+      return line.length > 0 ? line : [a]
+    }))
+    return distinctBy(mapNotNull(all, (p): Member | null => {
+      const id = p.str('id')
+      const name = p.str('displayName')
+      if (id === null || name === null) return null
+      const at = p.obj('position')
+      const position = at?.str('displayName') ?? at?.str('name') ?? null
+      const categories = objs(p.obj('statistics')?.obj('splits')?.list('categories') ?? [])
+      const goals = ([] as JsonObj[]).concat(...categories.map((it) => objs(it.list('stats')))).find((it) => it.str('name') === 'totalGoals')
+      return { id, name, number: p.str('jersey'), role: ROLES[position ?? ''] ?? null, position, photo: p.obj('headshot')?.str('href') ?? null, goals: goals?.int('value') ?? 0 }
+    }), (it) => it.id)
   },
 
   /** An F1 scoreboard: every session of the Grand Prix weekend becomes its own event. */

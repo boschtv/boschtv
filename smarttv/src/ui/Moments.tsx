@@ -253,12 +253,13 @@ function MomentRow(p: {
 /**
  * A competition's own logo, or the sign of its sport without one. On a line that is selected, which is light, the logo
  * made for a light background. Both are loaded, so going over a line does not wait for a picture.
+ * [card]: on a card that keeps its dark colour with the remote on it, so always the one for dark.
  */
-export function LeagueLogo(p: { league: League | null; kind?: SportKind; size?: number }): JSX.Element {
+export function LeagueLogo(p: { league: League | null; kind?: SportKind; size?: number; card?: boolean }): JSX.Element {
   const size = p.size ?? 20
   const [failed, setFailed] = useState(false)
   const dark = p.league?.logo(true) ?? null
-  const light = p.league?.logo(false) ?? null
+  const light = p.card === true ? dark : p.league?.logo(false) ?? null
   if (dark === null || light === null || failed) return <SymIcon sym={signOf(p.kind ?? p.league?.kind ?? SportKind.OTHER)} size={size * 0.8} />
   const box = { width: size * DP + 'px', height: size * DP + 'px' }
   return (

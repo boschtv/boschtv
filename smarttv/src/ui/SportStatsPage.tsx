@@ -1,9 +1,10 @@
 /** ui/SportStatsPage.kt: the Stats page of Live TV. */
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { RaceTeam } from '../core/Cameras'
+import { Clubs, type Club } from '../data/sport/Clubs'
 import { Follows } from '../data/sport/Follows'
 import { LiveSport } from '../data/sport/LiveSport'
-import { EventState, Leagues, SportKind, type League, type SportEvent } from '../data/sport/Model'
+import { EventState, Leagues, SportKind, type League, type SportEvent, type Team } from '../data/sport/Model'
 import type { RaceBoard } from '../data/sport/RaceBoard'
 import { StatsLeagues } from '../data/sport/StatsLeagues'
 import type { Bout, Face, Side, Tournament } from '../data/sport/Tournament'
@@ -16,18 +17,20 @@ import { LazyColumn, LazyRow } from '../kit/lazy/LazyList'
 import { Lines } from '../kit/Lines'
 import { dayName, hm } from '../player/TimelineClock'
 import { DriverDot, teamColour } from './Cameras'
+import { ClubPanel } from './ClubPanel'
 import { nameOf } from './ClubsPanel'
 import { CALM_TILE, CALM_TILE_HI, ChoiceRow, CORNER, EDGE, floatingPanel, floatingPanelFocus, solidPanel, PanelHeader, PanelSection, Tile, useContainer, WithPivot } from './Components'
 import { ROW_PAD_BOTTOM, ROW_PAD_TOP, ROW_TITLE_H } from './components/Rows'
 import { LeaguePanel } from './LeaguePanel'
 import { useScoreShown } from './LiveHome'
 import { LeagueLogo } from './Moments'
+import { MatchPanel } from './MatchStats'
 import { PanelOver } from './Notifications'
 import { SeasonPanel, type RacePart } from './SeasonPanel'
 import { SymIcon } from './Sym'
 import { t } from './Texts'
 import { stageName, startText, TournamentPanel } from './TournamentPanel'
-import { around, cardOf, colourOf, figure, isMine, span, top, useSportStats, whenOf, wonLost, type LeagueFacts } from './useSportStats'
+import { around, cardOf, colourOf, figure, isMine, NIGHT, placeOf, span, top, useSportStats, whenOf, wonLost, type ClubFacts, type LeagueFacts } from './useSportStats'
 import css from './SportStatsPage.module.css'
 
 /** What is open over the page. */
@@ -37,6 +40,11 @@ type Opened =
   /** The match of these two, by name. */
   | { readonly kind: 'darts'; readonly players: string[] }
   | { readonly kind: 'race'; readonly part: RacePart }
+  | { readonly kind: 'match'; readonly event: SportEvent }
+  | { readonly kind: 'club'; readonly club: Club }
+
+/** A row of the page: today's matches, the followed clubs, or a sport. */
+type Shown = 'Today' | 'Mine' | SportKind
 
 const CARD_H = 159
 
@@ -50,7 +58,8 @@ type Place = (key: string, first: boolean) => FocusRequester[]
 
 /** The Stats page of Live TV: a row per sport with its leagues, and everything about one behind OK. */
 export function SportStatsPage(p: { onBack: () => void }): JSX.Element {
-  const { ready, rows, leagues, facts, worlds, board, clubs, mine: own } = useSportStats()
+  const { ready, rows: sports, leagues, facts, worlds, board, clubs, mine: own, today, channels, followed, seasons } = useSportStats()
+  const rows: readonly Shown[] = ready ? ([] as Shown[]).concat(today.length > 0 ? ['Today'] : [], followed.length > 0 ? ['Mine'] : [], sports) : []
   const [opened, setOpened] = useState<Opened | null>(null)
   const first = useFocusRequester()
   // The tile that opened what lies over the page: closed, the remote goes back to it.
@@ -89,6 +98,34 @@ export function SportStatsPage(p: { onBack: () => void }): JSX.Element {
   const row = (i: number): ReactNode => {
     const k = rows[i]!
     const place: Place = (key, isFirst) => (i === 0 && isFirst ? [first] : []).concat(key === from ? [back] : [])
+    if (k === 'Today') {
+      const card = (e: SportEvent, n: number): CardItem => {
+        const key = 'match ' + e.id
+        const league = Leagues.of(e.league)
+        return {
+          key,
+          size: 233,
+          node: (focus) => (
+            <StatsCard colour={league === null ? NIGHT : colourOf(league)} onClick={() => open(key, { kind: 'match', event: e })} focus={focus.concat(place(key, n === 0))} id={'match-' + e.id}>
+              <MatchCard e={e} channel={channels.get(e.id) ?? null} />
+            </StatsCard>
+          ),
+        }
+      }
+      return <StatsRow title={t('today')}><CardRow items={today.map(card)} /></StatsRow>
+    }
+    if (k === 'Mine') {
+      const card = (club: Club, n: number): CardItem => ({
+        key: club.key,
+        size: 233,
+        node: (focus) => (
+          <StatsCard colour={club.color} onClick={() => open(club.key, { kind: 'club', club })} focus={focus.concat(place(club.key, n === 0))} id={club.key}>
+            <ClubCard club={club} facts={seasons.get(club.key) ?? null} />
+          </StatsCard>
+        ),
+      })
+      return <StatsRow title={t('sport_stats_clubs')}><CardRow items={followed.map(card)} /></StatsRow>
+    }
     if (k === SportKind.DARTS) {
       return (
         <StatsRow title={t(nameOf(k))}>
@@ -130,7 +167,10 @@ export function SportStatsPage(p: { onBack: () => void }): JSX.Element {
               <LazyColumn
                 className={css.rows}
                 count={rows.length}
-                itemKey={(i) => rows[i]!.name}
+                itemKey={(i) => {
+                  const r = rows[i]!
+                  return typeof r === 'string' ? r : r.name
+                }}
                 itemSize={(i) => ROW_TITLE_H + ROW_PAD_TOP + (rows[i] === SportKind.DARTS ? CARD_H + 1 : CARD_H) + ROW_PAD_BOTTOM}
                 contentPadding={{ top: ROW_TOP, bottom: 62 }}
               >
@@ -145,6 +185,8 @@ export function SportStatsPage(p: { onBack: () => void }): JSX.Element {
         <ChooseLeagues kind={opened.sport} on={new Set(leagues(opened.sport).map((it) => it.code))} clubs={clubs.get(opened.sport) ?? new Map<string, string>()} onDone={close} />
       ) : null}
       {darts !== null ? <PanelOver onDone={close}><TournamentPanel m={new LiveSport.Match(darts, [])} channels={false} players={players} solid /></PanelOver> : null}
+      {opened?.kind === 'match' ? <PanelOver onDone={close}><MatchPanel match={new LiveSport.Match(opened.event, [])} solid /></PanelOver> : null}
+      {opened?.kind === 'club' ? <ClubPanel club={opened.club} facts={seasons.get(opened.club.key) ?? null} onDone={close} /> : null}
       {opened?.kind === 'race' && board !== null ? <SeasonPanel first={board} part={opened.part} onDone={close} /> : null}
     </>
   )
@@ -256,7 +298,7 @@ function LeagueCard(p: { league: League; facts: LeagueFacts | null; group: numbe
   return (
     <>
       <div className={css.head}>
-        <LeagueLogo league={l} size={24} />
+        <LeagueLogo league={l} size={24} card />
         {/* "NBA East": a half by its short name. */}
         <div className={css.name}>{table !== null && group !== null ? l.name + ' ' + table.short : l.name}</div>
       </div>
@@ -307,6 +349,61 @@ function EventLine(p: { e: SportEvent }): JSX.Element {
       <div className={css.sides}>{(e.home?.shortName ?? '') + ' – ' + (e.away?.shortName ?? '')}</div>
       <div className={css.said}>{said}</div>
     </div>
+  )
+}
+
+// Today, and the followed clubs
+
+/** A match of today: its competition and how far it is, the two clubs, and the channel it is on. */
+function MatchCard(p: { e: SportEvent; channel: string | null }): JSX.Element {
+  const { e } = p
+  const shown = useScoreShown(e)
+  const live = e.state === EventState.LIVE
+  const at = e.state === EventState.PRE ? hm(e.start) : live ? (shown && e.clock !== '' ? e.clock : t('live_badge')) : t('match_done')
+  const score = (it: Team): string => (shown && e.state !== EventState.PRE ? String(it.score ?? 0) : '')
+  return (
+    <>
+      <div className={css.matchHead}>
+        <LeagueLogo league={Leagues.of(e.league)} size={20} card />
+        <div className={css.competition}>{e.leagueName}</div>
+        <div className={css.at + (live ? ' ' + css.live : e.state === EventState.DONE ? ' ' + css.over : '')}>{at}</div>
+      </div>
+      {e.home !== null ? <SideLine team={e.home} score={score(e.home)} /> : null}
+      {e.away !== null ? <SideLine team={e.away} score={score(e.away)} /> : null}
+      <div className={css.room} />
+      {p.channel !== null ? <CardFoot text={p.channel} /> : null}
+    </>
+  )
+}
+
+function SideLine(p: { team: Team; score: string }): JSX.Element {
+  return (
+    <div className={css.sideLine}>
+      <Image src={p.team.logo} scale="fit" className={css.sideLogo} fallback={<div className={css.sideLogo} />} />
+      <div className={css.sideName}>{p.team.shortName}</div>
+      <div className={css.sideScore}>{p.score}</div>
+    </div>
+  )
+}
+
+/** A followed club: where it stands, its last matches and the next one. */
+function ClubCard(p: { club: Club; facts: ClubFacts | null }): JSX.Element {
+  const { club, facts } = p
+  const season = facts?.season ?? []
+  const next = Clubs.coming(season)[0]
+  return (
+    <>
+      <div className={css.clubHead}>
+        <Image src={club.logo} scale="fit" className={css.clubLogo} fallback={<div className={css.clubLogo} />} />
+        <div className={css.clubText}>
+          <div className={css.clubName}>{club.name}</div>
+          <div className={css.clubPlace}>{placeOf(club, facts)}</div>
+        </div>
+      </div>
+      {Clubs.results(season).slice(0, 3).map((e) => <EventLine key={e.id} e={e} />)}
+      <div className={css.room} />
+      {next !== undefined ? <CardFoot text={t('sport_stats_next', (next.home?.shortName ?? '') + ' – ' + (next.away?.shortName ?? ''))} end={' · ' + whenOf(next.start)} /> : null}
+    </>
   )
 }
 
@@ -427,7 +524,7 @@ function RaceCard(p: { title: string; foot: string | undefined; children: ReactN
   return (
     <>
       <div className={css.head}>
-        <LeagueLogo league={Leagues.f1} size={24} />
+        <LeagueLogo league={Leagues.f1} size={24} card />
         <div className={css.name}>{p.title}</div>
       </div>
       {p.children}

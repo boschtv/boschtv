@@ -17,11 +17,30 @@ object EspnParser {
     /** The scoreboard of another team sport ([Leagues.other]): the same, without goals and cards. */
     fun other(root: JsonObj, league: League): List<SportEvent> = matches(root, league, Sport.OTHER, league.minutes)
 
+    /** The players of a club, as ESPN lists them: in one list, or by line (American football, ice hockey). */
+    fun squad(root: JsonObj): List<Member> = root.list("athletes").mapNotNull { it.asObj() }
+        .flatMap { a -> a.list("items").mapNotNull { it.asObj() }.ifEmpty { listOf(a) } }
+        .mapNotNull { p ->
+            val position = p.obj("position")?.let { it.str("displayName") ?: it.str("name") }
+            val stats = p.obj("statistics")?.obj("splits")?.list("categories").orEmpty().mapNotNull { it.asObj() }.flatMap { it.list("stats") }.mapNotNull { it.asObj() }
+            Member(
+                id = p.str("id") ?: return@mapNotNull null,
+                name = p.str("displayName") ?: return@mapNotNull null,
+                number = p.str("jersey"),
+                role = when (position) { "Goalkeeper" -> Role.KEEPER; "Defender" -> Role.DEFENDER; "Midfielder" -> Role.MIDFIELDER; "Forward" -> Role.FORWARD; else -> null },
+                position = position,
+                photo = p.obj("headshot")?.str("href"),
+                goals = stats.firstOrNull { it.str("name") == "totalGoals" }?.int("value") ?: 0,
+            )
+        }.distinctBy { it.id }
+
     private fun matches(root: JsonObj, league: League?, sport: Sport, minutes: Int): List<SportEvent> {
         val lg = root.list("leagues").firstOrNull().asObj()
-        val code = league?.code ?: lg?.str("slug") ?: return emptyList()
-        val name = league?.name ?: lg?.str("name") ?: code
         return root.list("events").mapNotNull { it.asObj() }.mapNotNull { e ->
+            // The season of a club has every match with its own competition.
+            val own = e.obj("league")
+            val code = league?.code ?: own?.str("slug") ?: lg?.str("slug") ?: return@mapNotNull null
+            val name = league?.name ?: Leagues.of(code)?.name.takeIf { own != null } ?: own?.str("name") ?: lg?.str("name") ?: code
             val c = e.list("competitions").firstOrNull().asObj() ?: return@mapNotNull null
             val status = e.obj("status") ?: c.obj("status") ?: return@mapNotNull null
             val state = state(status.obj("type")) ?: return@mapNotNull null
@@ -340,7 +359,8 @@ object EspnParser {
             // A city alone says which football club it is, not which American one: New York has teams in every league.
             aliases = Names.aliases(name, t.str("shortDisplayName"), t.str("location").takeIf { sport == Sport.SOCCER }, t.str("name")),
             logo = (t.str("logo") ?: t.list("logos").firstOrNull().asObj()?.str("href"))?.let(::onDark),
-            score = if (state == EventState.PRE) null else c.int("score"),
+            // A number on a scoreboard, an object in the season of a club.
+            score = if (state == EventState.PRE) null else c.int("score") ?: c.obj("score")?.int("value"),
             color = t.str("color"), alternateColor = t.str("alternateColor"),
             place = t.str("location").takeIf { sport != Sport.SOCCER },
         )

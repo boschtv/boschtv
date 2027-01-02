@@ -30,7 +30,7 @@ import { ProgrammePage } from './Programme'
 import { SearchTab } from './Search'
 import { NotificationsPage } from './Notifications'
 import { SportPage } from './Sport'
-import { DartsPage, LeaguePage, SeasonPage, SportStatsPage } from './SportStats'
+import { ClubPage, DartsPage, LeaguePage, SeasonPage, SportStatsPage } from './SportStats'
 import { SettingsPage, SettingsPart } from './Settings'
 import { AlertBanner } from './AlertBanner'
 import { AlertSheet } from './AlertSheet'
@@ -252,6 +252,8 @@ const PageView = memo(function PageView(p: { page: Page }): JSX.Element {
       return <SportStatsPage />
     case 'league':
       return <LeaguePage league={page.league} group={page.group} facts={page.facts} />
+    case 'club':
+      return <ClubPage club={page.club} facts={page.facts} />
     case 'season':
       return <SeasonPage board={page.board} part={page.part} />
     case 'darts':

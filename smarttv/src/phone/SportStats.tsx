@@ -1,5 +1,6 @@
 import { useContext, createContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { RaceTeam } from '../core/Cameras'
+import { Clubs, type Club as FollowedClub, type Member } from '../data/sport/Clubs'
 import { Follows } from '../data/sport/Follows'
 import { Game } from '../data/sport/Game'
 import { LiveSport } from '../data/sport/LiveSport'
@@ -13,6 +14,7 @@ import { useFlow, useLaunched, useProduce } from '../kit/hooks'
 import { haptic } from '../platform/phone'
 import { dayName, dayNumber, hm } from '../player/TimelineClock'
 import { DriverDot, teamColour } from '../ui/Cameras'
+import { initial, roleName, useClub, type ClubTab } from '../ui/ClubPanel'
 import { nameOf } from '../ui/ClubsPanel'
 import { useContainer } from '../ui/Components'
 import { DartsPanel } from '../ui/DartsPanel'
@@ -22,7 +24,7 @@ import { LeagueLogo } from '../ui/Moments'
 import type { RacePart } from '../ui/SeasonPanel'
 import { stageName, startText } from '../ui/TournamentPanel'
 import { t } from '../ui/Texts'
-import { around, cardOf, colourOf, figure, isMine, span, top, useSportStats, whenOf, wonLost, type LeagueFacts, type SportStats } from '../ui/useSportStats'
+import { around, cardOf, colourOf, figure, isMine, NIGHT, placeOf, span, top, useSportStats, whenOf, wonLost, type ClubFacts, type LeagueFacts, type SportStats } from '../ui/useSportStats'
 import { useNav } from './nav'
 import { Chip, Icon, Loading, PageBar, PageTone, Row, Scroller, Sheet, SheetLine, SheetSection, toneOf } from './parts'
 import { DriverTable, RaceBody, TeamTable } from './Sport'
@@ -45,6 +47,19 @@ export function SportStatsPage(): JSX.Element {
       <PageBar title={t('sport_stats')} />
       <div className={css.page} data-testid="sport-stats">
         {!s.ready ? <Loading /> : null}
+        {s.ready && s.today.length > 0 ? (
+          <Row title={t('today')}>
+            {s.today.map((e) => <MatchCard key={e.id} e={e} channel={s.channels.get(e.id) ?? null} onTap={() => nav.open({ kind: 'match', m: new LiveSport.Match(e, []) })} />)}
+          </Row>
+        ) : null}
+        {s.ready && s.followed.length > 0 ? (
+          <Row title={t('sport_stats_clubs')}>
+            {s.followed.map((club) => {
+              const facts = s.seasons.get(club.key) ?? null
+              return <ClubCard key={club.key} club={club} facts={facts} onTap={() => nav.open({ kind: 'club', club, facts })} />
+            })}
+          </Row>
+        ) : null}
         {s.rows.map((k) =>
           k === SportKind.DARTS ? (
             <Bouts key={k.name} tour={darts!} onOpen={(b) => nav.open({ kind: 'darts', tour: darts!, players: b.sides.map((it) => it.name) })} />
@@ -96,10 +111,120 @@ function Line(p: { rank: number; logo?: string | null; name: string; figure: str
   )
 }
 
-function Crest(p: { logo: string | null; large?: boolean }): JSX.Element {
+function Crest(p: { logo: string | null; large?: boolean; huge?: boolean }): JSX.Element {
   const [failed, setFailed] = useState(false)
-  const cls = p.large ? css.crestLarge : css.crest
+  const cls = p.huge ? css.crestHuge : p.large ? css.crestLarge : css.crest
   return p.logo !== null && !failed ? <img className={cls} src={p.logo} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)} /> : <span className={cls} />
+}
+
+// Today, and the followed clubs
+
+/** A match of today: its competition and how far it is, the two clubs, and the channel it is on. */
+function MatchCard(p: { e: SportEvent; channel: string | null; onTap: () => void }): JSX.Element {
+  const { e } = p
+  const seen = useScoreShown(e)
+  const live = e.state === EventState.LIVE
+  const league = Leagues.of(e.league)
+  const sides = [e.home, e.away].filter((it): it is Team => it !== null)
+  return (
+    <Card colour={league === null ? NIGHT : colourOf(league)} id={'match-' + e.id} onTap={p.onTap}>
+      <span className={css.head}>
+        <LeagueLogo league={league} size={11} />
+        <span className={css.competition}>{e.leagueName}</span>
+        <span className={css.at + (live ? ' ' + css.atLive : e.state === EventState.DONE ? ' ' + css.atOver : '')}>{e.state === EventState.PRE ? hm(e.start) : live ? (seen && e.clock !== '' ? e.clock : t('live_badge')) : t('match_done')}</span>
+      </span>
+      {sides.map((it, i) => (
+        <span key={i} className={css.opponent}>
+          <Crest logo={it.logo} large />
+          <span className={css.team}>{it.shortName}</span>
+          <span className={css.goals}>{seen && e.state !== EventState.PRE ? it.score ?? 0 : ''}</span>
+        </span>
+      ))}
+      <span className={css.room} />
+      {p.channel !== null ? <Foot text={p.channel} /> : null}
+    </Card>
+  )
+}
+
+/** A followed club: where it stands, its last matches and the next one. */
+function ClubCard(p: { club: FollowedClub; facts: ClubFacts | null; onTap: () => void }): JSX.Element {
+  const { club, facts } = p
+  const season = facts?.season ?? []
+  const next = Clubs.coming(season)[0]
+  return (
+    <Card colour={club.color} id={club.key} onTap={p.onTap}>
+      <span className={css.head + ' ' + css.clubHead}>
+        <Crest logo={club.logo} large />
+        <span className={css.clubText}>
+          <span className={css.name}>{club.name}</span>
+          <span className={css.clubPlace}>{placeOf(club, facts)}</span>
+        </span>
+      </span>
+      {Clubs.results(season).slice(0, 3).map((e) => <CupLine key={e.id} e={e} />)}
+      <span className={css.room} />
+      {next !== undefined ? <Foot text={t('sport_stats_next', (next.home?.shortName ?? '') + ' – ' + (next.away?.shortName ?? ''))} end={' · ' + whenOf(next.start)} /> : null}
+    </Card>
+  )
+}
+
+/** All of one followed club: what it played, what it plays next and who plays there. */
+export function ClubPage(p: { club: FollowedClub; facts: ClubFacts | null }): JSX.Element {
+  const nav = useNav()
+  const { club } = p
+  const { season, squad } = useClub(club, p.facts)
+  const hiding = useFlow(Scores.hide)
+  const tabs: Array<[ClubTab, string]> = [['RESULTS', t('sport_stats_results')], ['COMING', t('sport_stats_coming')]]
+  if (squad.length > 0) tabs.push(['SQUAD', t('sport_stats_squad')])
+  const [tab, setTab] = useState<ClubTab>('RESULTS')
+  const opens = club.kind === SportKind.FOOTBALL || Game.has(club.kind)
+  const shown = tab === 'RESULTS' ? Clubs.results(season ?? []) : Clubs.coming(season ?? [])
+  const tap = (e: SportEvent): (() => void) | null => (opens ? () => nav.open({ kind: 'match', m: new LiveSport.Match(e, []) }) : e.state !== EventState.PRE && hiding ? () => void Scores.toggle(e) : null)
+  const scorers = Clubs.scorers(squad)
+  const photos = squad.some((it) => it.photo !== null)
+  return (
+    <ColourPage colour={club.color} name={club.name}>
+      <Top logo={club.logo} name={club.name} line={placeOf(club, p.facts)}><Crest logo={club.logo} huge /></Top>
+      <Tabs tabs={tabs} tab={tab} onTab={setTab} />
+      <div className={css.body} data-testid="club-page">
+        {tab === 'SQUAD' ? (
+          <>
+            {scorers.length > 0 ? <Members title={t('sport_stats_scorers')} members={scorers} photos={photos} end={(it) => String(it.goals)} /> : null}
+            {Clubs.byRole(squad).map(([role, members]) => <Members key={role ?? ''} title={roleName(role)} members={members} photos={photos} end={(it) => (role === null ? it.position ?? '' : '')} />)}
+          </>
+        ) : season === null ? (
+          <Loading />
+        ) : shown.length === 0 ? (
+          <p className={css.empty}>{t('sport_stats_nothing')}</p>
+        ) : (
+          shown.map((e) => (
+            <section key={e.id}>
+              <h2 className={css.section + ' ' + css.split}><span>{dayName(e.start)}</span><span className={css.note}>{e.leagueName}</span></h2>
+              <div className={css.panel}><Score e={e} mine={false} onTap={tap(e)} /></div>
+            </section>
+          ))
+        )}
+      </div>
+    </ColourPage>
+  )
+}
+
+/** Players under each other: the number, the photo ([photos]: the club has them) and the name, with [end] at the right. */
+function Members(p: { title: string; members: Member[]; photos: boolean; end: (m: Member) => string }): JSX.Element {
+  return (
+    <section>
+      <h2 className={css.section}>{p.title}</h2>
+      <div className={css.panel}>
+        {p.members.map((m) => (
+          <div key={m.id} className={css.row}>
+            <span className={css.place}>{m.number ?? ''}</span>
+            {p.photos ? <span className={css.photo}>{m.photo !== null ? <img src={m.photo} alt="" loading="lazy" decoding="async" draggable={false} /> : initial(m)}</span> : null}
+            <span className={css.club}>{m.name}</span>
+            <span className={css.cell}>{p.end(m)}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
 }
 
 // Leagues
@@ -284,11 +409,14 @@ export function LeaguePage(p: { league: League; group: number | null; facts: Lea
 
 /** A league's logo and name over the top of its page, the logo once more, faint, behind them. */
 function LeagueTop(p: { league: League; name: string; line: string }): JSX.Element {
-  const logo = p.league.logo(true)
+  return <Top logo={p.league.logo(true)} name={p.name} line={p.line}><LeagueLogo league={p.league} size={30} /></Top>
+}
+
+function Top(p: { logo: string | null; name: string; line: string; children: ReactNode }): JSX.Element {
   return (
     <div className={css.top}>
-      {logo !== null ? <div className={css.behind}><img className={css.faint} src={logo} alt="" aria-hidden /></div> : null}
-      <LeagueLogo league={p.league} size={30} />
+      {p.logo !== null ? <div className={css.behind}><img className={css.faint} src={p.logo} alt="" aria-hidden /></div> : null}
+      {p.children}
       <div className={css.topText}>
         <h1 className={css.title}>{p.name}</h1>
         {p.line !== '' ? <p className={css.about}>{p.line}</p> : null}

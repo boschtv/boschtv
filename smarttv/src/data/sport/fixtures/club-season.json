@@ -1,0 +1,490 @@
+{
+ "events": [
+  {
+   "id": "401934397",
+   "date": "2027-01-05T17:15Z",
+   "name": "Ajax Amsterdam at Bayern Munich",
+   "league": {
+    "slug": "club.friendly",
+    "name": "Club Friendly"
+   },
+   "competitions": [
+    {
+     "date": "2027-01-05T17:15Z",
+     "status": {
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Tue, January 5th at 12:15 PM EST",
+       "shortDetail": "1/5 - 12:15 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "team": {
+        "id": "132",
+        "displayName": "Bayern Munich",
+        "shortDisplayName": "Bayern",
+        "abbreviation": "MUN",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/132.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2022-07-27T14:42Z"
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "team": {
+        "id": "139",
+        "displayName": "Ajax Amsterdam",
+        "shortDisplayName": "Ajax",
+        "abbreviation": "AJA",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/139.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2025-07-10T21:12Z"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401875499",
+   "date": "2027-01-09T19:00Z",
+   "name": "Ajax Amsterdam at Willem II",
+   "league": {
+    "slug": "ned.1",
+    "name": "Dutch Eredivisie"
+   },
+   "competitions": [
+    {
+     "date": "2027-01-09T19:00Z",
+     "status": {
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Sat, January 9th at 2:00 PM EST",
+       "shortDetail": "1/9 - 2:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "team": {
+        "id": "156",
+        "displayName": "Willem II",
+        "shortDisplayName": "Willem II",
+        "abbreviation": "WIL",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/156.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2024-03-11T22:13Z"
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "team": {
+        "id": "139",
+        "displayName": "Ajax Amsterdam",
+        "shortDisplayName": "Ajax",
+        "abbreviation": "AJA",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/139.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2025-07-10T21:12Z"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401875492",
+   "date": "2027-01-17T13:30Z",
+   "name": "FC Groningen at Ajax Amsterdam",
+   "league": {
+    "slug": "ned.1",
+    "name": "Dutch Eredivisie"
+   },
+   "competitions": [
+    {
+     "date": "2027-01-17T13:30Z",
+     "status": {
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Sun, January 17th at 8:30 AM EST",
+       "shortDetail": "1/17 - 8:30 AM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "team": {
+        "id": "139",
+        "displayName": "Ajax Amsterdam",
+        "shortDisplayName": "Ajax",
+        "abbreviation": "AJA",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/139.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2025-07-10T21:12Z"
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "team": {
+        "id": "145",
+        "displayName": "FC Groningen",
+        "shortDisplayName": "FC Groningen",
+        "abbreviation": "GRO",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/145.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2022-08-09T20:49Z"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401875507",
+   "date": "2026-12-20T15:45Z",
+   "name": "Ajax Amsterdam at Go Ahead Eagles",
+   "league": {
+    "slug": "ned.1",
+    "name": "Dutch Eredivisie"
+   },
+   "competitions": [
+    {
+     "date": "2026-12-20T15:45Z",
+     "status": {
+      "type": {
+       "id": "28",
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "description": "Full Time",
+       "detail": "FT",
+       "shortDetail": "FT"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": {
+        "$ref": "http://sports.core.api.espn.pvt/v2/sports/soccer/leagues/ned.1/events/401875507/competitions/401875507/competitors/3706/scores/38?lang=en&region=us",
+        "value": 0.0,
+        "displayValue": "0",
+        "winner": false,
+        "source": {
+         "id": "38",
+         "description": "SA.ENVOY"
+        }
+       },
+       "team": {
+        "id": "3706",
+        "displayName": "Go Ahead Eagles",
+        "shortDisplayName": "Go Ahead Eagles",
+        "abbreviation": "GAE",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/3706.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2020-11-16T22:12Z"
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": {
+        "$ref": "http://sports.core.api.espn.pvt/v2/sports/soccer/leagues/ned.1/events/401875507/competitions/401875507/competitors/139/scores/38?lang=en&region=us",
+        "value": 0.0,
+        "displayValue": "0",
+        "winner": false,
+        "source": {
+         "id": "38",
+         "description": "SA.ENVOY"
+        }
+       },
+       "team": {
+        "id": "139",
+        "displayName": "Ajax Amsterdam",
+        "shortDisplayName": "Ajax",
+        "abbreviation": "AJA",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/139.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2025-07-10T21:12Z"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401875520",
+   "date": "2026-12-13T19:00Z",
+   "name": "SC Cambuur at Ajax Amsterdam",
+   "league": {
+    "slug": "ned.1",
+    "name": "Dutch Eredivisie"
+   },
+   "competitions": [
+    {
+     "date": "2026-12-13T19:00Z",
+     "status": {
+      "type": {
+       "id": "28",
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "description": "Full Time",
+       "detail": "FT",
+       "shortDetail": "FT"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": {
+        "$ref": "http://sports.core.api.espn.pvt/v2/sports/soccer/leagues/ned.1/events/401875520/competitions/401875520/competitors/139/scores/38?lang=en&region=us",
+        "value": 2.0,
+        "displayValue": "2",
+        "winner": true,
+        "source": {
+         "id": "38",
+         "description": "SA.ENVOY"
+        }
+       },
+       "team": {
+        "id": "139",
+        "displayName": "Ajax Amsterdam",
+        "shortDisplayName": "Ajax",
+        "abbreviation": "AJA",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/139.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2025-07-10T21:12Z"
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": {
+        "$ref": "http://sports.core.api.espn.pvt/v2/sports/soccer/leagues/ned.1/events/401875520/competitions/401875520/competitors/3736/scores/38?lang=en&region=us",
+        "value": 1.0,
+        "displayValue": "1",
+        "winner": false,
+        "source": {
+         "id": "38",
+         "description": "SA.ENVOY"
+        }
+       },
+       "team": {
+        "id": "3736",
+        "displayName": "SC Cambuur",
+        "shortDisplayName": "Cambuur",
+        "abbreviation": "CAM",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/3736.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2019-05-08T16:07Z"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401875528",
+   "date": "2026-12-06T13:30Z",
+   "name": "FC Utrecht at Ajax Amsterdam",
+   "league": {
+    "slug": "ned.1",
+    "name": "Dutch Eredivisie"
+   },
+   "competitions": [
+    {
+     "date": "2026-12-06T13:30Z",
+     "status": {
+      "type": {
+       "id": "28",
+       "name": "STATUS_FULL_TIME",
+       "state": "post",
+       "completed": true,
+       "description": "Full Time",
+       "detail": "FT",
+       "shortDetail": "FT"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": {
+        "$ref": "http://sports.core.api.espn.pvt/v2/sports/soccer/leagues/ned.1/events/401875528/competitions/401875528/competitors/139/scores/38?lang=en&region=us",
+        "value": 4.0,
+        "displayValue": "4",
+        "winner": true,
+        "source": {
+         "id": "38",
+         "description": "SA.ENVOY"
+        }
+       },
+       "team": {
+        "id": "139",
+        "displayName": "Ajax Amsterdam",
+        "shortDisplayName": "Ajax",
+        "abbreviation": "AJA",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/139.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2025-07-10T21:12Z"
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": {
+        "$ref": "http://sports.core.api.espn.pvt/v2/sports/soccer/leagues/ned.1/events/401875528/competitions/401875528/competitors/153/scores/38?lang=en&region=us",
+        "value": 0.0,
+        "displayValue": "0",
+        "winner": false,
+        "source": {
+         "id": "38",
+         "description": "SA.ENVOY"
+        }
+       },
+       "team": {
+        "id": "153",
+        "displayName": "FC Utrecht",
+        "shortDisplayName": "FC Utrecht",
+        "abbreviation": "UTR",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/soccer/500/153.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2021-08-03T20:31Z"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

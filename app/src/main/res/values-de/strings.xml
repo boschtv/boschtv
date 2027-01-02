@@ -1028,6 +1028,15 @@
     <string name="sport_stats_last_race">Letztes Rennen</string>
     <string name="sport_stats_final">Endstand</string>
     <string name="sport_stats_nothing">Gerade nichts zu sehen</string>
+    <string name="sport_stats_clubs">Deine Vereine</string>
+    <string name="sport_stats_place">Platz %1$d · %2$s</string>
+    <string name="sport_stats_squad">Kader</string>
+    <string name="sport_stats_scorers">Torschützen</string>
+    <string name="sport_stats_keepers">Torhüter</string>
+    <string name="sport_stats_defenders">Abwehr</string>
+    <string name="sport_stats_midfielders">Mittelfeld</string>
+    <string name="sport_stats_forwards">Angriff</string>
+    <string name="sport_stats_players">Spieler</string>
 
     <!-- Basketball, American football and ice hockey: the panel of a game. -->
     <string name="game_players">Spieler</string>

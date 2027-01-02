@@ -85,7 +85,7 @@ fun AlertBell(key: String, until: Long, event: SportEvent? = null, modifier: Mod
     val open: () -> Unit = { scope.launch { AlertPanel.start(c, AlertPanel.Shown(key, until, event, name, kind, bell)) } }
     // On a match's own page: a button with its name on it, next to Remind me, so it is found before kick-off.
     if (labelled) {
-        MainButton(stringResource(if (on) R.string.clubs_alerts_on else R.string.alerts_for_match), open, modifier.focusRequester(bell), icon = Sym.Notifications, primary = false)
+        MainButton(stringResource(if (on) R.string.clubs_alerts_on else R.string.alerts_short), open, modifier.focusRequester(bell), icon = Sym.Notifications, primary = false)
         return
     }
     IconAction(Sym.Notifications, stringResource(if (on) R.string.clubs_alerts_on else R.string.alerts_for_match), open, modifier.focusRequester(bell), active = on, plain = plain)

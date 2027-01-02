@@ -266,3 +266,24 @@ test('the back button of a page closes that page, not the small player over it',
   await page.goBack()
   await expect(player).toBeHidden()
 })
+
+test('stats: today and the followed clubs come first, and a club has its results, matches to come and squad', async ({ page }) => {
+  const errors = await open(page, 'sport-stats?phone=1&follow=1&today=1', 'sport-stats')
+  await page.screenshot({ path: SHOTS + 'today.png' })
+  await page.getByTestId('stats-match-eng.14').tap()
+  await page.locator('[data-testid^="stats-FOOTBALL:"]').tap()
+  expect(await log(page)).toEqual(['open match', 'open club'])
+  expect(errors).toEqual([])
+})
+
+test('stats: a followed club on a page of its own', async ({ page }) => {
+  const errors = await open(page, 'sport-stats?phone=1&follow=1&page=club', 'club-page')
+  const at = page.getByTestId('club-page')
+  await page.screenshot({ path: SHOTS + 'club-results.png' })
+  await page.getByText('Upcoming matches', { exact: true }).tap()
+  await page.getByText('Squad', { exact: true }).tap()
+  await expect(at).toContainText('Tolu Arokodare')
+  await page.waitForTimeout(350)
+  await page.screenshot({ path: SHOTS + 'club-squad.png' })
+  expect(errors).toEqual([])
+})

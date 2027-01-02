@@ -345,9 +345,9 @@ test('alerts for a match: OK switches them on and opens what to tell and how, Ba
   const errors: string[] = []
   await open(page, 'alert-panel', errors)
   const on = (id: string) => page.getByTestId(id).evaluate((el) => el.className.indexOf('_on_') >= 0 || /(^|\s|_)on(_|\s|$)/.test(el.className))
-  await expect(page.getByText('Alerts for this match')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Alerts', { exact: true })).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press('ArrowDown')
-  await expect.poll(() => focusedText(page)).toContain('Alerts for this match')
+  await expect.poll(() => focusedText(page)).toBe('Alerts')
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('alert-on')).toBeVisible()
   await expect.poll(() => page.evaluate(() => document.querySelector('[data-focused]')?.getAttribute('data-testid'))).toBe('alert-on')
@@ -380,14 +380,14 @@ test('alerts for a match: OK switches them on and opens what to tell and how, Ba
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('alert-GOALS')).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect.poll(() => focusedText(page)).toContain('Alerts for this match')
+  await expect.poll(() => focusedText(page)).toBe('Alerts')
   expect(errors).toEqual([])
 })
 
 test('alerts for a race: its start and its winner, nothing about goals or the score', async ({ page }) => {
   const errors: string[] = []
   await open(page, 'alert-panel?race=1', errors)
-  await expect(page.getByText('Alerts for this match')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Alerts', { exact: true })).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('alert-END')).toContainText('inner')

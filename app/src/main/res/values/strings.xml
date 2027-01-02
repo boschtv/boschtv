@@ -1029,6 +1029,15 @@
     <string name="sport_stats_last_race">Last race</string>
     <string name="sport_stats_final">Final standings</string>
     <string name="sport_stats_nothing">Nothing to show right now</string>
+    <string name="sport_stats_clubs">Your clubs</string>
+    <string name="sport_stats_place">No. %1$d · %2$s</string>
+    <string name="sport_stats_squad">Squad</string>
+    <string name="sport_stats_scorers">Top scorers</string>
+    <string name="sport_stats_keepers">Goalkeepers</string>
+    <string name="sport_stats_defenders">Defenders</string>
+    <string name="sport_stats_midfielders">Midfielders</string>
+    <string name="sport_stats_forwards">Forwards</string>
+    <string name="sport_stats_players">Players</string>
 
     <!-- Basketball, American football and ice hockey: the panel of a game. -->
     <string name="game_players">Players</string>

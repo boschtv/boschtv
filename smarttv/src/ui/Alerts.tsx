@@ -87,7 +87,7 @@ export function AlertBell(p: {
   }
   // On a match's own page: a button with its name on it, next to Remind me, so it is found before kick-off.
   if (p.labelled) {
-    return <MainButton text={t(on ? 'clubs_alerts_on' : 'alerts_for_match')} onClick={open} focus={{ requester: bell }} icon="Notifications" primary={false} />
+    return <MainButton text={t(on ? 'clubs_alerts_on' : 'alerts_short')} onClick={open} focus={{ requester: bell }} icon="Notifications" primary={false} />
   }
   return <IconAction icon="Notifications" label={t(on ? 'clubs_alerts_on' : 'alerts_for_match')} onClick={open} focus={{ requester: bell }} active={on} plain={p.plain} />
 }

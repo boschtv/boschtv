@@ -8,7 +8,7 @@
  *                          ?night=box: a boxing night from the guide, ?night=tennis)
  *     #bench/weekend       a Grand Prix with its race on
  *     #bench/clubs         the clubs and drivers to follow
- *     #bench/sport-stats   the Stats page with every sport on it (?follow=1: following PSV and Verstappen; ?phone=1: on the phone)
+ *     #bench/sport-stats   the Stats page with every sport on it (?follow=1: following PSV; ?today=1: with matches today; ?phone=1: on the phone)
  *     #bench/sport-art     every sport's own design: as a tile, as a small sign and (?wide=darts) as the big picture;
  *                          ?fan=1: the tile of all sports
  */
@@ -26,9 +26,10 @@ import ufcFight from '../data/sport/fixtures/ufc_fight.json'
 import { Game } from '../data/sport/Game'
 import quarters from '../data/sport/fixtures/quarters.txt?raw'
 import worlds from '../data/sport/fixtures/worlds.txt?raw'
+import { Clubs } from '../data/sport/Clubs'
 import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, type League, Leagues, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
-import { Follows, follow } from '../data/sport/Follows'
+import { type Follow, Follows, follow } from '../data/sport/Follows'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { Bout, Session, Side, Stage, Tournament } from '../data/sport/Tournament'
 import { MutableStateFlow } from '../kit/flow'
@@ -109,6 +110,13 @@ export const benches: Benches = {
       worlds: async () => DartsParser.worlds(2027, quarters, now, now - 5 * 60_000),
       race: async () => new RaceBoard(all, EspnParser.f1Standings(fixture('f1-standings.json')), Date.now()),
       leaguesOf: async () => new Map(),
+      // ?today=1: with the matches of today above it.
+      todays: async () => (params.get('today') === '1' ? [Leagues.of('ned.1')!, Leagues.of('eng.1')!].map((l) => roundOf(l).find((it) => it.state === EventState.LIVE)!) : []),
+      today: async () => [],
+      clubs: async (follows: Follow[]) => Clubs.of(follows).map((it) => ({ ...it, leagues: [Leagues.of('ned.1')!] })),
+      place: async () => ({ league: Leagues.of('ned.1')!, row: tablesOf(Leagues.of('ned.1')!)[0]!.rows[0]! }),
+      season: async () => roundOf(Leagues.of('ned.1')!),
+      squad: async () => EspnParser.squad(fixture('club-squad.json')),
     })
     if (params.get('follow') === '1') {
       const psv = tablesOf({ code: 'ned.1' } as League)[0]!.rows.find((it) => it.team.indexOf('PSV') >= 0)!
@@ -121,6 +129,10 @@ export const benches: Benches = {
       const to = params.get('page')
       const league = to !== null ? Leagues.of(to) : null
       if (league !== null) return phoneFrame(fake, <phone.LeaguePage league={league} group={params.get('half') !== null ? Number(params.get('half')) : null} facts={{ tables: tablesOf(league), round: roundOf(league) }} />)
+      if (to === 'club') {
+        const club = (await fake.sport.clubs(fake.follows.mine.value))[0]!
+        return phoneFrame(fake, <phone.ClubPage club={club} facts={{ place: await fake.sport.place(club), season: await fake.sport.season(club) }} />)
+      }
       if (to === 'season') return phoneFrame(fake, <phone.SeasonPage board={await fake.sport.race()} part="DRIVERS" />)
       const tour = (await fake.sport.worlds())!
       if (to === 'darts') return phoneFrame(fake, <phone.DartsPage tour={tour} players={tour.sessions[0]!.bouts.find((it) => it.sides.length === 2)!.sides.map((it) => it.name)} />)

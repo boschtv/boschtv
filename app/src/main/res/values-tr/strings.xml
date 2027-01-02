@@ -1028,6 +1028,15 @@
     <string name="sport_stats_last_race">Son yarış</string>
     <string name="sport_stats_final">Sezon sonu sıralaması</string>
     <string name="sport_stats_nothing">Şu anda gösterilecek bir şey yok</string>
+    <string name="sport_stats_clubs">Takımlarınız</string>
+    <string name="sport_stats_place">%1$d. sıra · %2$s</string>
+    <string name="sport_stats_squad">Kadro</string>
+    <string name="sport_stats_scorers">Golcüler</string>
+    <string name="sport_stats_keepers">Kaleciler</string>
+    <string name="sport_stats_defenders">Defans</string>
+    <string name="sport_stats_midfielders">Orta saha</string>
+    <string name="sport_stats_forwards">Forvet</string>
+    <string name="sport_stats_players">Oyuncular</string>
 
     <!-- Basketball, American football and ice hockey: the panel of a game. -->
     <string name="game_players">Oyuncular</string>

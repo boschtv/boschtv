@@ -1,0 +1,300 @@
+{
+ "athletes": [
+  {
+   "id": "140740",
+   "displayName": "Marc-André ter Stegen",
+   "jersey": "1",
+   "headshot": {
+    "href": "https://a.espncdn.com/i/headshots/soccer/players/full/140740.png",
+    "alt": "Marc-André ter Stegen"
+   },
+   "position": {
+    "name": "Goalkeeper",
+    "displayName": "Goalkeeper"
+   },
+   "statistics": {
+    "splits": {
+     "categories": [
+      {
+       "name": "general",
+       "stats": [
+        {
+         "name": "yellowCards",
+         "value": 1.0
+        }
+       ]
+      },
+      {
+       "name": "offensive",
+       "stats": [
+        {
+         "name": "totalGoals",
+         "value": 0.0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "238919",
+   "displayName": "Maarten Paes",
+   "jersey": "26",
+   "headshot": {
+    "href": "https://a.espncdn.com/i/headshots/soccer/players/full/238919.png",
+    "alt": "Maarten Paes"
+   },
+   "position": {
+    "name": "Goalkeeper",
+    "displayName": "Goalkeeper"
+   },
+   "statistics": {
+    "splits": {
+     "categories": [
+      {
+       "name": "general",
+       "stats": [
+        {
+         "name": "yellowCards",
+         "value": 1.0
+        }
+       ]
+      },
+      {
+       "name": "offensive",
+       "stats": [
+        {
+         "name": "totalGoals",
+         "value": 0.0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "214401",
+   "displayName": "Thilo Kehrer",
+   "jersey": "6",
+   "headshot": {
+    "href": "https://a.espncdn.com/i/headshots/soccer/players/full/214401.png",
+    "alt": "Thilo Kehrer"
+   },
+   "position": {
+    "name": "Defender",
+    "displayName": "Defender"
+   },
+   "statistics": {
+    "splits": {
+     "categories": [
+      {
+       "name": "general",
+       "stats": [
+        {
+         "name": "yellowCards",
+         "value": 0.0
+        }
+       ]
+      },
+      {
+       "name": "offensive",
+       "stats": [
+        {
+         "name": "totalGoals",
+         "value": 1.0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "305590",
+   "displayName": "Youri Baas",
+   "jersey": "15",
+   "headshot": {
+    "href": "https://a.espncdn.com/i/headshots/soccer/players/full/305590.png",
+    "alt": "Youri Baas"
+   },
+   "position": {
+    "name": "Defender",
+    "displayName": "Defender"
+   },
+   "statistics": {
+    "splits": {
+     "categories": [
+      {
+       "name": "general",
+       "stats": [
+        {
+         "name": "yellowCards",
+         "value": 3.0
+        }
+       ]
+      },
+      {
+       "name": "offensive",
+       "stats": [
+        {
+         "name": "totalGoals",
+         "value": 1.0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "197628",
+   "displayName": "Julian Brandt",
+   "jersey": "8",
+   "headshot": {
+    "href": "https://a.espncdn.com/i/headshots/soccer/players/full/197628.png",
+    "alt": "Julian Brandt"
+   },
+   "position": {
+    "name": "Midfielder",
+    "displayName": "Midfielder"
+   },
+   "statistics": {
+    "splits": {
+     "categories": [
+      {
+       "name": "general",
+       "stats": [
+        {
+         "name": "yellowCards",
+         "value": 1.0
+        }
+       ]
+      },
+      {
+       "name": "offensive",
+       "stats": [
+        {
+         "name": "totalGoals",
+         "value": 9.0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "168993",
+   "displayName": "Davy Klaassen",
+   "jersey": "18",
+   "headshot": {
+    "href": "https://a.espncdn.com/i/headshots/soccer/players/full/168993.png",
+    "alt": "Davy Klaassen"
+   },
+   "position": {
+    "name": "Midfielder",
+    "displayName": "Midfielder"
+   },
+   "statistics": {
+    "splits": {
+     "categories": [
+      {
+       "name": "general",
+       "stats": [
+        {
+         "name": "yellowCards",
+         "value": 2.0
+        }
+       ]
+      },
+      {
+       "name": "offensive",
+       "stats": [
+        {
+         "name": "totalGoals",
+         "value": 5.0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "305372",
+   "displayName": "Tolu Arokodare",
+   "jersey": "99",
+   "headshot": {
+    "href": "https://a.espncdn.com/i/headshots/soccer/players/full/305372.png",
+    "alt": "Tolu Arokodare"
+   },
+   "position": {
+    "name": "Forward",
+    "displayName": "Forward"
+   },
+   "statistics": {
+    "splits": {
+     "categories": [
+      {
+       "name": "general",
+       "stats": [
+        {
+         "name": "yellowCards",
+         "value": 1.0
+        }
+       ]
+      },
+      {
+       "name": "offensive",
+       "stats": [
+        {
+         "name": "totalGoals",
+         "value": 9.0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "219284",
+   "displayName": "Kasper Dolberg",
+   "jersey": "9",
+   "headshot": {
+    "href": "https://a.espncdn.com/i/headshots/soccer/players/full/219284.png",
+    "alt": "Kasper Dolberg"
+   },
+   "position": {
+    "name": "Forward",
+    "displayName": "Forward"
+   },
+   "statistics": {
+    "splits": {
+     "categories": [
+      {
+       "name": "general",
+       "stats": [
+        {
+         "name": "yellowCards",
+         "value": 0.0
+        }
+       ]
+      },
+      {
+       "name": "offensive",
+       "stats": [
+        {
+         "name": "totalGoals",
+         "value": 2.0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

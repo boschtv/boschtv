@@ -1,6 +1,10 @@
 // Recorded ESPN answers from 2026-12-09 (Champions League evening, early second half), for the tests.
 import { JsonObj, asObj } from '../../core/Json'
 import championsLeague from './fixtures/champions-league.json'
+import clubSeasonNba from './fixtures/club-season-nba.json'
+import clubSeason from './fixtures/club-season.json'
+import clubSquadNhl from './fixtures/club-squad-nhl.json'
+import clubSquad from './fixtures/club-squad.json'
 import conferenceLeague from './fixtures/conference-league.json'
 import eredivisieTable from './fixtures/eredivisie-table.json'
 import f1AbuDhabi from './fixtures/f1-abu-dhabi.json'
@@ -30,6 +34,10 @@ import ufc from './fixtures/ufc.json'
 
 const files: { [name: string]: unknown } = {
   'champions-league.json': championsLeague,
+  'club-season-nba.json': clubSeasonNba,
+  'club-season.json': clubSeason,
+  'club-squad-nhl.json': clubSquadNhl,
+  'club-squad.json': clubSquad,
   'conference-league.json': conferenceLeague,
   'eredivisie-table.json': eredivisieTable,
   'f1-abu-dhabi.json': f1AbuDhabi,

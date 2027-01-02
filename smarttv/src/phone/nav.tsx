@@ -4,12 +4,13 @@ import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import type { LiveSport } from '../data/sport/LiveSport'
 import type { FilmArt } from '../data/Trends'
+import type { Club } from '../data/sport/Clubs'
 import type { League } from '../data/sport/Model'
 import type { RaceBoard } from '../data/sport/RaceBoard'
 import type { Tournament } from '../data/sport/Tournament'
 import type { BrowseArgs } from '../ui/Home'
 import type { RacePart } from '../ui/SeasonPanel'
-import type { LeagueFacts } from '../ui/useSportStats'
+import type { ClubFacts, LeagueFacts } from '../ui/useSportStats'
 import type { Section } from '../ui/useSettings'
 
 /** The tabs of the bar at the bottom. */
@@ -33,6 +34,7 @@ export type Page =
   /** Standings and results (Live TV), and from there a league, Formula 1's season or a match of darts. */
   | { readonly kind: 'stats' }
   | { readonly kind: 'league'; readonly league: League; readonly group: number | null; readonly facts: LeagueFacts | null }
+  | { readonly kind: 'club'; readonly club: Club; readonly facts: ClubFacts | null }
   | { readonly kind: 'season'; readonly board: RaceBoard; readonly part: RacePart }
   | { readonly kind: 'darts'; readonly tour: Tournament; readonly players: string[] }
   /** The alerts and reminders that are on, and what came in. */

@@ -12,6 +12,7 @@ import { Latest } from '../Latest'
 import type { LiveChannel, LiveChannels, Snapshot } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
 import type { Boxing } from './Boxing'
+import { Clubs, type Club, type ClubPlace, type Member } from './Clubs'
 import type { Darts } from './Darts'
 import type { Fight } from './Fight'
 import type { Bout, Face, Tournament, Trade } from './Tournament'
@@ -268,13 +269,64 @@ export class LiveSport {
     return out
   }
 
+  /** Every match and session of today by the scoreboard, on a channel of the viewer or not; past midnight also last night's football. */
+  async todays(now: number = Date.now()): Promise<SportEvent[]> {
+    const late = this.lateOnes(now)
+    return ((await orNull(() => this.espn.events())) ?? []).concat(await late)
+  }
+
+  /** The clubs in [follows] with the leagues each plays in. */
+  clubs(follows: Follow[]): Promise<Club[]> {
+    return Promise.all(Clubs.of(follows).map(async (club): Promise<Club> => {
+      const found = mapNotNull(await Promise.all(StatsLeagues.of(club.kind).map(async (l): Promise<[League, Team] | null> => {
+        const team = (await this.teams(l)).find((it) => Follows.key(club.kind, it) === club.key)
+        return team === undefined ? null : [l, team]
+      })), (it) => it)
+      const team = found[0]?.[1] ?? null
+      return { ...club, name: team?.shortName ?? club.name, logo: team?.logo ?? club.logo, color: SportTile.colours(team, null)[0], leagues: Clubs.ownFirst(found.map((it) => it[0])) }
+    }))
+  }
+
+  /** Where [club] stands in the first of its leagues with a table. */
+  async place(club: Club): Promise<ClubPlace | null> {
+    for (const league of club.leagues) {
+      for (const table of await this.tables(league)) {
+        const row = table.rows.find((it) => it.teamId === club.id)
+        if (row !== undefined) return { league, row }
+      }
+    }
+    return null
+  }
+
+  /** What [club] played and plays this season. Today's match as the scoreboard has it: with its clock and score. */
+  async season(club: Club): Promise<SportEvent[]> {
+    const today = this.todays()
+    let all = (await orNull(() => this.espn.season(club))) ?? []
+    if (all.length === 0) all = ([] as SportEvent[]).concat(...(await Promise.all(club.leagues.map((l) => this.matches(l)))))
+    return sortedBy(distinctBy((await today).concat(all).filter((it) => Clubs.plays(club, it)), (it) => it.id), (it) => it.start)
+  }
+
+  /** The players of [club], from the first of its leagues that has them. */
+  async squad(club: Club): Promise<Member[]> {
+    for (const l of club.leagues) {
+      const squad = (await orNull(() => this.espn.squad(l, club))) ?? []
+      if (squad.length > 0) return squad
+    }
+    return []
+  }
+
+  /** Football that began late yesterday is on after midnight too, and the scoreboard goes by the day. */
+  private async lateOnes(now: number): Promise<SportEvent[]> {
+    const clock = new Date(now)
+    if (clock.getHours() >= 4) return []
+    const yesterday = new Date(clock.getFullYear(), clock.getMonth(), clock.getDate() - 1)
+    return ((await orNull(() => this.espn.events(yesterday))) ?? []).filter((it) => it.sport === Sport.SOCCER)
+  }
+
   private async find(now: number): Promise<LiveSport.Match[]> {
     const other = orNull(() => this.espn.tournaments(now))
     const worlds = orNull(() => this.darts.worlds(now))
-    // A match that began late in the evening is on after midnight too, and the scoreboard goes by the day.
-    const clock = new Date(now)
-    const yesterday = new Date(clock.getFullYear(), clock.getMonth(), clock.getDate() - 1)
-    const late = clock.getHours() >= 4 ? null : orNull(() => this.espn.events(yesterday))
+    const late = this.lateOnes(now)
     let failed: unknown = null
     const scores = await this.espn.events().catch((e: unknown): SportEvent[] => {
       failed = e ?? new Error('no scoreboard')
@@ -285,7 +337,7 @@ export class LiveSport {
     if (darts !== null) tournaments.push(darts)
     // Nothing from anywhere is no answer: the last list stays, and it is asked again soon.
     if (failed !== null && tournaments.length === 0) throw failed
-    const today = scores.concat(((await late) ?? []).filter((it) => it.sport === Sport.SOCCER))
+    const today = scores.concat(await late)
     const content = await this.prefs.contentNow()
     const snap = await this.live.snapshot()
     const scoreboard = SportRanking.rank(today.concat(mapNotNull(tournaments, (it) => it.event(now))), now)
