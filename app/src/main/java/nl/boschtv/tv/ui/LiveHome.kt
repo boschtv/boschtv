@@ -896,10 +896,12 @@ private fun LiveHero(focused: androidx.compose.runtime.State<LiveItem?>, fallbac
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val heroMatch = matchOf(item)
             val heroRepeat = repeatOf(item)
+            // On now by the guide, but already over.
+            val over = finishedOf(item, s)
             when {
                 item is MatchTile -> MatchHero(item.m)
                 heroRepeat != null -> RepeatHero(heroRepeat, (item as? ChannelTile)?.now ?: (item as? ProgrammeTile)?.a)
-                heroMatch != null -> MatchHero(heroMatch)
+                heroMatch != null -> MatchHero(heroMatch, over)
                 else -> {
                     val (ch, a) = when (item) {
                         is ChannelTile -> item.ch to item.now
@@ -908,7 +910,7 @@ private fun LiveHero(focused: androidx.compose.runtime.State<LiveItem?>, fallbac
                     }
                     val live = a != null && a.start <= now && a.stop > now
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (live) LiveBadge()
+                        if (live) { if (over != null) nl.boschtv.tv.player.Tag(Texts.get(R.string.race_done)) else LiveBadge() }
                         val eyebrow = listOfNotNull(ch?.name ?: a?.channelName,
                             a?.let { "${dayTime(it.start)} – ${hm(it.stop)}" }).joinToString(" · ")
                         Text(eyebrow.uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
@@ -917,7 +919,8 @@ private fun LiveHero(focused: androidx.compose.runtime.State<LiveItem?>, fallbac
                     val art = (item as? ProgrammeTile)?.art
                     MetaLine(listOfNotNull(a?.episode, a?.subtitle, a?.categories?.split('|')?.take(2)?.joinToString(", "), a?.year?.toString(),
                         art?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(AppLanguage.locale, it) }))
-                    if (live && a != null) {
+                    if (live && over != null) MetaLine(listOfNotNull(over.nextLine()))
+                    else if (live && a != null) {
                         val f = ((now - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1)).coerceIn(0f, 1f)
                         Box(Modifier.width(260.dp).height(4.dp).clip(CircleShape).background(Ink.Line)) { Box(Modifier.fillMaxWidth(f).height(4.dp).background(Ink.Accent)) }
                     }
@@ -928,6 +931,19 @@ private fun LiveHero(focused: androidx.compose.runtime.State<LiveItem?>, fallbac
             }
         }
     }
+}
+
+/** What is over of the programme [item] shows, or of what is on the channel playing. */
+@Composable
+private fun finishedOf(item: LiveItem?, s: nl.boschtv.tv.player.LiveState): LiveSport.Finished? {
+    val now = System.currentTimeMillis()
+    val (family, start, stop) = when (item) {
+        is ChannelTile -> Triple(item.ch.family, item.now?.start, item.now?.stop)
+        is ProgrammeTile -> Triple(item.ch?.family, item.a.start, item.a.stop)
+        is MatchTile -> return null
+        else -> Triple(s.current?.family, s.programmes.firstOrNull()?.start, s.programmes.firstOrNull()?.stop)
+    }
+    return finishedOn(family, start, stop)?.takeIf { start != null && start <= now && stop != null && stop > now }
 }
 
 /** A match shown again: the clubs and when it was played, without the score, so it is not given away. */
@@ -957,7 +973,7 @@ private fun RepeatHero(r: LiveSport.Repeat, a: Airing?) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSport.Match) {
+private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSport.Match, over: LiveSport.Finished? = null) {
     val e = m.event
     // The minute goes with LIVE at the top ("LIVE 44' · EREDIVISIE · ESPN"): one line fewer, so a match with
     // scorers still fits the space above the rows.
@@ -1001,6 +1017,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MatchHero(m: LiveSpor
     listOfNotNull(
         when (e.state) { EventState.LIVE -> null; EventState.PRE -> dayTime(e.start); EventState.DONE -> Texts.get(R.string.match_done) },
         m.versions.size.takeIf { it > 1 && !m.unsure }?.let { Texts.get(R.string.live_versions, it) },
+        over?.nextLine(),
     ).takeIf { it.isNotEmpty() }?.let { MetaLine(it) }
     if (m.unsure) Text(Texts.get(R.string.channel_unsure_long), style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f, fill = false))
@@ -1152,6 +1169,7 @@ private fun Shortcut(item: ShortcutTile, modifier: Modifier, onFocus: () -> Unit
 private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit, onLongClick: () -> Unit) {
     val now = System.currentTimeMillis()
     val tileMatch = matchOf(item)
+    val over = airingOf(item)?.takeIf { it.start <= now && it.stop > now }?.let { finishedOn((item as? ChannelTile)?.ch?.family ?: (item as? ProgrammeTile)?.ch?.family, it.start, it.stop) }
     val tileRepeat = if (item is ChannelTile || item is ProgrammeTile) repeatOf(item) else null
     // Sport without a picture in the guide: the clubs or the drivers, or else the sport's own design.
     val bare = airingOf(item)?.takeIf { it.image == null }
@@ -1191,7 +1209,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         if (item.ch.family == playing) LiveBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         else if (item.ch.family in favorites) androidx.tv.material3.Icon(Sym.Star.vector(true), null, Modifier.align(Alignment.TopEnd).padding(10.dp).size(18.dp), tint = Ink.Accent)
                         TileEdge()
-                        item.now?.let { a -> Progress(a, Modifier.align(Alignment.BottomStart)) }
+                        if (over == null) item.now?.let { a -> Progress(a, Modifier.align(Alignment.BottomStart)) }
                         if (tileMatch != null) {
                             if (event != null) SportScore(tileMatch, clock = true, raised = true)
                             else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 8.dp))
@@ -1207,6 +1225,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         val live = a.start <= now && a.stop > now
                         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                             when {
+                                over != null -> OverTag(Texts.get(R.string.race_done))
                                 live -> LiveBadge()
                                 item.missed -> OverTag(Texts.get(R.string.watch_back))
                                 else -> OverTag(dayTime(a.start))
@@ -1214,7 +1233,7 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
                         }
                         if ((img != null || art) && !a.logo.isNullOrBlank()) AsyncImage(a.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp, 26.dp))
                         TileEdge()
-                        if (live) Progress(a, Modifier.align(Alignment.BottomStart))
+                        if (live && over == null) Progress(a, Modifier.align(Alignment.BottomStart))
                         if (tileMatch != null) {
                             if (event != null) SportScore(tileMatch, clock = true, raised = true)
                             else MatchBand(tileMatch, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 8.dp))
@@ -1254,7 +1273,12 @@ private fun LiveTile(item: LiveItem, playing: String?, favorites: Set<String>, m
             is ShortcutTile -> "" to null
         }
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-        if (!line.isNullOrBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Over before the guide says so: what comes next takes the place of the league or the programme.
+        val under = if (over == null) line else {
+            val name = (item as? ChannelTile)?.ch?.name ?: (item as? ProgrammeTile)?.ch?.name
+            listOfNotNull(name?.takeIf { it != title }, Texts.get(R.string.race_done).takeIf { item is ChannelTile }, over.nextLine()).joinToString(" · ")
+        }
+        if (!under.isNullOrBlank()) Text(under, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -72,6 +72,7 @@ import {
   WIDE_W,
   WithPivot,
 } from './Components'
+import { nextLine, useFinished } from './Finished'
 import { GuideImage, GuideImages } from './GuideImage'
 import { TileProgress, Warm } from './components/Cards'
 import { LiveSearchPanel } from './LiveSearch'
@@ -1358,10 +1359,14 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
   const shown = item instanceof MatchTile ? item.m : image == null ? heroMatch : null
   const backdrop = { key: shown != null ? 'sport/' + shown.event.id : image ?? '', match: shown, image }
   const heroRepeat = repeatOfIn(useContext(LocalRepeats), item, current?.family ?? null)
+  // On now by the guide, but already over.
+  const heroOn = item instanceof ChannelTile ? item.now : item instanceof ProgrammeTile ? item.a : programmes[0] ?? null
+  const finished = useFinished(itemFamily, heroOn?.start, heroOn?.stop)
+  const over = item instanceof MatchTile || heroOn == null || heroOn.start > now || heroOn.stop <= now ? null : finished
   let text: ReactNode
   if (item instanceof MatchTile) text = <MatchHero m={item.m} />
   else if (heroRepeat != null) text = <RepeatHero r={heroRepeat} a={item instanceof ChannelTile ? item.now : item instanceof ProgrammeTile ? item.a : null} />
-  else if (heroMatch != null) text = <MatchHero m={heroMatch} />
+  else if (heroMatch != null) text = <MatchHero m={heroMatch} over={over} />
   else {
     let ch: LiveChannel | null
     let a: Airing | null
@@ -1383,7 +1388,7 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
     text = (
       <>
         <div className={css.eyebrowRow}>
-          {live ? <LiveBadge className={css.gapRight8} /> : null}
+          {live ? over != null ? <Tag text={t('race_done')} className={css.gapRight8} /> : <LiveBadge className={css.gapRight8} /> : null}
           <span className={'text-labelSmall ' + css.eyebrow}>{eyebrow.toUpperCase()}</span>
         </div>
         <Lines max={2} className={'text-displayMedium wrap ' + css.heroTitle}>{a?.title ?? ch?.name ?? ''}</Lines>
@@ -1393,7 +1398,9 @@ function LiveHero(p: { focused: MutableStateFlow<LiveItem | null>; fallback: Liv
             art != null && art.rating > 0 ? format(Texts.language, '★ %.1f', [art.rating]) : null,
           ]}
         />
-        {live && a != null ? (
+        {live && over != null ? (
+          <MetaLine parts={[nextLine(over)]} />
+        ) : live && a != null ? (
           <div className={css.heroProgress}>
             <div className={css.heroProgressFill} style={{ width: f * 100 + '%' }} />
           </div>
@@ -1509,7 +1516,7 @@ function RepeatHero(p: { r: LiveSport.Repeat; a: Airing | null }): JSX.Element {
   )
 }
 
-function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
+function MatchHero(p: { m: LiveSport.Match; over?: LiveSport.Finished | null }): JSX.Element {
   const { m } = p
   const e = m.event
   const c = useContainer()
@@ -1522,6 +1529,7 @@ function MatchHero(p: { m: LiveSport.Match }): JSX.Element {
   const meta = [
     e.state === EventState.LIVE ? null : e.state === EventState.PRE ? dayTime(e.start) : t('match_done'),
     m.versions.length > 1 && !m.unsure ? t('live_versions', m.versions.length) : null,
+    p.over != null ? nextLine(p.over) : null,
   ].filter((x): x is string => x != null)
   // Who meets now or next, and how far the tournament is; never a result.
   const featured = e.tournament?.featured(Date.now()) ?? null
@@ -1774,6 +1782,15 @@ function airingOf(item: LiveItem): Airing | null {
   return item instanceof ChannelTile ? item.now ?? null : item instanceof ProgrammeTile ? item.a : null
 }
 
+/** What a tile shows on now by the guide, when it is over already. */
+export function useTileFinished(item: LiveItem): LiveSport.Finished | null {
+  const a = airingOf(item)
+  const now = Date.now()
+  const family = item instanceof ChannelTile ? item.ch.family : item instanceof ProgrammeTile ? item.ch?.family : null
+  const over = useFinished(family, a?.start, a?.stop)
+  return a != null && a.start <= now && a.stop > now ? over : null
+}
+
 /** Whose tile it is, small in the corner of its picture: the channel's logo, or its name. */
 function ChannelMark(p: { ch: LiveChannel }): JSX.Element {
   const { logo, name } = p.ch
@@ -1852,6 +1869,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
   const alertsOn = useFlow(c.alerts.on)
   // Sport without a picture in the guide: the clubs or the drivers, or else the sport's own design.
   const on = airingOf(item)
+  const over = useTileFinished(item)
   const bare = on != null && on.image == null ? on : null
   const event = bare != null || (item instanceof ChannelTile && item.now == null) ? tileMatch?.event ?? tileRepeat?.event ?? null : null
   const kind = useMemo(() => (event == null && bare != null ? sportOf(bare) : null), [bare, event])
@@ -1905,7 +1923,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
           </span>
         ) : null}
         <TileEdge />
-        {item.now != null ? <Progress a={item.now} /> : null}
+        {item.now != null && over == null ? <Progress a={item.now} /> : null}
         {tileMatch != null && event != null ? <SportScore m={tileMatch} clock raised /> : tileMatch != null ? (
           <div className={css.bandAt}>
             <MatchBand m={tileMatch} />
@@ -1927,10 +1945,10 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
         ) : (
           <LogoOr logo={a.logo} description={a.channelName} className={css.logoMid} name={<NameInTile name={a.channelName} />} />
         )}
-        <div className={css.topStart}>{live ? <LiveBadge /> : item.missed ? <OverTag text={t('watch_back')} /> : <OverTag text={dayTime(a.start)} />}</div>
+        <div className={css.topStart}>{over != null ? <OverTag text={t('race_done')} /> : live ? <LiveBadge /> : item.missed ? <OverTag text={t('watch_back')} /> : <OverTag text={dayTime(a.start)} />}</div>
         {(img != null || art != null) && logo != null ? <Image src={logo} scale="fit" className={css.logoCorner} /> : null}
         <TileEdge />
-        {live ? <Progress a={a} /> : null}
+        {live && over == null ? <Progress a={a} /> : null}
         {tileMatch != null && event != null ? <SportScore m={tileMatch} clock raised /> : tileMatch != null ? (
           <div className={css.bandAt}>
             <MatchBand m={tileMatch} />
@@ -1966,7 +1984,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
     )
   }
 
-  const { title, line } = tileText(item, tileMatch, tileRepeat)
+  const { title, line } = tileText(item, tileMatch, tileRepeat, over)
 
   return (
     <div className={css.wideColumn}>
@@ -1980,7 +1998,13 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; playing: boolean; 
 }
 
 /** The title under a tile and the line under that; [match] and [repeat]: the match behind the tile (matchOfIn, repeatOfIn). */
-export function tileText(item: Exclude<LiveItem, ShortcutTile>, match: LiveSport.Match | null, repeat: LiveSport.Repeat | null): { title: string; line: string | null } {
+export function tileText(item: Exclude<LiveItem, ShortcutTile>, match: LiveSport.Match | null, repeat: LiveSport.Repeat | null, over: LiveSport.Finished | null = null): { title: string; line: string | null } {
+  if (over != null) {
+    // Over before the guide says so: what comes next takes the place of the league or the programme.
+    const { title } = tileText(item, match, repeat)
+    const name = item instanceof ChannelTile ? item.ch.name : item instanceof ProgrammeTile ? item.ch?.name ?? null : null
+    return { title, line: [name !== title ? name : null, item instanceof ChannelTile ? t('race_done') : null, nextLine(over)].filter((x): x is string => x != null).join(' · ') }
+  }
   if (repeat != null && match == null) return { title: repeat.event.title, line: [repeat.channel.name, t('repeat')].join(' · ') }
   if (match != null && match.event.home != null) {
     const name = item instanceof ChannelTile ? item.ch.name : item instanceof ProgrammeTile ? item.ch?.name ?? item.a.channelName : null

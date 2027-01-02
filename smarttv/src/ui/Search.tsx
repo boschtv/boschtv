@@ -30,6 +30,7 @@ import { Playback } from '../player/Playback'
 import { dayTime, hm } from '../player/Timeline'
 import { ChoiceRow, CORNER, EDGE, Pill, PosterCard, sized, Tile, TileEdge, useContainer, useRingHost } from './Components'
 import { PageTint } from './HeroArt'
+import { nextLine, useFinished } from './Finished'
 import type { Nav } from './Home'
 import { useLiveHits } from './LiveSearch'
 import { panelNote, SidePanel } from './Notifications'
@@ -723,13 +724,15 @@ function AiringTile(p: { hit: Hit; focus?: FocusProps; onClick: () => void }): J
   const ch = p.hit.channel
   const now = Date.now()
   const onNow = a.start <= now && a.stop > now
+  const finished = useFinished(ch.family, a.start, a.stop)
+  const over = onNow ? finished : null
   return (
     <LiveTile
       logo={ch.logo ?? a.logo}
       name={ch.name}
       title={a.title}
-      line={onNow ? t('on_now_until', hm(a.stop)) : dayTime(a.start) + ' · ' + ch.name}
-      progress={onNow ? (now - a.start) / Math.max(a.stop - a.start, 1) : null}
+      line={over != null ? [t('race_done'), nextLine(over)].filter((x) => x != null).join(' · ') : onNow ? t('on_now_until', hm(a.stop)) : dayTime(a.start) + ' · ' + ch.name}
+      progress={onNow && over == null ? (now - a.start) / Math.max(a.stop - a.start, 1) : null}
       focus={p.focus}
       onClick={p.onClick}
     />

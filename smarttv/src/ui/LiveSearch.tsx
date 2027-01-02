@@ -16,6 +16,7 @@ import { orNull } from '../kit/scope'
 import { LiveBadge } from '../player/LiveActivity'
 import { dayTime, hm } from '../player/Timeline'
 import { Tile, useContainer } from './Components'
+import { nextLine, useFinished } from './Finished'
 import { SearchKeyboard } from './Search'
 import { t, type StringKey } from './Texts'
 import css from './LiveSearch.module.css'
@@ -116,8 +117,10 @@ export function AiringHitRow(p: { h: Hit; onClick: () => void; className?: strin
   const a = h.airing
   const now = Date.now()
   const onNow = a.start <= now && a.stop > now
+  const finished = useFinished(h.channel.family, a.start, a.stop)
+  const over = onNow ? finished : null
   const logo = h.channel.logo ?? a.logo
-  const second = [a.subtitle && a.subtitle.trim() !== '' ? a.subtitle : a.episode, h.channel.name].filter((x): x is string => x != null).join(' · ')
+  const second = [a.subtitle && a.subtitle.trim() !== '' ? a.subtitle : a.episode, h.channel.name, over != null ? nextLine(over) : null].filter((x): x is string => x != null).join(' · ')
   return (
     <Tile
       onClick={p.onClick}
@@ -131,8 +134,8 @@ export function AiringHitRow(p: { h: Hit; onClick: () => void; className?: strin
       <div className={css.line}>
         <div className={css.logo}>{logo && logo.trim() !== '' ? <Image src={logo} scale="fit" /> : null}</div>
         <div className={css.when}>
-          {onNow ? <LiveBadge className={css.badge} /> : null}
-          <span className={'text-titleSmall ' + css.oneLine}>{onNow ? hm(a.start) + ' – ' + hm(a.stop) : dayTime(a.start)}</span>
+          {onNow && over == null ? <LiveBadge className={css.badge} /> : null}
+          <span className={'text-titleSmall ' + css.oneLine}>{over != null ? t('race_done') : onNow ? hm(a.start) + ' – ' + hm(a.stop) : dayTime(a.start)}</span>
         </div>
         <div className={css.what}>
           <div className={'text-titleMedium ' + css.oneLine}>{a.title}</div>

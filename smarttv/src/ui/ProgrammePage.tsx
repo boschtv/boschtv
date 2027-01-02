@@ -26,11 +26,12 @@ import { Image } from '../kit/Image'
 import { LazyRow } from '../kit/lazy/LazyList'
 import { Lines } from '../kit/Lines'
 import { orNull } from '../kit/scope'
-import { LiveBadge } from '../player/LiveActivity'
+import { LiveBadge, Tag } from '../player/LiveActivity'
 import { Playback } from '../player/Playback'
 import { dayTime, hm } from '../player/TimelineClock'
 import { AlertBell } from './Alerts'
 import { CORNER, duration, EDGE, IconAction, MainButton, MetaLine, pictureFades, Tile, TileEdge, useContainer, WIDE_W } from './Components'
+import { useFinished } from './Finished'
 import { GuideImage } from './GuideImage'
 import { SportWide } from './SportArt'
 import { format, t, Texts } from './Texts'
@@ -203,6 +204,7 @@ export function ProgrammePage(p: {
   const setShown = ([och, oa]: [LiveChannel, Airing]) => g.show(och, oa)
   const note = noArchive || gone
   const now = Date.now()
+  const finished = useFinished(channel.family, a.start, a.stop)
   const first = useFocusRequester()
   useLaunched(
     async (s) => {
@@ -247,7 +249,7 @@ export function ProgrammePage(p: {
 
       <div className={css.column}>
         <div className={css.eyebrowRow}>
-          {live ? <LiveBadge className={css.gapRight8} /> : null}
+          {live ? finished != null ? <Tag text={t('race_done')} className={css.gapRight8} /> : <LiveBadge className={css.gapRight8} /> : null}
           <span className={'text-labelSmall ' + css.eyebrow}>{(channel.name + ' · ' + dayTime(a.start) + ' – ' + hm(a.stop)).toUpperCase()}</span>
         </div>
         <Lines max={others.length === 0 ? 2 : 1} className={'text-displayMedium wrap ' + css.title} data-testid="programme-title">

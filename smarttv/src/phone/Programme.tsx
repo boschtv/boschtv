@@ -9,6 +9,7 @@ import { useFlow, useScope } from '../kit/hooks'
 import { Playback } from '../player/Playback'
 import { dayTime, hm } from '../player/TimelineClock'
 import { useContainer } from '../ui/Components'
+import { useFinished } from '../ui/Finished'
 import { airingKind, useProgramme } from '../ui/ProgrammePage'
 import { t } from '../ui/Texts'
 import { GuidePicture, LiveBadge } from './Live'
@@ -47,6 +48,7 @@ export function ProgrammePage(p: { ch: LiveChannel; a: Airing; art?: FilmArt | n
     g.match != null ? [MatchAlerts.key(g.match), MatchAlerts.until(g.match)]
     : g.mayBeLive && !g.aired ? [MatchAlerts.key(channel.family, a.start), a.stop + 3 * 3_600_000]
     : null
+  const finished = useFinished(channel.family, a.start, a.stop)
   const bellName = a.title + ' · ' + channel.name + ' · ' + hm(a.start)
   const meta = g.meta.filter((x): x is string => x != null && x.trim() !== '')
 
@@ -63,7 +65,7 @@ export function ProgrammePage(p: { ch: LiveChannel; a: Airing; art?: FilmArt | n
       />
       <div ref={top} className={css.body} data-testid="programme-page">
         <div className={css.eyebrow}>
-          {g.live ? <LiveBadge /> : null}
+          {g.live ? finished != null ? <span className={css.tag}>{t('race_done')}</span> : <LiveBadge /> : null}
           <span>{channel.name + ' · ' + dayTime(a.start) + ' – ' + hm(a.stop)}</span>
         </div>
         <h1 className={css.title} data-testid="programme-title">

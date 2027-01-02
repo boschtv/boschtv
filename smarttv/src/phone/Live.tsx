@@ -12,9 +12,10 @@ import { Playback } from '../player/Playback'
 import { dayTime, hm } from '../player/TimelineClock'
 import { GuideImages } from '../ui/GuideImage'
 import {
-  allSports, ChannelTile, languageName, liveTap, LocalMatches, MatchTile, matchOfIn, ProgrammeTile, repeatOfIn, scoreLine, shortcutOf, ShortcutTile, SportsFan, sportAiring, tileText, useLiveRows, useScoreShown, useTileMenu,
+  allSports, ChannelTile, languageName, liveTap, LocalMatches, MatchTile, matchOfIn, ProgrammeTile, repeatOfIn, scoreLine, shortcutOf, ShortcutTile, SportsFan, sportAiring, tileText, useLiveRows, useScoreShown, useTileFinished, useTileMenu,
   type LiveItem, type LiveRowData, type LiveRows,
 } from '../ui/LiveHome'
+import { nextLine, useFinished } from '../ui/Finished'
 import { KindArt, SportArt, sportLabel, sportOf, SportScore } from '../ui/SportArt'
 import { format, t, Texts } from '../ui/Texts'
 import { Hero, HeroButton, HeroSlide, type HeroPicture } from './Hero'
@@ -208,10 +209,12 @@ function LiveSlide(p: { item: LiveItem; onOpen: (it: LiveItem) => void; onPage: 
   const match = item instanceof MatchTile ? item.m : matchOfIn(matches, item)
   const hideScores = useFlow(Scores.hide)
   const scoresAsked = useFlow(Scores.shown)
+  const finished = useFinished(ch?.family, a?.start, a?.stop)
   if (ch == null) return null
   const chan = ch
   const scoreShown = match != null && Scores.visible(match.event, hideScores, scoresAsked)
   const live = a != null ? a.start <= now && a.stop > now : match != null && match.onAir(now)
+  const over = live && a != null ? finished : null
   const e = match?.event ?? null
   const name =
     e != null && e.home != null && e.away != null ? e.home.name + '  ' + scoreLine(match!, scoreShown) + '  ' + e.away.name
@@ -232,12 +235,12 @@ function LiveSlide(p: { item: LiveItem; onOpen: (it: LiveItem) => void; onPage: 
       name={name}
       eyebrow={
         <>
-          {live ? <LiveBadge /> : null}
+          {over != null ? <span className={css.tag}>{t('race_done')}</span> : live ? <LiveBadge /> : null}
           <span>{[name !== chan.name ? chan.name : null, when].filter((x): x is string => x != null).join(' · ')}</span>
         </>
       }
-      meta={meta.join(' · ')}
-      progress={live && a != null ? done(a, now) : null}
+      meta={over != null ? nextLine(over) ?? '' : meta.join(' · ')}
+      progress={live && over == null && a != null ? done(a, now) : null}
       corner={logo}
       onTap={() => (a != null ? p.onPage(chan, a, art) : p.onOpen(item))}
     >
@@ -303,7 +306,8 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
   const repeat = item instanceof ChannelTile || item instanceof ProgrammeTile ? repeatOfIn(p.repeats, item, null) : null
   const hold = useHold(() => p.onHold(item))
   const now = Date.now()
-  const { title, line } = tileText(item, match, repeat)
+  const over = useTileFinished(item)
+  const { title, line } = tileText(item, match, repeat, over)
   let content: JSX.Element
   if (item instanceof ChannelTile) {
     // What is on now, as the guide pictures it, the channel a small mark on it; without a picture, the logo large.
@@ -327,7 +331,7 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
           </span>
         ) : null}
         <Edge />
-        {item.now != null ? <Progress value={done(item.now, now)} edge /> : null}
+        {item.now != null && over == null ? <Progress value={done(item.now, now)} edge /> : null}
       </>
     )
   } else if (item instanceof ProgrammeTile) {
@@ -339,10 +343,10 @@ function LiveTile(p: { item: Exclude<LiveItem, ShortcutTile>; favorite: boolean;
         {a.image ? <GuidePicture url={a.image} wide width={640} /> : match != null || sportOf(a) != null ? (
           <SportPicture>{match != null ? <SportArt event={match.event} picture={match.picture} /> : <KindArt kind={sportOf(a)!} />}</SportPicture>
         ) : logo != null ? <img className={css.logoMid} src={logo} alt="" loading="lazy" /> : null}
-        <span className={css.tags}>{live ? <LiveBadge /> : <span className={css.tag}>{item.missed ? t('watch_back') : dayTime(a.start)}</span>}</span>
+        <span className={css.tags}>{live && over == null ? <LiveBadge /> : <span className={css.tag}>{over != null ? t('race_done') : item.missed ? t('watch_back') : dayTime(a.start)}</span>}</span>
         {a.image && logo != null ? <img className={css.logoCorner} src={logo} alt="" loading="lazy" /> : null}
         <Edge />
-        {live ? <Progress value={done(a, now)} edge /> : null}
+        {live && over == null ? <Progress value={done(a, now)} edge /> : null}
       </>
     )
   } else {

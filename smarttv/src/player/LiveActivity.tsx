@@ -56,6 +56,7 @@ import { ALERT_LINE_MS, AlertBell, alertText } from '../ui/Alerts'
 import { AlertCard, AlertLine } from '../ui/AlertCard'
 import { cameraIcon, cameraTitle, CamerasPanel, DriverPhoto, spotLine } from '../ui/Cameras'
 import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
+import { useFinished } from '../ui/Finished'
 import { GuideImage } from '../ui/GuideImage'
 import { languageName, scoreLine, useScoreShown } from '../ui/LiveHome'
 import { MatchPanel, momentText } from '../ui/MatchStats'
@@ -1993,6 +1994,8 @@ function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null; rac
   const m = match !== null && LiveSport.hasStats(match.event) && match.event.state !== EventState.PRE ? match : null
   const now = programmes[0]
   const next = programmes[1]
+  // The guide still has it on, the match or session is over.
+  const over = useFinished(ch.family, now?.start, now?.stop)
   let line: ReactNode = null
   if (replay !== null) line = <div className={'text-titleLarge ' + css.oneLine}>{t('from_start_banner', hm(replay.start), replay.title)}</div>
   else if (behind) {
@@ -2029,6 +2032,7 @@ function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null; rac
           {versions.length > 1 && version !== null ? <Tag text={version.label} className={css.nameItem} /> : null}
           {favorites.has(ch.family) ? <SymIcon sym="Star" filled size={20} className={css.nameItem + ' ' + css.accent} /> : null}
           {replay === null && repeatAt !== null && repeatAt === now?.start ? <Tag text={t('repeat')} className={css.nameItem} /> : null}
+          {replay === null && !behind && over !== null ? <Tag text={t('race_done')} className={css.nameItem} /> : null}
         </div>
         {camera !== null ? <div className={'text-titleLarge ' + css.oneLine + ' ' + css.soft}>{[spotLine(race, spot), camera.team?.title].filter((it) => !!it).join('  ·  ')}</div> : null}
         {line}
