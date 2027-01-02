@@ -7,6 +7,7 @@ import { ActivityHost, activities, startActivity } from './kit/activity'
 import { focusEngine } from './kit/focus/engine'
 import { FocusRoot } from './kit/focus/react'
 import { setKeyMap } from './kit/keys'
+import { starter } from './kit/ownFile'
 import { orDefault } from './kit/scope'
 import { fitStage } from './kit/stage'
 import { loadTextFonts } from './kit/text'
@@ -65,6 +66,10 @@ async function main(): Promise<void> {
     } else App.container.household.rested()
   })
   startActivity(MainActivity, {})
+  // Samsung: tells the starter that this version works, or it goes back to the one before (src/boot/boot.ts).
+  // React takes everything off the stage when a screen breaks.
+  const s = starter()
+  if (s) setTimeout(() => (stage.childElementCount > 0 ? s.opened() : s.failed()), 4000)
 }
 
 /** The font families of the type scale and the body (14sp, 400), with the symbols at those sizes. */
@@ -76,4 +81,8 @@ function firstFonts(): string[] {
     .concat(sizes.map((px) => 'Symbols Z' + px))
 }
 
-void main()
+main().catch((e: unknown) => {
+  const s = starter()
+  if (s) s.failed()
+  throw e
+})

@@ -28,6 +28,18 @@ scripts/stop-simulator.sh
 - Port 9433 is used for the simulator inspector because 9333 belongs to the webOS flow.
 - Node needs `export NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem` on this Mac for any network use; the scripts set it.
 
+## How the app keeps itself up to date
+
+A Samsung TV installs only a package its owner signed for it, so the package stays and the app keeps newer versions itself:
+
+- `index.html` of the package loads only `files.js` (what is in the package, with sha256) and `boot.js`, the starter (`src/boot/`). The starter opens the newest version that works: a downloaded one (IndexedDB `boschtv-versions`, opened as `blob:` scripts, fonts and pictures) or the one in the package. `scripts/tizen-versions.mjs` makes both files during `npm run build -- tizen`.
+- A minute after the app opened, and every six hours, `src/platform/tizenUpdate.ts` reads `https://boschtv.github.io/boschtv/samsung/update.json` and downloads what this TV does not have, checked by sha256. It opens at the next start.
+- The website gets those files from `boschtv-samsung-update.zip` of the release that `docs/install/lg.json` names (`.github/workflows/website.yml`).
+- A version that does not say that it opened is tried three times, or given up after a minute when it hangs; then the one before it is back, and the app waits for the next release (`src/boot/versions.ts`).
+- Changes to `config.xml`, the icon or `src/boot/` reach a TV only with a new package. When a version needs such a change, raise `BOOT` in `src/boot/versions.ts`: TVs with an older package then ask for it to be installed by hand.
+
+Tried in desktop Chrome, in Chromium 63 and 85 (`tools/engines`, from `file://`) and in the simulator (2027-01-02). `e2e/samsung-update.spec.ts` goes through it with the built app. **Not on a real Samsung TV yet.**
+
 ## How provider calls are made
 
 The shell (`src/platform/tizen.ts`) tries the direct call first. If it fails the way a blocked cross-origin call fails (a `TypeError` while the TV is online), a **GET** goes through the TV's **Download API** and the shell remembers, per host, to keep doing so for the session. The Download API fetches with the platform's own HTTP client, so it has no CORS rule. It needs the privilege `http://tizen.org/privilege/download`, which Samsung lists as public level (docs: https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/download-api.html), and the two public file privileges to read the file back (`filesystem.read`, `filesystem.write`); all three are in `config.xml.template`. The shell starts the download into `downloads`, opens the file when it completes, reads it as UTF-8 text, deletes it, and hands the text back as a normal `Response` (status 200). A failed download becomes the original `TypeError`.

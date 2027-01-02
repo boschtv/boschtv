@@ -100,10 +100,15 @@ as described there.
 
 ### Updates, the easy way
 
-BoschTV tells you when there is a new version ("BoschTV x is here" when you open it, and a dot on
-Settings). It cannot install it itself: a Samsung TV only takes a package signed for it by you.
+BoschTV keeps itself up to date. It downloads a new version while you use it, and the next time you open
+BoschTV you have it. Want it right away? Open Settings, **Check for updates**, and then **Restart BoschTV now**.
+If a new version does not open properly on your TV, BoschTV goes back to the one before it by itself.
 
-To install it, download `boschtv-samsung.wgt` again (the link always gives the newest version) and install it with
+Only now and then a new version has to be installed by hand. BoschTV then says so ("BoschTV x is here" when you
+open it). An older BoschTV that does not keep itself up to date yet says the same: install the new one once, and from
+then on it does.
+
+To install by hand, download `boschtv-samsung.wgt` again (the link always gives the newest version) and install it with
 Apps2Samsung the same way. No new sign-in is needed.
 
 ### What can go wrong
@@ -342,8 +347,8 @@ What can go wrong:
 
 ## Update
 
-There is no automatic update on Samsung. The easy way: see "Updates, the easy way" above. The
-command-line way:
+BoschTV keeps itself up to date; see "Updates, the easy way" above. When it asks you to install a new version
+by hand, this is the command-line way:
 
 1. Get the newer file and sign it again (Part 4), with the **same** profile: download
    `boschtv-samsung.wgt` again (way A; the link always gives the newest release) and sign it, or

@@ -7,6 +7,8 @@
 //                                   (platforms/desktop/scripts/package.mjs; needs `npm ci` there)
 //   npm run package -- release    all of them, as the files a release carries, in dist/release/:
 //                                   boschtv-lg.ipk, boschtv-samsung.wgt (not signed), boschtv-vidaa.zip,
+//                                   boschtv-samsung-update.zip (the same Samsung app as files for the website,
+//                                   where installed Samsung apps get their updates),
 //                                   and the desktop apps (DESKTOP below; they are made on a Mac only:
 //                                   add --no-desktop to leave them out, as CI's Linux job does)
 //   add --no-build to wrap the dist/<platform> that is already there
@@ -24,6 +26,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeUpdate } from './tizen-versions.mjs'
 
 // Node on a Mac needs it for any HTTPS use (the tools may fetch).
 if (!process.env.NODE_EXTRA_CA_CERTS && existsSync('/etc/ssl/cert.pem')) process.env.NODE_EXTRA_CA_CERTS = '/etc/ssl/cert.pem'
@@ -176,6 +179,9 @@ if (what === 'release') {
   rmSync(release, { recursive: true, force: true })
   mkdirSync(release, { recursive: true })
   for (const [platform, name] of files) copyFileSync(pack(platform, platform === 'tizen'), join(release, name))
+  writeUpdate(join(out, 'tizen'), join(out, 'samsung-update'))
+  run('zip', ['-qrX', join(release, 'boschtv-samsung-update.zip'), '.'], { cwd: join(out, 'samsung-update') })
+  files.push([null, 'boschtv-samsung-update.zip'])
   if (withDesktop) {
     const desktop = pack('desktop', false)
     for (const name of DESKTOP) copyFileSync(join(desktop, name), join(release, name))

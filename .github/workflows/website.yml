@@ -2,6 +2,7 @@
 # The site carries docs/install/lg.json too, the list LG's Homebrew Channel reads: people type its address with a TV
 # remote, and https://boschtv.github.io/boschtv/lg.json is a lot shorter than the raw file's. A deploy replaces
 # everything, so the two always go together. A release PR that brings a new lg.json also brings the new version number.
+# And it carries samsung/, the files the Samsung app updates itself with: taken from the release lg.json names.
 # The raw address keeps working (the app itself and TVs that added it before read that one).
 name: Website
 
@@ -31,6 +32,18 @@ jobs:
       - uses: actions/checkout@v7
       - run: npm ci
       - run: npm test
+      # A release from before the Samsung app updated itself has no such file (404). Anything else that goes wrong
+      # stops here: publishing without it would take the newest version away from the TVs.
+      - if: github.event_name != 'pull_request'
+        name: The newest version for Samsung TVs
+        run: |
+          version=$(jq -er '.packages[0].manifest.version' ../docs/install/lg.json)
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/boschtv-samsung-update.zip"
+          status=$(curl -sSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/samsung.zip" -w '%{http_code}' "$url" || true)
+          if [ "$status" = 404 ]; then echo "$version has no files for Samsung TVs."; exit 0; fi
+          [ "$status" = 200 ] || { echo "$url: HTTP $status"; exit 1; }
+          unzip -q "$RUNNER_TEMP/samsung.zip" -d dist/samsung
+          jq -e --arg v "$version" '.versionName == $v' dist/samsung/update.json
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:

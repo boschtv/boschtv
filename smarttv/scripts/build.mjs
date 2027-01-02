@@ -8,7 +8,9 @@
 
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { prepare } from './tizen-versions.mjs'
 
 const here = fileURLToPath(new URL('..', import.meta.url))
 const ALL = ['web', 'webos', 'tizen', 'vidaa', 'desktop', 'phone']
@@ -67,4 +69,6 @@ for (const platform of platforms) {
     console.error(`${out}/index.html still has a module script: it will not load from file://`)
     process.exit(1)
   }
+  // The Samsung app starts with a small script that opens the newest version it has.
+  if (platform === 'tizen') await prepare(resolve(here, out))
 }

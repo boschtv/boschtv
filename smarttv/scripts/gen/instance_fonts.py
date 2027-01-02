@@ -10,5 +10,6 @@ for w in weights:
     inst.flavor = "woff2"
     # Same bytes every run: no timestamps.
     inst["head"].modified = inst["head"].created
+    inst.recalcTimestamp = False  # fontTools puts the time of saving in it otherwise
     inst.save(f"{out}/geist-{w}.woff2")
     print(f"geist-{w}.woff2")

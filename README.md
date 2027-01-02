@@ -99,7 +99,7 @@ About 30 minutes the first time, with clicks only. For TVs from 2019 on.
 Apps2Samsung is a community program, not Samsung's. The way with Samsung's own
 Tizen Studio is in the full guide. Samsung's own FAQ says apps installed this way are removed when the TV is
 switched off; if that happens, install again with Apps2Samsung (a minute, once the certificate exists).
-Updates: BoschTV says when a new version is out; download the file again and install it the same way. Every step, and what can go wrong:
+Updates: BoschTV keeps itself up to date. Only when it says that a new version has to be installed, download the file again and install it the same way. Every step, and what can go wrong:
 [docs/install/samsung.md](docs/install/samsung.md).
 
 ### VIDAA (Hisense, some Toshiba and Sharp)
