@@ -55,7 +55,8 @@ function container() {
       serverZone: async () => 'UTC',
     },
     epg: { upcoming: async () => programmes },
-    library: { favoriteChannelIds: () => new MutableStateFlow<ReadonlySet<number>>(new Set([3])) },
+    library: { favoriteChannelIds: () => new MutableStateFlow<ReadonlySet<number>>(new Set([3])), playedLive: async () => {} },
+    scope: { launch: (block: () => unknown) => void block() },
     user: { live: () => ({ watch: async () => null, saveWatch: async (h: unknown) => void saved.push(h) }) },
     profiles: { id: async () => 1 },
     liveLibrary: { changed: () => {} },
@@ -141,7 +142,7 @@ describe('LiveSession', () => {
     expect(session.state.version.value?.copy.id).toBe(2) // after that the next version
     expect(session.state.hint.value).toBe(t('version_moved', 'HD'))
     await run(900)
-    expect(opened()[3]).toBe(`${HOST}/live/u/pw/2.m3u8`)
+    expect(opened()[3]).toBe(`${HOST}/live/u/pw/2.ts`) // and every version starts on the best container
     for (let i = 1; i <= 6; i++) {
       engine.fail(network)
       await run(8000)
@@ -538,6 +539,123 @@ describe('LiveSession', () => {
     session.attach(host)
     await run(400)
     expect(session.state.version.value?.copy.id).toBe(1)
+  })
+
+  const last = () => opened()[opened().length - 1]
+  const MIN = 60_000
+  /** Watches until [url] is opened, at most [minutes]. */
+  const until = async (url: string, minutes: number) => {
+    for (let s = 0; s < minutes * 60 && last() !== url; s++) await run(1000)
+    expect(last()).toBe(url)
+  }
+
+  it('aLighterVersionIsLeftForTheBestAgainWhileWatching', async () => {
+    await movesDown()
+    await run(9 * MIN)
+    expect(last()).toContain('/2.')
+    await until(`${HOST}/live/u/pw/1.ts`, 2)
+    expect(session.state.version.value?.copy.id).toBe(1)
+    engine.state('ready')
+    const asked = opened().length
+    await run(120 * MIN)
+    expect(opened().length).toBe(asked) // on the best: nothing more to try
+  })
+
+  it('aBestThatStillFailsIsLeftAtOnceAndTriedLessAndLess', async () => {
+    await movesDown()
+    const asked = opened().length
+    const at: number[] = []
+    const from = Date.now()
+    for (let i = 0; i < 240 * 6; i++) {
+      const before = opened().length
+      await run(10_000)
+      if (opened().length > before && last()?.includes('/1.')) {
+        at.push(Math.round((Date.now() - from) / MIN))
+        engine.fail(network)
+        await run(1000)
+        expect(last()).toBe(`${HOST}/live/u/pw/2.ts`)
+        engine.state('ready')
+      }
+    }
+    expect(at.length).toBe(3)
+    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(20)
+    expect(at[2]! - at[1]!).toBeGreaterThanOrEqual(40)
+    expect(opened().length - asked).toBe(6)
+    expect(session.state.version.value?.copy.id).toBe(2)
+  })
+
+  it('aBestThatStaysSilentIsLeftAfterAFewSeconds', async () => {
+    await movesDown()
+    await until(`${HOST}/live/u/pw/1.ts`, 11)
+    engine.state('buffering')
+    await run(8000)
+    expect(last()).toBe(`${HOST}/live/u/pw/2.ts`)
+  })
+
+  it('aReplayStartedWhileTheBestIsTriedStaysAReplay', async () => {
+    await movesDown()
+    await until(`${HOST}/live/u/pw/1.ts`, 11)
+    const now = Date.now()
+    session.replay(A, { id: 1, channel: 'a', start: now - 7_200_000, stop: now - 3_600_000, title: 'x' } as unknown as ProgrammeEntity)
+    await run(500)
+    const asked = opened().length
+    engine.fail(network)
+    await run(3000)
+    expect(opened().slice(asked).every((it) => !it.includes('/live/'))).toBe(true)
+  })
+
+  it('thePreviewOnThePageDoesNotTryTheBestAgain', async () => {
+    await movesDown()
+    session.attach('page', false)
+    session.detach(host)
+    await run(60 * MIN)
+    expect(last()).toContain('/2.')
+  })
+
+  /** The stream in MPEG-TS fails twice, the other container plays. */
+  const fallsToHls = async () => {
+    engine.fail(network)
+    await run(900)
+    engine.fail(network)
+    await run(1800)
+    expect(last()).toMatch(/\.m3u8$/)
+    engine.state('ready')
+  }
+
+  it('theOtherContainerIsForThatChannelOnly', async () => {
+    engine.state('ready') // this line plays MPEG-TS
+    await run(11_000)
+    await fallsToHls()
+    session.tune(B, true)
+    await run(100)
+    expect(last()).toBe(`${HOST}/live/u/pw/3.ts`)
+  })
+
+  it('theOtherContainerIsLeftAgainWhileWatching', async () => {
+    engine.state('ready')
+    await run(11_000)
+    await fallsToHls()
+    await run(9 * MIN)
+    expect(last()).toBe(`${HOST}/live/u/pw/1.m3u8`)
+    await until(`${HOST}/live/u/pw/1.ts`, 2)
+    engine.state('ready')
+    const asked = opened().length
+    await run(60 * MIN)
+    expect(opened().length).toBe(asked)
+  })
+
+  it('aLineWithoutMpegTsKeepsTheOtherContainerAndIsNotInterrupted', async () => {
+    await fallsToHls()
+    session.tune(B, true)
+    await run(100)
+    expect(last()).toBe(`${HOST}/live/u/pw/3.m3u8`)
+    engine.state('ready')
+    const asked = opened().length
+    await run(60 * MIN)
+    expect(opened().length).toBe(asked)
+    session.tune(A, true) // now and then a channel finds out whether it has come back
+    await run(100)
+    expect(last()).toMatch(/\.ts$/)
   })
 
   it('aVersionTheViewerPickedStays', async () => {

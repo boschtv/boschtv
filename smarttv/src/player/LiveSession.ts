@@ -12,6 +12,7 @@
  *  - [close] is new: the app keeps one session for good, as Android does; a test or a bench ends its own.
  */
 import type { AppContainer } from '../App'
+import { Containers } from '../core/Containers'
 import { ISO3, LOCALES } from '../core/LocaleData'
 import { defaultLocale } from '../core/Language'
 import { KEnum } from '../core/Kt'
@@ -83,6 +84,14 @@ const DOWN_WAIT_MS = 20_000
 const REFUSALS = 5
 /** Opened again this long after the app moved to a lighter version by itself, a channel starts on its sharpest one again. */
 const SHARP_AGAIN_MS = 120_000
+/**
+ * Minutes on something less than the best (a lighter version, the other container) before the best is tried again
+ * while watching. Each try that fails stops the picture for a moment, so the next one waits longer, and after the
+ * last the channel has to be opened again.
+ */
+const BEST_AGAIN_MIN = [10, 20, 40]
+/** The best that gives no picture within this many seconds is left again. */
+const BEST_WAIT_S = 6
 
 /**
  * How far the picture runs behind ESPN's clock: ESPN gives the moment a goal fell, the TV shows it later
@@ -192,8 +201,12 @@ export class LiveSession {
   private movedAt = 0
   private tried = new Set<number>()
   private ext = 'ts'
-  /** The container a picture last came in on this line: the other one may be refused for every channel. */
-  private works: string | null = null
+  private readonly containers = new Containers()
+  /** What played before the best was tried again, until that has proven itself: the way back. */
+  private before: { version: ChannelVersion | null; container: string } | null = null
+  /** When the best is tried again (0: what plays is the best), and how often it was on this channel. */
+  private bestAt = 0
+  private bestTries = 0
   /** The container the player has open now: [ext] may already be the one to try next. */
   private container = 'ts'
   private shiftStart: number | null = null
@@ -273,7 +286,9 @@ export class LiveSession {
           if (state.replay.value === null && this.shiftStart === null) {
             // It came after all, while the next try was waiting: that one is off.
             this.retryJob?.cancel()
-            this.works = this.ext = this.container
+            this.ext = this.container
+            const ch = state.current.value
+            if (ch !== null) this.containers.played(this.container, ch.family, Date.now())
           }
           state.opened.value = state.opened.value + 1
         }
@@ -332,7 +347,10 @@ export class LiveSession {
     if (first && this.made !== null && idle(this.made) && ch !== null && this.state.replay.value === null) {
       this.attempt = 0
       if (this.movedAt !== 0) this.tune(ch, true, null, this.state.broadcast.value)
-      else this.launch(() => this.open(ch))
+      else {
+        this.ext = this.containers.first(Date.now())
+        this.launch(() => this.open(ch))
+      }
     }
   }
 
@@ -348,6 +366,7 @@ export class LiveSession {
       this.others?.leave()
       this.tuneJob?.cancel()
       this.retryJob?.cancel()
+      this.before = null
       this.made?.stop() // closes the connection; pausing would keep the stream slot occupied
     }, 0)
   }
@@ -373,8 +392,7 @@ export class LiveSession {
     const c = this.c
     const state = this.state
     const snap = await c.live.snapshot()
-    this.ext = await c.prefs.liveExt()
-    this.works = null
+    this.containers.begin(await c.prefs.liveExt())
     const [lastId, lastGroup] = await c.prefs.lastChannel()
     const wanted = channelId !== null ? snap.of(channelId) : null
     const lastFamily = await c.prefs.lastFamily()
@@ -446,15 +464,18 @@ export class LiveSession {
       this.stalls = []
       this.movedAt = 0
       this.wasReady = false
+      this.bestTries = 0
     }
+    this.bestAt = 0
     this.tuneJob?.cancel()
     this.retryJob?.cancel()
+    this.before = null
     this.tuneJob = this.launch(async (s) => {
       const main = broadcast ?? (await s.guard(c.live.broadcastOf(ch)))
       state.broadcast.value = main
       if (!immediate) await s.delay(280)
       this.attempt = 0
-      if (this.works !== null) this.ext = this.works
+      this.ext = this.containers.first(Date.now())
       const versions = await s.guard(c.live.versions(ch))
       state.versions.value = c.live.offered(ch)
       state.version.value = version ?? firstOrNull(versions, (it) => !this.tried.has(it.copy.id)) ?? firstOrNull(versions)
@@ -525,6 +546,10 @@ export class LiveSession {
     if (cur === null) return
     if (!this.shown || state.replay.value !== null || this.tried.has(cur.copy.id)) return
     this.tried.add(cur.copy.id)
+    if (this.backToBefore(ch)) {
+      this.bestTries = BEST_AGAIN_MIN.length // this box will not play it later either
+      return
+    }
     const next = firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id))
     if (next === null) return this.retry()
     // eslint-disable-next-line no-console
@@ -544,10 +569,11 @@ export class LiveSession {
     const ch = state.current.value
     if (!refuses(e) || ch === null || state.replay.value !== null || state.behind.value) return this.retry()
     if (!this.shown || state.elsewhere.value !== null || this.others?.yielded) return
+    if (this.backToBefore(ch)) return
     this.refusals++
-    if (this.refusals === 2) this.ext = this.ext === 'm3u8' ? 'ts' : 'm3u8'
+    if (this.refusals === 2) this.ext = Containers.other(this.ext)
     if (this.refusals >= 3) {
-      if (this.works !== null) this.ext = this.works
+      this.ext = this.containers.first(Date.now())
       const v = state.version.value
       if (v !== null) this.tried.add(v.copy.id)
       const next = this.refusals < REFUSALS ? firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id)) : null
@@ -597,10 +623,11 @@ export class LiveSession {
       })
       return
     }
+    if (this.backToBefore(ch)) return
     this.attempt++
-    if (this.attempt === 2) this.ext = this.ext === 'm3u8' ? 'ts' : 'm3u8'
+    if (this.attempt === 2) this.ext = Containers.other(this.ext)
     if (this.attempt >= 3) {
-      if (this.works !== null) this.ext = this.works // the other container was no better
+      this.ext = this.containers.first(Date.now()) // the other container was no better
       const v = state.version.value
       if (v !== null) this.tried.add(v.copy.id)
       const next = firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id))
@@ -630,6 +657,11 @@ export class LiveSession {
     const cur = state.version.value
     if (cur === null) return
     if (this.stalls.length < 3 || state.behind.value || state.replay.value !== null) return
+    const playing = state.current.value
+    if (playing !== null && this.backToBefore(playing)) {
+      this.stalls = []
+      return
+    }
     const lighter =
       maxByOrNull(
         state.versions.value.filter((it) => it.tier < cur.tier && !this.tried.has(it.copy.id)),
@@ -646,6 +678,72 @@ export class LiveSession {
       this.attempt = 0
       this.launch(() => this.open(ch))
     }
+  }
+
+  /* ---------- back to the best ---------- */
+
+  /** The app plays less than the best by itself: a lighter version, or the other container where the line's own works. */
+  private lowered(): boolean {
+    return this.movedAt !== 0 || (this.container !== this.containers.preferred && this.containers.plays)
+  }
+
+  /**
+   * Once a second. What the app moved to by itself is for the moment, not for the evening: after a while the best
+   * is tried again. Only in full screen with the picture playing well at the live moment; there is one stream, so
+   * the picture stands still until the best comes in.
+   */
+  private async backToBest(): Promise<void> {
+    const state = this.state
+    if (this.before !== null) return
+    if (!this.lowered()) {
+      this.bestAt = 0
+      return
+    }
+    const now = Date.now()
+    if (this.bestAt === 0) {
+      const wait = BEST_AGAIN_MIN[this.bestTries]
+      if (wait !== undefined) this.bestAt = now + wait * 60_000
+      return
+    }
+    const ready = () => this.before === null && !state.behind.value && !state.paused.value && state.replay.value === null
+    if (now < this.bestAt || this.steadyFor < STEADY_S || !this.counted || !ready()) return
+    if (state.elsewhere.value !== null || this.others?.yielded || this.tuneJob?.isActive || this.retryJob?.isActive) return
+    const ch = state.current.value
+    if (ch === null) return
+    const best = firstOrNull(await this.c.live.versions(ch))
+    if (best === null || !this.scope.active || state.current.value?.family !== ch.family || !ready() || this.tuneJob?.isActive) return
+    if (best.copy.id === state.version.value?.copy.id && this.container === this.containers.preferred) {
+      this.movedAt = 0 // it plays already
+      return
+    }
+    // eslint-disable-next-line no-console
+    console.info(`live: trying ${best.label} (${this.containers.preferred}) again`)
+    this.before = { version: state.version.value, container: this.container }
+    this.bestTries++
+    this.bestAt = 0
+    this.tried.delete(best.copy.id)
+    this.stalls = []
+    this.wasReady = false
+    this.steadyFor = 0
+    this.attempt = 0
+    this.refusals = 0
+    state.version.value = best
+    this.ext = this.containers.preferred
+    this.open(ch)
+  }
+
+  /** The best did not come: what played before it, at once. False when nothing was being tried. */
+  private backToBefore(ch: LiveChannel): boolean {
+    const before = this.before
+    if (before === null) return false
+    this.before = null
+    const v = this.state.version.value
+    if (v !== null && v.copy.id !== before.version?.copy.id) this.tried.add(v.copy.id)
+    this.state.version.value = before.version
+    this.ext = before.container
+    if (this.movedAt !== 0) this.movedAt = Date.now()
+    this.openIn(ch, 900)
+    return true
   }
 
   /* ---------- pause, rewind, from the start ---------- */
@@ -680,7 +778,10 @@ export class LiveSession {
   /** Back to the live moment of the current channel. */
   goLive(): void {
     const ch = this.state.current.value
-    if (ch !== null) this.tune(ch, true, this.state.version.value)
+    if (ch === null) return
+    // The stream opens again anyway: on the best, when the app left that a while ago.
+    const lighter = this.movedAt !== 0 && Date.now() - this.movedAt > SHARP_AGAIN_MS
+    this.tune(ch, true, lighter ? null : this.state.version.value)
   }
 
   pause(): void {
@@ -728,6 +829,7 @@ export class LiveSession {
     state.started.value = false
     this.tuneJob?.cancel()
     this.retryJob?.cancel()
+    this.before = null
     this.tuneJob = this.launch(async (s) => {
       const v = state.version.value
       if (state.versions.value.length === 0 || v === null || !ch.has(v.copy.id)) {
@@ -766,6 +868,7 @@ export class LiveSession {
     const copy = (playing && playing.archive ? playing : null) ?? firstOrNull(ch.copies, (it) => it.archive) ?? ch.main
     this.tuneJob?.cancel()
     this.retryJob?.cancel()
+    this.before = null
     this.tuneJob = this.launch(async (s) => {
       const zone = await s.guard(c.prefs.serverZone())
       const player = this.player
@@ -875,6 +978,7 @@ export class LiveSession {
         back = ch === null ? null : this.sameAgain(ch)
         this.tuneJob?.cancel()
         this.retryJob?.cancel()
+        this.before = null
         this.attempt = 0
         this.state.problem.value = null
         this.state.started.value = false
@@ -947,6 +1051,7 @@ export class LiveSession {
     this.held = this.sameAgain(ch)
     this.tuneJob?.cancel()
     this.retryJob?.cancel()
+    this.before = null
     p.stop()
   }
 
@@ -1065,7 +1170,7 @@ export class LiveSession {
       p.playbackState.value === 'buffering' && p.playWhenReady && !this.state.paused.value && !(this.tuneJob?.isActive ?? false) && !arriving
     this.stuckFor = loading ? this.stuckFor + 1 : 0
     // A channel that is starting, also again, gets the longer wait.
-    if (this.stuckFor < (this.wasReady && this.state.started.value ? 4 : 15)) return
+    if (this.stuckFor < (this.wasReady && this.state.started.value ? 4 : this.before !== null ? BEST_WAIT_S : 15)) return
     this.stuckFor = 0
     this.wasReady = false // a stream that stays stuck after this gets the longer wait, not a reopen every 4 s
     const ch = this.state.current.value
@@ -1093,6 +1198,13 @@ export class LiveSession {
     if (!p.playWhenReady || ++this.steadyFor !== STEADY_S) return
     this.attempt = 0
     this.refusals = 0
+    if (this.before !== null && this.state.replay.value === null && !this.state.behind.value) {
+      // The best plays again.
+      this.before = null
+      this.movedAt = 0
+      this.tried.clear()
+      this.state.hint.value = null
+    }
     if (this.state.replay.value === null) this.state.problem.value = null
   }
 
@@ -1120,6 +1232,7 @@ export class LiveSession {
     this.readStats()
     this.unstick()
     this.steady()
+    this.launch(() => this.backToBest())
     // What is on changed (the next programme began): the banner and the page follow.
     const now = state.programmes.value[0]
     const ch = state.current.value
@@ -1310,6 +1423,7 @@ export class LiveSession {
     this.scope.cancel()
     this.tuneJob?.cancel()
     this.retryJob?.cancel()
+    this.before = null
     if (this.counted) {
       this.counted = false
       Watching.stopped()
