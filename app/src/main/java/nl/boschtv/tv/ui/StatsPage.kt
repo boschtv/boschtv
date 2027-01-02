@@ -24,11 +24,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import nl.boschtv.tv.R
@@ -158,9 +161,11 @@ private fun Columns(title: String, bars: List<Pair<String, Long>>, modifier: Mod
 private fun Lines(title: String, rows: List<Pair<String, Long>>, modifier: Modifier) = Card(modifier, 6.dp) {
     Title(title)
     val most = rows.maxOf { it.second }.coerceAtLeast(1)
+    // As wide on every line, for the longest time in any language: the bars then have the same room and compare.
+    val amount = with(LocalDensity.current) { 92.sp.toDp() }
     for ((name, minutes) in rows) Row(verticalAlignment = Alignment.CenterVertically) {
         Text(name, style = MaterialTheme.typography.bodyMedium, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(104.dp).padding(end = 8.dp))
         Box(Modifier.weight(1f)) { Box(Modifier.fillMaxWidth((minutes.toFloat() / most).coerceAtLeast(0.02f)).height(10.dp).background(if (minutes == most) Ink.AccentSoft else Ink.Accent, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))) }
-        Text(howLong(minutes), style = NoteStyle, color = Ink.Muted, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+        Text(howLong(minutes), style = NoteStyle, color = Ink.Muted, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(amount).padding(start = 8.dp))
     }
 }
