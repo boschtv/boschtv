@@ -181,6 +181,22 @@
   color: var(--ink-muted);
 }
 
+/* The button to look in every language, and what it found. */
+.everywhere {
+  display: flex;
+  align-items: center;
+  padding-top: 8dp;
+}
+
+.noneElsewhere {
+  margin-left: 16dp;
+  color: var(--ink-muted);
+}
+
+.elsewhere {
+  padding-top: 8dp;
+}
+
 .why {
   color: var(--ink-soft);
 }

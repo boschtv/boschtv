@@ -538,8 +538,8 @@
     <plurals name="in_n_days"><item quantity="one">In %d day</item><item quantity="other">In %d days</item></plurals>
     <string name="episode_came_out">It came out on %1$s, but your provider does not have it yet.</string>
     <string name="go_to_series">Go to the series</string>
-    <string name="row_film_series">Film series</string>
-    <string name="kind_film_series">Film series</string>
+    <string name="row_film_series">Movie collections</string>
+    <string name="kind_film_series">Movie collection</string>
     <string name="clubs">Your sports</string>
     <string name="clubs_detail">Live TV shows what you choose. Everything else is under All sports.</string>
     <string name="clubs_choose">Follow a club or driver</string>
@@ -910,6 +910,9 @@
     <string name="clear_filters">Clear filters</string>
     <string name="nothing_all">Nothing matches all of this.</string>
     <string name="only_drop">Only drop %1$s</string>
+    <string name="search_all_languages">Search all languages</string>
+    <string name="in_other_languages">In other languages</string>
+    <string name="nothing_other_languages">Nothing in other languages either.</string>
     <string name="without_filters">Without the filters</string>
     <string name="years_range">%1$d to %2$d</string>
     <string name="years_1900s">1900s</string>

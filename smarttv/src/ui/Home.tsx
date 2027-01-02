@@ -9,7 +9,7 @@ import { TitleQuery, type Card } from '../data/Catalog'
 import type { Airing } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import { inProgress, kindLabel } from '../data/Library'
-import { CALENDAR_ROW, withoutTaken, type HomeRow } from '../data/Recommender'
+import { CALENDAR_ROW, FILM_SERIES, withoutTaken, type HomeRow } from '../data/Recommender'
 import { SeriesList } from '../data/SeriesList'
 import { afterStep } from '../kit/afterStep'
 import { Crossfade } from '../kit/anim'
@@ -299,7 +299,12 @@ export const HomeScreen = memo(function HomeScreen(p: {
       }
       const built = await s.guard(c.recommender.home(kind, service?.bit ?? 0, kids, new Date(), early))
       const was = lastId[0]
-      setSt((o) => (o.page === page ? { ...o, rows: built, fresh: true } : o))
+      // The row the remote is in stays where it is; a film series elsewhere moves on to the film you are at now.
+      setSt((o) => {
+        if (o.page !== page) return o
+        const held = o.rows?.find((r) => r.id === o.lastRow)
+        return { ...o, rows: held ? built.map((r) => (r.id === held.id ? r.copy({ start: held.start }) : r)) : built, fresh: true }
+      })
       c.homeRows.set(name, built)
       await s.guard(c.homeCache.save(name, built))
       WarmPages.start(c, kids)
@@ -344,7 +349,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
     // The rows next to it first. The ones after that only when nothing nearer waits, so there can be more of them.
     for (const d of ROWS_AHEAD) {
       const r = l[i + d]
-      if (r) warmRow(r, widen, rowAt.get(r.id) ?? 0, Math.abs(d) === 1 ? Ahead.Near : Ahead.Far)
+      if (r) warmRow(r, widen, rowAt.get(r.id) ?? r.start, Math.abs(d) === 1 ? Ahead.Near : Ahead.Far)
     }
   }, [rows, lastRow]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -394,7 +399,7 @@ export const HomeScreen = memo(function HomeScreen(p: {
               className={css.fill}
               state={listState}
               count={list.length}
-              itemKey={(i) => list[i].id}
+              itemKey={(i) => (list[i].start > 0 ? list[i].id + '@' + list[i].start : list[i].id)}
               itemSize={(i) => rowHeight(list[i])}
               focus={enter}
               contentPadding={{ bottom: RAILS_H - 60 }}
@@ -489,6 +494,8 @@ const HomeRowItem = memo(function HomeRowItem(p: {
       restore={p.restore}
       onFocusId={(id) => p.onFocusId(row, id)}
       serviceLogo={p.serviceLogo}
+      start={row.start}
+      ends={row.id.startsWith(FILM_SERIES)}
     />
   )
 })

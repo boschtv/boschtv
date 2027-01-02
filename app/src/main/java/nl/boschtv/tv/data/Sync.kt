@@ -54,13 +54,16 @@ internal val FOR_CHILDREN = Genre.KIDS.bit or Genre.FAMILY.bit or Genre.ANIMATIO
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-const val CATALOG_FORMAT = 9L
+const val CATALOG_FORMAT = 10L
 
 /**
  * Catalogs stored before this one can still have the description and picture of the film that was listed under
  * another one's number ("Avengers: Doomsday" with those of "Avengers: Endgame Encore").
  */
 private const val PARTED_CLEANLY = 9L
+
+/** How many spare copies of a title are kept. */
+internal const val MAX_COPIES = 4
 
 sealed interface SyncState {
     data object Idle : SyncState
@@ -224,6 +227,7 @@ class SyncManager(
     private val db: AppDatabase,
     private val client: XtreamClient,
     private val prefs: Prefs,
+    private val others: OtherTitles,
     private val onChanged: () -> Unit = {},
 ) {
     val state = MutableStateFlow<SyncState>(SyncState.Idle)
@@ -359,17 +363,17 @@ class SyncManager(
         // What there is to choose from in Settings, the provider's own languages first.
         val languages = HashMap<Language, Int>()
         step(0.12f, Texts.get(R.string.step_movies))
-        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, profile, known, languages, fetched(0.12f, 0.5f, R.string.step_movies)) ?: keepStored(KIND_MOVIE, stored.keys, seen)
-        complete(movies, KIND_MOVIE, stored.keys)
+        val movies = collect(src, "get_vod_streams", KIND_MOVIE, vodInfo, content, profile, known, languages, fetched(0.12f, 0.5f, R.string.step_movies)) { complete(it, KIND_MOVIE, stored.keys) } ?: keepStored(KIND_MOVIE, stored.keys, seen)
         step(0.5f, Texts.get(R.string.step_save_movies))
         changed += store(movies, gen, stored, seen, cleanParted) { within(0.5f, 0.55f, it, Texts.get(R.string.step_save_movies)) }
+        changed += storeOthers(KIND_MOVIE, gen, stored, seen)
 
         step(0.55f, Texts.get(R.string.step_series))
-        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, profile, known, languages, fetched(0.55f, 0.82f, R.string.step_series)) ?: keepStored(KIND_SERIES, stored.keys, seen)
+        val series = collect(src, "get_series", KIND_SERIES, seriesInfo, content, profile, known, languages, fetched(0.55f, 0.82f, R.string.step_series)) { complete(it, KIND_SERIES, stored.keys) } ?: keepStored(KIND_SERIES, stored.keys, seen)
         if (languages.isNotEmpty()) prefs.saveLanguageCounts(languages)
-        complete(series, KIND_SERIES, stored.keys)
         step(0.82f, Texts.get(R.string.step_save_series))
         changed += store(series, gen, stored, seen, cleanParted) { within(0.82f, 0.86f, it, Texts.get(R.string.step_save_series)) }
+        changed += storeOthers(KIND_SERIES, gen, stored, seen)
 
         step(0.86f, Texts.get(R.string.step_channels))
         val live = syncChannels(src, liveCats.map { it.id }, liveInfo, gen, content, profile, fetched(0.86f, 0.97f, R.string.step_channels))
@@ -407,11 +411,26 @@ class SyncManager(
 
     /**
      * The provider's titles of one kind that the viewer wants to see; null when it gave none at all. [languages]
-     * counts all of them by language, also those the viewer does not follow.
+     * counts all of them by language, also those the viewer does not follow: these go in [others] by themselves, once
+     * [check] has found nothing wrong with the list.
      */
-    private fun collect(
+    private suspend fun collect(
         src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: Map<String, String>,
-        languages: MutableMap<Language, Int>, onItem: (Int) -> Unit,
+        languages: MutableMap<Language, Int>, onItem: (Int) -> Unit, check: suspend (Collection<Candidate>) -> Unit,
+    ): Collection<Candidate>? {
+        val rest = others.Writer(kind)
+        try {
+            val found = read(src, action, kind, cats, content, profile, known, languages, onItem, rest)
+            if (found != null) { check(found); rest.commit() }
+            return found
+        } finally {
+            rest.drop()
+        }
+    }
+
+    private fun read(
+        src: Source, action: String, kind: Int, cats: Map<String, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: Map<String, String>,
+        languages: MutableMap<Language, Int>, onItem: (Int) -> Unit, rest: OtherTitles.Writer,
     ): Collection<Candidate>? {
         val out = LinkedHashMap<String, Candidate>(8192)
         // The films with more than one name under their number, each name by itself: they may be two films.
@@ -437,10 +456,7 @@ class SyncManager(
                 // The category says nothing about language: the title's own label decides ("NL: Dune", "DE Dune").
                 !cat.labelled && Tags.language(tag) != null -> Categories.use(Tags.language(tag), null, content, profile)
                 else -> Categories.Use(cat.lang, cat.language, cat.mark)
-            } ?: return@forEach
-            // "MULTI Landman" names no language of its own, even inside a Dutch category.
-            val labelled = use.language != null && tag != Tags.MULTI
-            val multi = tag == Tags.MULTI || (tag == null && cat.multi)
+            }
             val id = (if (kind == KIND_MOVIE) o.long("stream_id") else o.long("series_id")) ?: return@forEach
             val clean = Titles.clean(raw, cat.ranked)
             val released = (o.str("releaseDate") ?: o.str("release_date") ?: o.str("year"))?.take(4)?.toIntOrNull()
@@ -449,6 +465,15 @@ class SyncManager(
             // started is the earlier one, and that is what decides whether it counts as new.
             val shownYear = if (kind == KIND_SERIES && year != null && released != null && released in 1900..year) released else year
             val tmdb = Titles.tmdbId(o.str("tmdb")) ?: Titles.tmdbId(o.str("tmdb_id"))
+            fun quality() = clean.quality ?: catQuality.getOrPut(catId) { Titles.clean(cat.label).quality }
+            if (use == null) {
+                if (!cat.adult) rest.add(OtherListing(kind, id, clean.name, shownYear, Tags.language(tag) ?: cat.language ?: cat.spoken, tmdb,
+                    o.str("container_extension"), quality(), o.str("stream_icon") ?: o.str("cover")))
+                return@forEach
+            }
+            // "MULTI Landman" names no language of its own, even inside a Dutch category.
+            val labelled = use.language != null && tag != Tags.MULTI
+            val multi = tag == Tags.MULTI || (tag == null && cat.multi)
             val seriesDub = kind == KIND_SERIES && clean.dubbed
             val name = if (seriesDub) "${clean.name} (NL gesproken)" else clean.name
             val key = (if (tmdb == null) known["$prefix|${Titles.fold(name)}|${shownYear ?: 0}"]?.takeIf { it.isNotEmpty() } else null) ?: buildString {
@@ -474,7 +499,7 @@ class SyncManager(
                 genres = cat.genres or Genre.mask(o.str("genre")),
                 services = cat.services, flags = cat.flags and Flags.TOP.inv(), topRank = topRank,
                 dubbed = (clean.dubbed && kind == KIND_MOVIE) || use.mark == Mark.DUB,
-                quality = clean.quality ?: catQuality.getOrPut(catId) { Titles.clean(cat.label).quality },
+                quality = quality(),
                 plot = o.str("plot")?.take(700), backdrop = o.firstString("backdrop_path"),
                 labelled = labelled, mark = use.mark, multi = multi,
                 exact = use.language?.takeIf { !content.own(it) } ?: content.home,
@@ -524,7 +549,6 @@ class SyncManager(
         return a
     }
 
-    private val MAX_COPIES = 4
 
     /** Same title seen again (other category, other language, other quality): keep the best, merge signals. */
     private fun merge(a: Candidate, b: Candidate) {
@@ -595,6 +619,23 @@ class SyncManager(
             onPart(done.toFloat() / items.size)
         }
         return written
+    }
+
+    /**
+     * The titles once found in a language the viewer does not follow ([OTHER_LANGUAGE]): as the provider has them
+     * now. What it no longer has goes, like any other title. Not those that came in with the rest: they are [seen].
+     */
+    private suspend fun storeOthers(kind: Int, gen: Long, stored: Map<String, Long>, seen: MutableSet<String>): Int {
+        val prefix = if (kind == KIND_MOVIE) "m:" else "s:"
+        val had = db.catalog().withOtherLanguage().filter { it.key.startsWith(prefix) && it.key !in seen }
+        val now = others.of(kind, had.mapTo(HashSet()) { it.key }, had.mapTo(HashSet()) { "${it.search}|${it.year ?: 0}" }).map { it.core(gen) }
+        seen += now.map { it.key }
+        val changed = now.filter { stored[it.key] != it.coreHash }
+        if (changed.isEmpty()) return 0
+        val moved = db.catalog().movedTitles(changed.map { it.key }, changed.map { "${it.key}|${it.sourceId}" })
+        db.catalog().upsertTitles(keepProviderArt(changed, emptySet()))
+        if (moved.isNotEmpty()) { db.catalog().deleteEpisodesOf(moved); db.catalog().expireDetail(moved) }
+        return changed.size
     }
 
     /**

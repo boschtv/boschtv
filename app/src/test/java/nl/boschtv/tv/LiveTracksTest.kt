@@ -94,6 +94,23 @@ class LiveTracksTest {
         assertFalse(l.silent("1/257"))
     }
 
+    @Test fun `sound not heard yet is only silent once the picture has gone on without it`() {
+        val l = LiveTracks()
+        l.came(C.TRACK_TYPE_VIDEO, "1/256", s(600.0))
+        assertFalse("just begun, after a jump", l.silent("1/257"))
+        l.came(C.TRACK_TYPE_VIDEO, "1/256", s(603.0))
+        assertTrue(l.silent("1/257"))
+    }
+
+    @Test fun `catch-up after a channel is never judged by what the channel sent`() {
+        val l = LiveTracks()
+        l.came(C.TRACK_TYPE_VIDEO, "1/256", s(1.0)); l.came(C.TRACK_TYPE_AUDIO, "1/257", s(1.0)); l.came(C.TRACK_TYPE_VIDEO, "1/256", s(60.0))
+        assertTrue(l.silent("1/257"))
+        l.next()
+        assertFalse(l.silent("1/257"))
+        assertFalse(l.silent("257"))
+    }
+
     @Test fun `why the picture stopped`() {
         assertNull(stopCause(2_000, 0, false))
         assertEquals(StopCause.NOTHING_CAME, stopCause(4_000, 0, false))

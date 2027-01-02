@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { maskHas } from '../core/Kt'
 import { Genre, Mix } from '../core/Taxonomy'
 import type { Card } from '../data/Catalog'
@@ -13,8 +13,8 @@ import { Playback } from '../player/Playback'
 import { hm } from '../player/TimelineClock'
 import { sized, useContainer } from '../ui/Components'
 import { useLiveHits } from '../ui/LiveSearch'
-import { genreChoices, useGenreTiles, Line, look, lookFurther, sortChoices, sortedAs, withoutFilters, type Found } from '../ui/Search'
-import { counted, genreTitle, kindTitle, mixTitle, partTitle, plural, sortTitle, t, wantedTitle, yearsTitle } from '../ui/Texts'
+import { genreChoices, useGenreTiles, Line, look, lookFurther, othersToo, sortChoices, sortedAs, useOthers, withoutFilters, type Found, type Others } from '../ui/Search'
+import { counted, genreTitle, kindTitle, mixTitle, partTitle, plural, sortTitle, spokenIn, t, wantedTitle, yearsTitle } from '../ui/Texts'
 import { Button, Chip, ClearChip, Empty, Grid, Icon, PhoneIcon, PickLine, Picture, Poster, Row, Scroller, Sheet } from './parts'
 import css from './Search.module.css'
 
@@ -66,6 +66,8 @@ export function SearchTab(p: { toTop: number }): JSX.Element {
     further.current = f
     void lookFurther(c.catalog, f).then((it) => setFound((now) => (now === f ? it : now)))
   }
+
+  const others = useOthers(w, c.catalog)
 
   // The Search tab tapped again: back to the top, and ready to type.
   useEffect(() => {
@@ -133,6 +135,7 @@ export function SearchTab(p: { toTop: number }): JSX.Element {
       ) : (
         <Help f={f} onPlain={clear} onDrop={(part) => change(w.without(part))} />
       )}
+      {f !== null && othersToo(f) ? <OtherLanguages others={others} /> : null}
       {sheet ? <FilterSheet line={sheet} w={w} total={found !== null && found.w.id === w.id ? found.total : null} onChange={change} onClose={() => setSheet(null)} /> : null}
     </Scroller>
   )
@@ -144,6 +147,27 @@ function Heading(p: { text: string; count?: string }): JSX.Element {
       {p.text}
       {p.count !== undefined ? <span className={css.count} data-testid="search-count">{p.count}</span> : null}
     </h2>
+  )
+}
+
+/** The button to look in every language, and then what is there in the ones the viewer does not follow. */
+function OtherLanguages(p: { others: Others }): JSX.Element {
+  const { asked, there, ask } = p.others
+  const cards = useMemo(() => (there ?? []).map((it) => it.card), [there])
+  const words = useMemo(() => (there ?? []).map((it) => spokenIn(it.languages)), [there])
+  if (cards.length > 0) {
+    return (
+      <>
+        <Heading text={t('in_other_languages')} />
+        <Grid cards={cards} words={words} />
+      </>
+    )
+  }
+  if (there !== null) return <p className={css.why}>{t('nothing_other_languages')}</p>
+  return (
+    <div className={css.ways}>
+      <Button label={t(asked ? 'loading' : 'search_all_languages')} kind="plain" onTap={ask} />
+    </div>
   )
 }
 

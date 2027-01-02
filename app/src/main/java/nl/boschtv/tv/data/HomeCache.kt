@@ -59,7 +59,7 @@ class HomeCache(context: Context) {
     }
 
     private fun json(r: HomeRow) = JSONObject().apply {
-        put("id", r.id); put("title", r.title); put("style", r.style.name); r.note?.let { put("note", it) }
+        put("id", r.id); put("title", r.title); put("style", r.style.name); r.note?.let { put("note", it) }; if (r.start > 0) put("start", r.start)
         put("services", JSONArray(r.services.map { it.name }))
         put("cards", JSONArray().apply { r.cards.forEach { put(json(it)) } })
     }
@@ -78,7 +78,7 @@ class HomeCache(context: Context) {
         val services = o.getJSONArray("services").let { a -> List(a.length()) { a.getString(it) } }
             .mapNotNull { n -> Service.entries.firstOrNull { it.name == n } }
         val cards = o.getJSONArray("cards").let { a -> List(a.length()) { card(a.getJSONObject(it)) } }
-        return HomeRow(o.getString("id"), o.getString("title"), cards, RowStyle.valueOf(o.getString("style")), services, note = o.optString("note").ifEmpty { null })
+        return HomeRow(o.getString("id"), o.getString("title"), cards, RowStyle.valueOf(o.getString("style")), services, note = o.optString("note").ifEmpty { null }, start = o.optInt("start").coerceIn(0, (cards.size - 1).coerceAtLeast(0)))
     }
 
     private fun card(o: JSONObject) = Card(

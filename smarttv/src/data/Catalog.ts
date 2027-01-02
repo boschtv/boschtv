@@ -8,14 +8,14 @@ import { Genre, Service } from '../core/Taxonomy'
 import { Titles } from '../core/Text'
 import { JsonObj, asObj } from '../core/Json'
 import { KEnum, maskOr, maskHas } from '../core/Kt'
-import { distinctBy, sortedBy, sumOf, take } from '../kit/collections'
+import { distinctBy, groupBy, sortedBy, sumOf, take } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
 import { toIntOrNull, toLongOrNull } from '../kit/strings'
 import { Cancelled, Mutex, TimeSlicer, delay, orNull } from '../kit/scope'
 import type { AppDatabase } from './db/AppDatabase'
 import { bitAndNot } from './db/Bits'
 import type { TitleSelect } from './db/Daos'
-import { KIND_MOVIE, KIND_SERIES, type EpisodeEntity, type TitleEntity, type TitleRow } from './db/Entities'
+import { KIND_MOVIE, KIND_SERIES, OTHER_LANGUAGE, type EpisodeEntity, type TitleEntity, type TitleRow } from './db/Entities'
 import type { ProgressEntity } from './db/UserDatabase'
 import type { XtreamClient } from './xtream/Xtream'
 import { FileInfos } from './FileInfos'
@@ -281,6 +281,12 @@ export const MAIN = 'main'
 /** Marks a film's sharper version from a listing in exactly its language: the same subtitles (see filmAlts in Sync). */
 export const SAME = 'same'
 
+/** A title in languages the viewer does not follow, and which. */
+export interface Elsewhere {
+  readonly card: Card
+  readonly languages: readonly Language[]
+}
+
 export class Catalog {
   constructor(
     private readonly db: AppDatabase,
@@ -324,6 +330,15 @@ export class Catalog {
     for (let i = 0; i < keys.length; i += 500) {
       ;(await this.dao.rowsByKeys(keys.slice(i, i + 500))).forEach((r) => out.set(r.key, toCard(r)))
     }
+    return out
+  }
+
+  /** [byKeys], without what was only found with "Search all languages": for the app's own rows. */
+  async listed(keys: readonly string[]): Promise<Map<string, Card>> {
+    const out = await this.byKeys(keys)
+    out.forEach((card, key) => {
+      if (card.lang >= OTHER_LANGUAGE) out.delete(key)
+    })
     return out
   }
 
@@ -381,6 +396,30 @@ export class Catalog {
     const fits = (await this.cards(w.query(2000)))
       .map((it) => ({ card: it, name: SearchText.fold(it.title) })).filter((it) => SearchText.all(words, it.name))
     return (w.order === Sort.MATCH ? sortedBy(fits, (it) => !it.name.startsWith(words[0] as string)) : fits).map((it) => it.card)
+  }
+
+  /**
+   * What [w] finds in the languages the viewer does not follow, without what the catalog has already. They are
+   * stored as they are shown: a title opens, plays and is kept by its key.
+   */
+  async elsewhere(w: Wanted, limit: number = 60): Promise<Elsewhere[]> {
+    const found = take(await this.db.others.search(w), 4 * limit)
+    const here = new Set((await this.dao.rowsByKeys(found.map((it) => it.key))).filter((it) => it.lang < OTHER_LANGUAGE).map((it) => it.key))
+    // In the catalog under a number that one of the two listings does not have.
+    const alike = groupBy(await this.dao.namedHere(new Set(found.map((it) => Titles.fold(it.first.name)))), (it) => `${it.key[0]}|${it.search}|${it.year ?? 0}`)
+    const byName = (key: string) => key.indexOf(':n:') >= 0
+    const fresh = take(
+      found.filter((it) => {
+        const same = alike.get(`${it.key[0]}|${Titles.fold(it.first.name)}|${it.first.year ?? 0}`) ?? []
+        return !here.has(it.key) && !same.some((s) => byName(s.key) || byName(it.key))
+      }),
+      limit,
+    )
+    const stored = new Map((await this.dao.fingerprints(fresh.map((it) => it.key))).map((it) => [it.key, it.coreHash] as const))
+    const write = fresh.map((it) => it.core(Date.now())).filter((it) => stored.get(it.key) !== it.coreHash)
+    if (write.length > 0) await this.dao.upsertTitles(write)
+    const cards = await this.byKeys(fresh.map((it) => it.key))
+    return fresh.filter((it) => cards.has(it.key)).map((it) => ({ card: cards.get(it.key)!, languages: it.languages }))
   }
 
   /** How many titles there are of each value of a column, for the lines of a filter. */

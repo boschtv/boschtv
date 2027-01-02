@@ -68,6 +68,8 @@ data class HomeRow(
     val more: TitleQuery? = null,
     /** A few words on the tile at the end ("3 this week"). */
     val note: String? = null,
+    /** The tile the row starts at, with the ones before it to its left: where you are in a film series. */
+    val start: Int = 0,
 )
 
 /** The rows without the titles just taken out of "Continue watching"; the very same list when none of them is in it. */
@@ -112,7 +114,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
     /** What people watch now, for the search page before anything was asked: this week's list, or what the provider calls popular. */
     suspend fun popular(services: Long, kids: Boolean, limit: Int = 20): List<Card> {
         val keys = trends.keys("trend").take(400)
-        val cards = catalog.byKeys(keys)
+        val cards = catalog.listed(keys)
         val hot = keys.mapNotNull { cards[it] }.filter { (services == 0L || it.services and services != 0L) && (it.genres and Genre.KIDS.bit != 0L) == kids }
         if (hot.size >= 5) return hot.take(limit)
         return catalog.cards(TitleQuery(services = services, genresAll = if (kids) Genre.KIDS.bit else 0L, sort = Sort.TOP, dutchFirst = false, limit = limit))
@@ -141,11 +143,11 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             for (key in missing.take(8)) { Watching.awaitIdle(); runCatching { trends.collection(key) } }
         }
         val series = films.mapNotNull { known[it] }.filter { it.name.isNotBlank() }.map { whole(it) }.distinctBy { it.id }
-        val cards = catalog.byKeys(series.flatMap { it.keys }.distinct())
+        val cards = catalog.listed(series.flatMap { it.keys }.distinct())
         return series.mapNotNull { s ->
             val parts = s.keys.mapNotNull { cards[it] }.filter { it.key !in taste.disliked }
             if (parts.size >= 2 && parts.any { it.key !in taste.watched }) HomeRow(FILM_SERIES + s.id, s.name, parts) else null
-        }.take(3)
+        }.take(3).map { r -> r.copy(start = SeriesList.at(r.cards.map { it.key }, r.cards.flatMap { library.progressOf(it.key) })) }
     }
 
     /** This week's trending titles and their position, refreshed whenever the home rows are built. */
@@ -219,7 +221,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             val trending = trends.keys("trend")
             hot = trending.withIndex().associate { (i, k) -> k to i }
             suspend fun ranked(keys: List<String>, limit: Int, only: Int? = kind, filter: (Card) -> Boolean = { true }): List<Card> {
-                val cards = catalog.byKeys(keys.take(400))
+                val cards = catalog.listed(keys.take(400))
                 return keys.asSequence().mapNotNull { cards[it] }
                     .filter { (only == null || it.kind == only) && it.key !in taste.disliked && filter(it) }
                     .filter { if (kids) it.genres and Genre.KIDS.bit != 0L else it.genres and Genre.KIDS.bit == 0L }
@@ -401,13 +403,13 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
             c.genres and base.genresAll == base.genresAll
         val pool = LinkedHashMap<String, Card>()
         val named = x.near.entries.filter { it.value > 0f }.sortedByDescending { it.value }.take(240).map { it.key }
-        catalog.byKeys(named).values.filter(::fits).forEach { pool[it.key] = it }
+        catalog.listed(named).values.filter(::fits).forEach { pool[it.key] = it }
         val top = Genre.entries.filter { it != Genre.KIDS && taste.genre[it.ordinal] > 0.1f }.sortedByDescending { taste.genre[it.ordinal] }.take(4)
         for (g in top) {
             catalog.cards(base.copy(genresAll = base.genresAll or g.bit, limit = 70)).forEach { pool[it.key] = it }
             catalog.cards(base.copy(genresAll = base.genresAll or g.bit, sort = Sort.RATING, minRating = 6.5, limit = 70)).forEach { pool[it.key] = it }
         }
-        catalog.byKeys(hot.entries.sortedBy { it.value }.take(120).map { it.key }).values.filter(::fits).forEach { pool[it.key] = it }
+        catalog.listed(hot.entries.sortedBy { it.value }.take(120).map { it.key }).values.filter(::fits).forEach { pool[it.key] = it }
         catalog.cards(base.copy(limit = 80)).forEach { pool[it.key] = it }
         // Kids' titles only on the kids page: one cartoon watched with a child should not fill the row.
         val kidsPage = base.genresAll and Genre.KIDS.bit != 0L
@@ -422,22 +424,22 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
     private val allKnown by lazy { runCatching { knownSeries() }.getOrDefault(emptyList()) }
 
     /**
-     * One tile for every film series this line has two films of or more: the ones you are in the middle of first,
-     * then by taste ([score] of its films) with the best known ahead, and those you saw every film of last. A tile has the series' own poster; until TMDB was asked for it, that of its first film. The
+     * One tile for every film series this line has two films of or more, in the order of [SeriesList.order]; taste is
+     * the [score] of its films, with the best known ahead. A tile has the series' own poster; until TMDB was asked for it, that of its first film. The
      * first ones in the row are asked for first, for the next time the rows are built.
      */
     private suspend fun seriesTiles(x: Ctx): HomeRow? {
         val taste = x.taste
-        val has = catalog.byKeys(allKnown.flatMap { it.keys }.distinct())
+        val has = catalog.listed(allKnown.flatMap { it.keys }.distinct())
         val list = SeriesList.inCatalog(allKnown, has.keys)
         if (list.size < 4) return null
-        val order = list.withIndex().associate { (i, s) ->
+        val places = list.mapIndexed { i, s ->
             val films = s.keys.mapNotNull { has[it] }
-            val seen = films.count { it.key in taste.watched }
-            val place = if (seen == films.size) -100f else if (films.any { it.key in taste.lately }) 100f else 0f
-            s.id to place + films.map { score(it, x) }.average().toFloat() + 0.6f * (1f - i.toFloat() / list.size)
+            SeriesPlace(s.id, films.map { score(it, x) }.average().toFloat() + 0.6f * (1f - i.toFloat() / list.size),
+                busy = films.any { it.key in taste.lately }, seen = films.all { it.key in taste.watched }, added = films.map { it.addedTs })
         }
-        val shown = list.sortedByDescending { order.getValue(it.id) }.take(SERIES_TILES)
+        val byId = list.associateBy { it.id }
+        val shown = SeriesList.order(places, x.now.toLocalDate().toEpochDay(), System.currentTimeMillis() / 1000).take(SERIES_TILES).map { byId.getValue(it) }
         val looks = trends.knownLooks(shown.map { it.id })
         scope.launch {
             // Those never asked for first; then the few whose month is over.
@@ -445,7 +447,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
         }
         val keys = shown.associate { it.id to SeriesList.whole(allKnown, it.id, looks[it.id]?.keys.orEmpty()).second }
         // Films that came out since our list was made.
-        val later = catalog.byKeys(keys.values.flatten().filter { it !in has }.distinct())
+        val later = catalog.listed(keys.values.flatten().filter { it !in has }.distinct())
         return HomeRow(SERIES_ROW, Texts.get(R.string.row_film_series), shown.map { s ->
             val look = looks[s.id]
             val films = keys.getValue(s.id).mapNotNull { has[it] ?: later[it] }
@@ -478,14 +480,14 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
         val look = trends.knownLooks(listOf(id))[id]
         val known = allKnown.firstOrNull { it.id == id }
         val keys = SeriesList.whole(allKnown, id, look?.keys.orEmpty()).second
-        val cards = catalog.byKeys(keys)
+        val cards = catalog.listed(keys)
         return (look?.name?.ifBlank { null } ?: known?.name.orEmpty()) to keys.mapNotNull { cards[it] }
     }
 
     /** The other films of the film series [key] is part of that this line has, in order of release, with the series' name. */
     suspend fun filmSeries(key: String): Pair<String, List<Card>>? {
         val s = whole(trends.collection(key)?.takeIf { it.name.isNotBlank() } ?: return null)
-        val cards = catalog.byKeys(s.keys)
+        val cards = catalog.listed(s.keys)
         return (s.name to s.keys.filter { it != key }.mapNotNull { cards[it] }).takeIf { it.second.isNotEmpty() }
     }
 
@@ -498,7 +500,7 @@ class Recommender(private val catalog: Catalog, private val library: Library, pr
         // Already seen or thumbed down: not suggested again, not even on another title's page.
         val hidden = library.hidden()
         val keys = trends.recommendations(seed.key)
-        val found = catalog.byKeys(keys)
+        val found = catalog.listed(keys)
         val fromTmdb = keys.mapNotNull { found[it] }.filter {
             (kind == null || it.kind == kind) && (service == 0L || it.services and service != 0L) &&
                 (seedIsKids || it.genres and Genre.KIDS.bit == 0L) && it.key !in hidden

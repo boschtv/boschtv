@@ -92,18 +92,28 @@ class LiveTracks {
         private set
     /** This channel's sound is known to come late: it is waited for. */
     @Volatile var patient = false
+    /** Where the picture began: a sound track not heard yet counts as silent from there, not at once. */
+    @Volatile private var first: Long? = null
+    /** Counts what the player was given to play: a reader of something before it no longer counts. */
+    @Volatile private var playing = 0
 
-    fun reset() { sound.clear(); picture = null; missed = false }
+    fun reset() { sound.clear(); picture = null; first = null; missed = false }
+
+    /**
+     * Something else is going to play. Catch-up is not read through here (the player has its own reader for
+     * it), so nothing is known of it: what the channel sent before would make its sound look silent for good.
+     */
+    fun next() { playing++; reset() }
 
     fun came(type: Int, id: String?, at: Long) {
-        if (type == C.TRACK_TYPE_VIDEO) picture = at
+        if (type == C.TRACK_TYPE_VIDEO) { picture = at; if (first == null) first = at }
         else if (type == C.TRACK_TYPE_AUDIO && id != null) sound[id] = at
     }
 
     /** The picture has come in well past the last of this sound track. */
     fun silent(id: String?): Boolean {
         val p = picture ?: return false
-        return p - (sound[id ?: return false] ?: return true) > SILENT_US
+        return p - (sound[id ?: return false] ?: first ?: return false) > SILENT_US
     }
 
     /** [factory], with everything its readers find passing through here. */
@@ -153,6 +163,7 @@ class LiveTracks {
 
     private inner class Output(private val out: ExtractorOutput) : ExtractorOutput by out {
         private val tracks = LinkedHashMap<Int, Watch>()
+        private val of = playing
         private var clock = StreamClock()
         private var firstPicture: Long? = null
 
@@ -189,7 +200,7 @@ class LiveTracks {
             return sounds.all { picture - it.last!! > SILENT_US } && triedFor.addAll(sounds)
         }
 
-        fun restart() { clock = StreamClock(); firstPicture = null; tracks.values.forEach { it.time = clock.Track(); it.last = null }; triedFor.clear(); reset() }
+        fun restart() { clock = StreamClock(); firstPicture = null; tracks.values.forEach { it.time = clock.Track(); it.last = null }; triedFor.clear(); if (of == playing) reset() }
 
         /**
          * The player starts only when it knows every track, and a sound track that was announced but never
@@ -224,7 +235,7 @@ class LiveTracks {
             override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, cryptoData: TrackOutput.CryptoData?) {
                 val at = time.at(timeUs)
                 samples++; last = at; lastAt = SystemClock.elapsedRealtime()
-                came(type, id, at)
+                if (of == playing) came(type, id, at)
                 super.sampleMetadata(at, flags, size, offset, cryptoData)
                 if (type == C.TRACK_TYPE_VIDEO) giveUpOnEmpty(at)
             }

@@ -566,6 +566,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
   const programmes = useFlow(session.state.programmes)
   const paused = useFlow(session.state.paused)
   const behind = useFlow(session.state.behind)
+  const passed = useFlow(session.state.passed)
   const replay = useFlow(session.state.replay)
   const buffering = useFlow(session.state.buffering)
   const started = useFlow(session.state.started)
@@ -608,8 +609,9 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
   useEffect(() => {
     if (otherPanel) setBig(true)
   }, [otherPanel, setBig])
-  const now = Date.now()
-  const on = replay ?? programmes.find((it) => it.start <= now && it.stop > now) ?? null
+  // The programme on screen: behind live that may be one that is over on TV.
+  const now = behind ? session.position() : Date.now()
+  const on = replay ?? programmes.concat(passed ?? []).find((it) => it.start <= now && it.stop > now) ?? null
   const press = (action: () => void) => () => {
     action()
     p.activity.showBar()

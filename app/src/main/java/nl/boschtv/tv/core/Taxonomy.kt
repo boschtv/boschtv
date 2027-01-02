@@ -262,6 +262,8 @@ data class CategoryInfo(
     val spoken: Language? = null,
     /** A group of copies with several languages in them ("MULTI┃ NETFLIX"). */
     val multi: Boolean = false,
+    /** Never shown and never found. */
+    val adult: Boolean = false,
 )
 
 /** What a provider's group of channels means for us; [country] is null when only its channels can tell. */
@@ -335,6 +337,7 @@ object Categories {
             ranked = ranked.containsMatchIn(body),
             spoken = (if (open && Mark.of(name) != null && profile.base != null) profile.base else tagged ?: named).takeIf { !adult },
             multi = Tags.of(name) == Tags.MULTI,
+            adult = adult,
         )
     }
 

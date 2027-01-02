@@ -15,7 +15,7 @@ import type { AppDatabase } from './AppDatabase'
 import {
   type Airing, type ChannelEntity, type ChannelGenres, type ChannelGroupEntity, type EnrichTarget, type EpisodeEntity,
   type GuideHit, type KeyHash, type KnownTitle, type ProgrammeEntity, type ProviderArt, type TitleCore, type TitleEntity,
-  type TitleRow, type TrendEntity, type CollectionEntity, titleDefaults,
+  type TitleRow, type TrendEntity, type CollectionEntity, OTHER_LANGUAGE, titleDefaults,
 } from './Entities'
 import { HAS_BACKDROP, HAS_PLOT, HAS_POSTER, HAS_TMDB_POSTER, bare, textOf, whole, type TitleLite } from './TitleTexts'
 import { ProgrammeTable, asciiLower, globMatcher, likeMatch, likePattern, scan, smallest, substrChars } from './Table'
@@ -219,8 +219,29 @@ export class CatalogDao {
   async withTmdbKey(): Promise<KnownTitle[]> {
     return this.titlesTable
       .values()
-      .filter((t) => hasTmdbKey(t.key))
+      .filter((t) => t.lang < OTHER_LANGUAGE && hasTmdbKey(t.key))
       .map((t) => ({ key: t.key, search: t.search, year: t.year }))
+  }
+
+  /** Found with "Search all languages", in one the viewer does not follow. */
+  // SELECT `key`, search, year FROM titles WHERE lang >= OTHER_LANGUAGE
+  async withOtherLanguage(): Promise<KnownTitle[]> {
+    return this.titlesTable.values().filter((t) => t.lang >= OTHER_LANGUAGE).map((t) => ({ key: t.key, search: t.search, year: t.year }))
+  }
+
+  // SELECT `key`, search, year FROM titles WHERE lang < OTHER_LANGUAGE AND search IN (:names)
+  async namedHere(names: ReadonlySet<string>): Promise<KnownTitle[]> {
+    return this.titlesTable.values().filter((t) => t.lang < OTHER_LANGUAGE && names.has(t.search)).map((t) => ({ key: t.key, search: t.search, year: t.year }))
+  }
+
+  // SELECT `key`, coreHash FROM titles WHERE `key` IN (:keys)
+  async fingerprints(keys: readonly string[]): Promise<KeyHash[]> {
+    const out: KeyHash[] = []
+    keys.forEach((k) => {
+      const t = this.titlesTable.get(k)
+      if (t) out.push({ key: k, coreHash: t.coreHash })
+    })
+    return out
   }
 
   // SELECT `key`, poster, pBackdrop, pPlot FROM titles WHERE `key` IN (:keys)
@@ -276,9 +297,11 @@ export class CatalogDao {
     )
   }
 
-  // SELECT COUNT(*) FROM titles
+  // SELECT COUNT(*) FROM titles WHERE lang < OTHER_LANGUAGE
   async titleCount(): Promise<number> {
-    return this.titlesTable.size
+    let n = 0
+    this.titlesTable.values().forEach((t) => { if (t.lang < OTHER_LANGUAGE) n++ })
+    return n
   }
 
   // UPDATE titles SET lPlot = :plot, lPlotLocale = :locale WHERE `key` = :key
@@ -289,7 +312,7 @@ export class CatalogDao {
   // SELECT `key` FROM titles WHERE kind = :kind AND (poster IS NULL OR poster = '')
   /** The stored titles of [kind] the provider gave no poster for. */
   async withoutPoster(kind: number): Promise<string[]> {
-    return this.titlesTable.values().filter((t) => t.kind === kind && (t.has & HAS_POSTER) === 0).map((t) => t.key)
+    return this.titlesTable.values().filter((t) => t.kind === kind && t.lang < OTHER_LANGUAGE && (t.has & HAS_POSTER) === 0).map((t) => t.key)
   }
 
   /*
@@ -415,18 +438,18 @@ export class CatalogDao {
     return (await this.titles(keys)).map(toRow)
   }
 
-  // SELECT services FROM titles WHERE services != 0
+  // SELECT services FROM titles WHERE services != 0 AND lang < OTHER_LANGUAGE
   async serviceMasks(): Promise<number[]> {
-    return this.titlesTable.values().filter((t) => t.services !== 0).map((t) => t.services)
+    return this.titlesTable.values().filter((t) => t.services !== 0 && t.lang < OTHER_LANGUAGE).map((t) => t.services)
   }
 
-  // SELECT genres FROM titles WHERE genres != 0
+  // SELECT genres FROM titles WHERE genres != 0 AND lang < OTHER_LANGUAGE
   async genreMasks(): Promise<number[]> {
-    return this.titlesTable.values().filter((t) => t.genres !== 0).map((t) => t.genres)
+    return this.titlesTable.values().filter((t) => t.genres !== 0 && t.lang < OTHER_LANGUAGE).map((t) => t.genres)
   }
 
   /*
-   * SELECT `key`, sourceId FROM titles WHERE kind = 0 AND enriched = 0
+   * SELECT `key`, sourceId FROM titles WHERE kind = 0 AND enriched = 0 AND lang < OTHER_LANGUAGE
    *   ORDER BY (COALESCE(lPlot, dPlot, pPlot) IS NOT NULL AND COALESCE(dBackdrop, pBackdrop, tBackdrop) IS NOT NULL), lang, addedTs DESC LIMIT :limit
    *
    * Films whose page at the provider was not asked for yet: first those still missing a description or a
@@ -435,7 +458,7 @@ export class CatalogDao {
   async toEnrich(limit: number): Promise<EnrichTarget[]> {
     const complete = (t: TitleLite) => ((t.has & HAS_PLOT) !== 0 && (t.has & HAS_BACKDROP) !== 0 ? 1 : 0)
     const order = compareBy<TitleLite>(complete, (t) => t.lang, (t) => -t.addedTs)
-    const rows = this.titlesTable.values().filter((t) => t.kind === 0 && t.enriched === 0)
+    const rows = this.titlesTable.values().filter((t) => t.kind === 0 && t.enriched === 0 && t.lang < OTHER_LANGUAGE)
     return smallest(rows, order, limit).map((t) => ({ key: t.key, sourceId: t.sourceId }))
   }
 
@@ -521,6 +544,7 @@ function titleFilter(q: TitleSelect, trends: () => readonly TrendEntity[]): (t: 
   if (pattern !== null) trends().forEach((t) => { if (t.listId.startsWith('named:') && likeMatch(asciiLower(t.titleKey), pattern)) alias.add(t.listId.slice(6)) })
   const named = q.name !== null && q.name !== undefined ? globMatcher(q.name) : null
   return (t) => {
+    if (t.lang >= OTHER_LANGUAGE) return false
     if (q.kind !== null && q.kind !== undefined && t.kind !== q.kind) return false
     if (all !== 0 && bitAnd(t.genres, all) !== all) return false
     if (any !== 0 && !bitsOverlap(t.genres, any)) return false

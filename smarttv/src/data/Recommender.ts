@@ -24,7 +24,7 @@ import { daypart, neighbours, quality, spread } from './Ranking'
 import { FilmSeries, type Trends } from './Trends'
 import { Wanted } from './Wanted'
 import { Watching } from './Watching'
-import { SeriesList, type KnownSeries } from './SeriesList'
+import { SeriesList, type KnownSeries, type SeriesPlace } from './SeriesList'
 import { EpisodeDates, episodeCard, today, type EpisodeCalendar } from './EpisodeDates'
 
 export class RowStyle extends KEnum<'POSTER' | 'WIDE' | 'SERVICES' | 'TOP'> {
@@ -87,10 +87,12 @@ export class HomeRow {
     readonly more: TitleQuery | null = null,
     /** A few words on the tile at the end ("3 this week"). */
     readonly note: string | null = null,
+    /** The tile the row starts at, with the ones before it to its left: where you are in a film series. */
+    readonly start: number = 0,
   ) {}
 
-  copy(c: Partial<{ id: string; title: string; cards: readonly Card[]; style: RowStyle; services: readonly Service[]; more: TitleQuery | null; note: string | null }>): HomeRow {
-    return new HomeRow(c.id ?? this.id, c.title ?? this.title, c.cards ?? this.cards, c.style ?? this.style, c.services ?? this.services, c.more !== undefined ? c.more : this.more, c.note !== undefined ? c.note : this.note)
+  copy(c: Partial<{ id: string; title: string; cards: readonly Card[]; style: RowStyle; services: readonly Service[]; more: TitleQuery | null; note: string | null; start: number }>): HomeRow {
+    return new HomeRow(c.id ?? this.id, c.title ?? this.title, c.cards ?? this.cards, c.style ?? this.style, c.services ?? this.services, c.more !== undefined ? c.more : this.more, c.note !== undefined ? c.note : this.note, c.start ?? this.start)
   }
 }
 
@@ -203,7 +205,7 @@ export class Recommender {
   /** What people watch now, for the search page before anything was asked: this week's list, or what the provider calls popular. */
   async popular(services: number, kids: boolean, limit: number = 20): Promise<Card[]> {
     const keys = (await this.trends.keys('trend')).slice(0, 400)
-    const cards = await this.catalog.byKeys(keys)
+    const cards = await this.catalog.listed(keys)
     const hot = keys
       .map((k) => cards.get(k))
       .filter((it): it is Card => it !== undefined && (services === 0 || maskHas(it.services, services)) && maskHas(it.genres, Genre.KIDS.bit) === kids)
@@ -245,13 +247,16 @@ export class Recommender {
     }
     const asked = films.map((k) => known.get(k) ?? null).filter((x): x is FilmSeries => x !== null && !isBlank(x.name))
     const series = distinctBy(await Promise.all(asked.map((x) => this.whole(x))), (x) => x.id)
-    const cards = await this.catalog.byKeys(distinct(series.flatMap((x) => x.keys)))
+    const cards = await this.catalog.listed(distinct(series.flatMap((x) => x.keys)))
     const out: HomeRow[] = []
     for (const x of series) {
       const parts = x.keys.map((k) => cards.get(k)).filter((c): c is Card => c !== undefined).filter((c) => !taste.disliked.has(c.key))
       if (parts.length >= 2 && parts.some((c) => !taste.watched.has(c.key))) out.push(new HomeRow(FILM_SERIES + x.id, x.name, parts))
     }
-    return out.slice(0, 3)
+    return Promise.all(out.slice(0, 3).map(async (r) => {
+      const progress = await Promise.all(r.cards.map((c) => this.library.progressOf(c.key)))
+      return r.copy({ start: SeriesList.at(r.cards.map((c) => c.key), progress.flat()) })
+    }))
   }
 
   /** @param kind null = films and series mixed. @param service 0 = everything, else that streaming service only. */
@@ -306,7 +311,7 @@ export class Recommender {
     const trending = await trends.keys('trend')
     this.hot = new Map(trending.map((k, i) => [k, i] as [string, number]))
     const rankedKeys = async (keys: string[], limit: number, only: number | null = kind, filter: (c: Card) => boolean = () => true): Promise<Card[]> => {
-      const cards = await catalog.byKeys(keys.slice(0, 400))
+      const cards = await catalog.listed(keys.slice(0, 400))
       const out: Card[] = []
       for (const k of keys) {
         const c = cards.get(k)
@@ -518,14 +523,14 @@ export class Recommender {
       maskAnd(c.genres, base.genresAll) === base.genresAll
     const pool = new Map<string, Card>()
     const named = sortedByDescending(Array.from(x.near.entries()).filter((e) => e[1] > 0), (e) => e[1]).slice(0, 240).map((e) => e[0])
-    for (const c of (await this.catalog.byKeys(named)).values()) if (fits(c)) pool.set(c.key, c)
+    for (const c of (await this.catalog.listed(named)).values()) if (fits(c)) pool.set(c.key, c)
     const top = sortedByDescending(Genre.entries.filter((g) => g !== Genre.KIDS && (taste.genre[g.ordinal] as number) > f32(0.1)), (g) => taste.genre[g.ordinal]).slice(0, 4)
     for (const g of top) {
       for (const c of await this.catalog.cards(base.copy({ genresAll: maskOr(base.genresAll, g.bit), limit: 70 }))) pool.set(c.key, c)
       for (const c of await this.catalog.cards(base.copy({ genresAll: maskOr(base.genresAll, g.bit), sort: Sort.RATING, minRating: 6.5, limit: 70 }))) pool.set(c.key, c)
     }
     const hotKeys = sortedBy(Array.from(this.hot.entries()), (e) => e[1]).slice(0, 120).map((e) => e[0])
-    for (const c of (await this.catalog.byKeys(hotKeys)).values()) if (fits(c)) pool.set(c.key, c)
+    for (const c of (await this.catalog.listed(hotKeys)).values()) if (fits(c)) pool.set(c.key, c)
     for (const c of await this.catalog.cards(base.copy({ limit: 80 }))) pool.set(c.key, c)
     // Kids' titles only on the kids page: one cartoon watched with a child should not fill the row.
     const kidsPage = maskHas(base.genresAll, Genre.KIDS.bit)
@@ -552,23 +557,25 @@ export class Recommender {
   }
 
   /**
-   * One tile for every film series this line has two films of or more: the ones you are in the middle of first,
-   * then by taste ([score] of its films) with the best known ahead, and those you saw every film of last. A tile has the series' own poster; until TMDB was asked for it, that of its first film. The
+   * One tile for every film series this line has two films of or more, in the order of [SeriesList.order]; taste is
+   * the [score] of its films, with the best known ahead. A tile has the series' own poster; until TMDB was asked for it, that of its first film. The
    * first ones in the row are asked for first, for the next time the rows are built.
    */
   private async seriesTiles(x: Ctx): Promise<HomeRow | null> {
     const taste = x.taste
-    const has = await this.catalog.byKeys(distinct(this.allKnown.flatMap((s) => s.keys)))
+    const has = await this.catalog.listed(distinct(this.allKnown.flatMap((s) => s.keys)))
     const list = SeriesList.inCatalog(this.allKnown, has)
     if (list.length < 4) return null
-    const order = new Map(list.map((s, i): [number, number] => {
+    const places = list.map((s, i): SeriesPlace => {
       const films = s.keys.map((k) => has.get(k)).filter((c): c is Card => c !== undefined)
-      const seen = films.filter((c) => taste.watched.has(c.key)).length
-      const place = seen === films.length ? -100 : films.some((c) => taste.lately.has(c.key)) ? 100 : 0
       const liked = f32(films.reduce((a, c) => a + this.score(c, x), 0) / films.length)
-      return [s.id, f32(f32(place + liked) + f32(f32(0.6) * f32(1 - f32(i / list.length))))]
-    }))
-    const shown = sortedByDescending(list, (s) => order.get(s.id)!).slice(0, SERIES_TILES)
+      return {
+        id: s.id, liked: f32(liked + f32(f32(0.6) * f32(1 - f32(i / list.length)))),
+        busy: films.some((c) => taste.lately.has(c.key)), seen: films.every((c) => taste.watched.has(c.key)), added: films.map((c) => c.addedTs),
+      }
+    })
+    const byId = new Map(list.map((s) => [s.id, s] as const))
+    const shown = SeriesList.order(places, today(x.now.getTime()), Math.floor(Date.now() / 1000)).slice(0, SERIES_TILES).map((id) => byId.get(id)!)
     const looks = await this.trends.knownLooks(shown.map((s) => s.id))
     this.scope.launch(async () => {
       // Those never asked for first; then the few whose month is over.
@@ -579,7 +586,7 @@ export class Recommender {
     })
     const keys = new Map(shown.map((s): [number, string[]] => [s.id, SeriesList.whole(this.allKnown, s.id, looks.get(s.id)?.keys ?? [])[1]]))
     // Films that came out since our list was made.
-    const later = await this.catalog.byKeys(distinct(shown.flatMap((s) => keys.get(s.id)!).filter((k) => !has.has(k))))
+    const later = await this.catalog.listed(distinct(shown.flatMap((s) => keys.get(s.id)!).filter((k) => !has.has(k))))
     const cards = shown.map((s) => {
       const look = looks.get(s.id)
       const films = keys.get(s.id)!.map((k) => has.get(k) ?? later.get(k)).filter((c): c is Card => c !== undefined)
@@ -618,7 +625,7 @@ export class Recommender {
     const look = (await this.trends.knownLooks([id])).get(id)
     const known = this.allKnown.find((s) => s.id === id)
     const keys = SeriesList.whole(this.allKnown, id, look?.keys ?? [])[1]
-    const cards = await this.catalog.byKeys(keys)
+    const cards = await this.catalog.listed(keys)
     const name = look && !isBlank(look.name) ? look.name : known?.name ?? ''
     return [name, keys.map((k) => cards.get(k)).filter((c): c is Card => c !== undefined)]
   }
@@ -628,7 +635,7 @@ export class Recommender {
     const found = await this.trends.collection(key)
     if (found === null || isBlank(found.name)) return null
     const x = await this.whole(found)
-    const cards = await this.catalog.byKeys(x.keys)
+    const cards = await this.catalog.listed(x.keys)
     const others = x.keys.filter((k) => k !== key).map((k) => cards.get(k)).filter((c): c is Card => c !== undefined)
     return others.length > 0 ? [x.name, others] : null
   }
@@ -642,7 +649,7 @@ export class Recommender {
     // Already seen or thumbed down: not suggested again, not even on another title's page.
     const hidden = await this.library.hidden()
     const keys = await this.trends.recommendations(seed.key)
-    const found = await this.catalog.byKeys(keys)
+    const found = await this.catalog.listed(keys)
     const fromTmdb: Card[] = []
     for (const k of keys) {
       const c = found.get(k)

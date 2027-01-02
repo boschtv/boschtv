@@ -345,6 +345,18 @@
   background: var(--ink-accent);
 }
 
+.badgeOff {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.endMark {
+  position: absolute;
+  top: 5dp;
+  width: 2dp;
+  height: 8dp;
+  background: rgba(255, 255, 255, 0.8);
+}
+
 .liveMark {
   position: absolute;
   top: 2dp;

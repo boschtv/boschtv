@@ -537,8 +537,8 @@
     <plurals name="in_n_days"><item quantity="one">%d gün sonra</item><item quantity="other">%d gün sonra</item></plurals>
     <string name="episode_came_out">%1$s günü yayınlandı, ama sağlayıcında henüz yok.</string>
     <string name="go_to_series">Diziye git</string>
-    <string name="row_film_series">Film serileri</string>
-    <string name="kind_film_series">Film serisi</string>
+    <string name="row_film_series">Film koleksiyonları</string>
+    <string name="kind_film_series">Film koleksiyonu</string>
     <string name="clubs">Sporlarınız</string>
     <string name="clubs_detail">Canlı TV seçtiklerinizi gösterir. Diğerleri Tüm sporlar altındadır.</string>
     <string name="clubs_choose">Bir takımı veya pilotu takip edin</string>
@@ -909,6 +909,9 @@
     <string name="clear_filters">Filtreleri temizle</string>
     <string name="nothing_all">Bunların hepsine uyan bir şey yok.</string>
     <string name="only_drop">Yalnızca %1$s kaldır</string>
+    <string name="search_all_languages">Tüm dillerde ara</string>
+    <string name="in_other_languages">Diğer dillerde</string>
+    <string name="nothing_other_languages">Diğer dillerde de bir şey yok.</string>
     <string name="without_filters">Filtreler olmadan</string>
     <string name="years_range">%1$d–%2$d</string>
     <string name="years_1900s">1900\'ler</string>

@@ -193,7 +193,7 @@ test('typing "sin": live TV arrives above the films and the list shows it from t
   expect(errors).toEqual([])
 })
 
-test('typing "sint": Right from the keys is the only film, Left from it is the text field, and Down stays on it', async ({ page }) => {
+test('typing "sint": Right from the keys is the only film, Left from it is the text field, and Down is the button under it', async ({ page }) => {
   const errors: string[] = []
   watch(page, errors)
   await openKeys(page, 'search')
@@ -204,7 +204,8 @@ test('typing "sint": Right from the keys is the only film, Left from it is the t
   const film = page.locator('[data-poster-line] [data-focused]')
   await expect(film).toHaveCount(1)
   await page.keyboard.press('ArrowDown')
-  await page.waitForTimeout(400)
+  await expect(page.locator('[data-focused]')).toHaveText('Search all languages')
+  await page.keyboard.press('ArrowUp')
   await expect(film).toHaveCount(1)
   await page.keyboard.press('ArrowLeft')
   await expect(page.locator('[data-testid="search-field"][data-focused]')).toHaveCount(1)

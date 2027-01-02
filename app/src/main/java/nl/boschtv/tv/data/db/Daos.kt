@@ -1,5 +1,6 @@
 package nl.boschtv.tv.data.db
 
+import nl.boschtv.tv.data.OTHER_LANGUAGE
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -55,9 +56,13 @@ interface CatalogDao {
     /** What is stored, by fingerprint: what a catalog update compares against. */
     @Query("SELECT `key`, coreHash FROM titles") suspend fun hashes(): List<KeyHash>
     @Query("DELETE FROM titles WHERE `key` IN (:keys)") suspend fun deleteTitles(keys: List<String>)
-    @Query("SELECT `key`, search, year FROM titles WHERE `key` LIKE 'm:t%' OR `key` LIKE 's:t%'") suspend fun withTmdbKey(): List<KnownTitle>
+    @Query("SELECT `key`, search, year FROM titles WHERE lang < $OTHER_LANGUAGE AND (`key` LIKE 'm:t%' OR `key` LIKE 's:t%')") suspend fun withTmdbKey(): List<KnownTitle>
+    /** Found with "Search all languages", in one the viewer does not follow. */
+    @Query("SELECT `key`, search, year FROM titles WHERE lang >= $OTHER_LANGUAGE") suspend fun withOtherLanguage(): List<KnownTitle>
     @Query("SELECT `key`, name, search, year FROM titles WHERE `key` IN (:keys)") suspend fun namesOf(keys: List<String>): List<nl.boschtv.tv.data.household.KnownTitle>
     @Query("SELECT `key`, name, search, year FROM titles WHERE search IN (:names)") suspend fun namedAs(names: List<String>): List<nl.boschtv.tv.data.household.KnownTitle>
+    @Query("SELECT `key`, search, year FROM titles WHERE lang < $OTHER_LANGUAGE AND search IN (:names)") suspend fun namedHere(names: List<String>): List<KnownTitle>
+    @Query("SELECT `key`, coreHash FROM titles WHERE `key` IN (:keys)") suspend fun fingerprints(keys: List<String>): List<KeyHash>
     @Query("SELECT `key`, poster, pBackdrop, pPlot FROM titles WHERE `key` IN (:keys)") suspend fun providerArt(keys: List<String>): List<ProviderArt>
     @Query("SELECT * FROM titles WHERE `key` IN (:keys)") suspend fun titles(keys: List<String>): List<TitleEntity>
     /**
@@ -77,11 +82,11 @@ interface CatalogDao {
     )
     /** Only rows whose genres are out of date are written. */
     @Query("UPDATE titles SET genres = pGenres | dGenres | tGenres WHERE genres != (pGenres | dGenres | tGenres)") suspend fun refreshGenres()
-    @Query("SELECT COUNT(*) FROM titles") suspend fun titleCount(): Int
+    @Query("SELECT COUNT(*) FROM titles WHERE lang < $OTHER_LANGUAGE") suspend fun titleCount(): Int
     @Query("UPDATE titles SET lPlot = :plot, lPlotLocale = :locale WHERE `key` = :key")
     suspend fun setLocalPlot(key: String, plot: String?, locale: String)
     /** The stored titles of [kind] the provider gave no poster for. */
-    @Query("SELECT `key` FROM titles WHERE kind = :kind AND (poster IS NULL OR poster = '')")
+    @Query("SELECT `key` FROM titles WHERE kind = :kind AND lang < $OTHER_LANGUAGE AND (poster IS NULL OR poster = '')")
     suspend fun withoutPoster(kind: Int): List<String>
 
     /**
@@ -112,15 +117,15 @@ interface CatalogDao {
 
     @Query("SELECT * FROM titles WHERE `key` = :key") suspend fun title(key: String): TitleEntity?
     @Query("SELECT $ROW_COLUMNS FROM titles WHERE `key` IN (:keys)") suspend fun rowsByKeys(keys: List<String>): List<TitleRow>
-    @Query("SELECT services FROM titles WHERE services != 0") suspend fun serviceMasks(): List<Long>
-    @Query("SELECT genres FROM titles WHERE genres != 0") suspend fun genreMasks(): List<Long>
+    @Query("SELECT services FROM titles WHERE services != 0 AND lang < $OTHER_LANGUAGE") suspend fun serviceMasks(): List<Long>
+    @Query("SELECT genres FROM titles WHERE genres != 0 AND lang < $OTHER_LANGUAGE") suspend fun genreMasks(): List<Long>
 
     /**
      * Films whose page at the provider was not asked for yet: first those still missing a description or a
      * picture (TMDB had none, or was not asked yet), then home language before English, newest first.
      */
     @Query(
-        "SELECT `key`, sourceId FROM titles WHERE kind = 0 AND enriched = 0 " +
+        "SELECT `key`, sourceId FROM titles WHERE kind = 0 AND enriched = 0 AND lang < $OTHER_LANGUAGE " +
             "ORDER BY (COALESCE(lPlot, dPlot, pPlot) IS NOT NULL AND COALESCE(dBackdrop, pBackdrop, tBackdrop) IS NOT NULL), lang, addedTs DESC LIMIT :limit"
     )
     suspend fun toEnrich(limit: Int): List<EnrichTarget>

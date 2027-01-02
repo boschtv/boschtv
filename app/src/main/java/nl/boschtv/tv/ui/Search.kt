@@ -1,5 +1,7 @@
 package nl.boschtv.tv.ui
 
+import androidx.compose.runtime.withFrameNanos
+import nl.boschtv.tv.data.Catalog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -135,6 +137,11 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: Service? = null, kids
     var toFirst by remember { mutableStateOf(false) }
     LaunchedEffect(found) { if (toFirst && found != null) { toFirst = false; goTo(if (found!!.total > 0) firstFound else field) } }
 
+    // "Search all languages": for this one search, and gone with the next letter or filter. The button is under the last title found.
+    var everywhere by remember(w.text, w.parts, w.kind, w.years) { mutableStateOf(false) }
+    var elsewhere by remember(w.text, w.parts, w.kind, w.years) { mutableStateOf<List<Catalog.Elsewhere>?>(null) }
+    val firstElsewhere = remember { FocusRequester() }
+
     val popular by produceState(emptyList<Card>(), service, kids) { value = runCatching { c.recommender.popular(service?.bit ?: 0L, kids) }.getOrDefault(emptyList()) }
     val genres by produceState(emptyList<GenreTile>(), service, kids) {
         val here = service?.bit ?: 0L
@@ -152,6 +159,16 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: Service? = null, kids
     PageTint(art)
     val grid = rememberLazyGridState()
     var inFound by remember { mutableStateOf(false) }
+    LaunchedEffect(everywhere) {
+        if (!everywhere) return@LaunchedEffect
+        val there = runCatching { c.catalog.elsewhere(w) }.getOrDefault(emptyList())
+        elsewhere = there
+        if (there.isEmpty()) return@LaunchedEffect
+        repeat(2) { withFrameNanos { } }
+        // What was found may still be below the screen, where there is nothing to go to yet.
+        grid.scrollToItem((grid.layoutInfo.totalItemsCount - there.size - 1).coerceAtLeast(0))
+        goTo(firstElsewhere)
+    }
     // Live TV is found after the films and goes above them, and what is popular comes in above the genres. A grid keeps
     // the first item it shows in place, which would leave it out of sight above: while the remote is not in there it
     // shows from the top.
@@ -193,6 +210,8 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: Service? = null, kids
                             else -> nothing(f, nav, firstFound, { art.value = it }, onPlain = { chosen = Wanted(chosen.text); toFirst = true },
                                 onDrop = { chosen = chosen.without(it); toFirst = true })
                         }
+                        if (w.typed && w.genres == 0L && service == null && !kids && f.cards.size >= f.total)
+                            elsewhere(everywhere, elsewhere, nav, firstElsewhere, { art.value = it }) { everywhere = true }
                     }
                 }
             }
@@ -201,7 +220,7 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: Service? = null, kids
     }
 }
 
-private suspend fun look(catalog: nl.boschtv.tv.data.Catalog, w: Wanted): Found {
+private suspend fun look(catalog: Catalog, w: Wanted): Found {
     val cards = catalog.find(w, PAGE)
     val total = if (cards.size < PAGE) cards.size else catalog.total(w)
     if (total > 0 || w.parts.isEmpty()) return Found(w, cards, total)
@@ -316,6 +335,24 @@ private fun LazyGridScope.titles(f: Found, nav: Nav, first: FocusRequester, onAr
             }
         }
         PosterCard(card, { nav.openTitle(card.key) }, if (i == 0) Modifier.focusRequester(first) else Modifier, onFocus = { onArt(card.poster) }, small = FOUND_W)
+    }
+}
+
+/** The button to look in every language, and then what is there in the ones the viewer does not follow. */
+private fun LazyGridScope.elsewhere(asked: Boolean, there: List<Catalog.Elsewhere>?, nav: Nav, first: FocusRequester, onArt: (String?) -> Unit, onAsk: () -> Unit) {
+    if (there.isNullOrEmpty()) {
+        // The button stays where it is, also when there is nothing: the remote is on it.
+        item("everywhere", span = whole) {
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill(stringResource(if (asked && there == null) R.string.loading else R.string.search_all_languages), onAsk, selected = true)
+                if (there != null) Text(stringResource(R.string.nothing_other_languages), style = MaterialTheme.typography.bodyLarge, color = Ink.Muted, modifier = Modifier.padding(start = 16.dp))
+            }
+        }
+        return
+    }
+    item("elsewhere", span = whole) { Heading(stringResource(R.string.in_other_languages), modifier = Modifier.padding(top = 8.dp)) }
+    itemsIndexed(there, key = { _, it -> "other ${it.card.key}" }) { i, e ->
+        PosterCard(e.card, { nav.openTitle(e.card.key) }, if (i == 0) Modifier.focusRequester(first) else Modifier, onFocus = { onArt(e.card.poster) }, small = FOUND_W, word = spokenIn(e.languages))
     }
 }
 

@@ -90,7 +90,7 @@ const HomeFeed = memo(function HomeFeed(p: { rows: readonly HomeRow[] | null }):
         </Hero>
       ) : null}
       {rows.map((row) => (
-        <HomeRowView key={row.id} row={row} />
+        <HomeRowView key={row.start > 0 ? row.id + '@' + row.start : row.id} row={row} />
       ))}
     </>
   )
@@ -267,7 +267,7 @@ export const HomeRowView = memo(function HomeRowView(p: { row: HomeRow }): JSX.E
     )
   }
   return (
-    <Row title={row.title} cards={row.cards} onMore={onMore}>
+    <Row title={row.title} cards={row.cards} onMore={onMore} start={row.start}>
       {row.style === RowStyle.TOP ? row.cards.map((card, i) => <RankedPoster key={card.key} card={card} rank={i + 1} />) : row.cards.map((card) => <Poster key={card.key} card={card} />)}
     </Row>
   )

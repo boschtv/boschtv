@@ -64,6 +64,25 @@
   -webkit-touch-callout: none;
 }
 
+/* The language it is in, among what was found in the others. */
+.posterWord {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  box-sizing: border-box;
+  max-width: calc(100% - 12px);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #3b6cff;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* It gives way under the finger. */
 .poster:active {
   transform: scale(0.96);
