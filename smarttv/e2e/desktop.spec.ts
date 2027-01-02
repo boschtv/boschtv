@@ -270,6 +270,28 @@ test.describe('desktop app', () => {
     }
   })
 
+  test('the Version panel has the playing file’s own Mbps', async () => {
+    test.setTimeout(90_000)
+    const { app, page } = await launch()
+    try {
+      await bench(page, 'vod?name=Surround&versions=1')
+      const video = page.locator('video').first()
+      await expect(video).toBeAttached({ timeout: 45_000 })
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 30_000 }).toBeGreaterThan(3)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(800)
+      await wakePointer(page)
+      await page.getByLabel(/subtitles/i).first().click()
+      await page.getByText('Version', { exact: true }).first().click()
+      await page.waitForTimeout(600)
+      await page.screenshot({ path: SHOTS + 'version-panel.png' })
+      // The test film is 372 kbit/s; its provider says nothing about that.
+      await expect(page.getByText('0.4 Mbps', { exact: false }).first()).toBeVisible()
+    } finally {
+      await app.close()
+    }
+  })
+
   test('plays a live channel through the relay, and lets go of it when the player closes', async () => {
     test.setTimeout(90_000)
     const { app, page } = await launch()
