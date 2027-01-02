@@ -70,6 +70,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import nl.boschtv.tv.R
 import nl.boschtv.tv.core.RaceTeam
 import nl.boschtv.tv.data.sport.Bout
+import nl.boschtv.tv.data.sport.Club
+import nl.boschtv.tv.data.sport.Clubs
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.Face
 import nl.boschtv.tv.data.sport.Follows
@@ -83,7 +85,9 @@ import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.StatsLeagues
 import nl.boschtv.tv.data.sport.TableGroup
 import nl.boschtv.tv.data.sport.TableRow
+import nl.boschtv.tv.data.sport.Team
 import nl.boschtv.tv.data.sport.Tournament
+import nl.boschtv.tv.player.LiveRed
 import nl.boschtv.tv.player.hm
 import nl.boschtv.tv.player.shortDate
 
@@ -97,6 +101,15 @@ private sealed interface Opened {
     /** The match of these two, by name. */
     data class Darts(val players: Set<String>) : Opened
     data class Race(val part: RacePart) : Opened
+    data class OfMatch(val event: SportEvent) : Opened
+    data class OfClub(val club: Club) : Opened
+}
+
+/** A row of the page: today's matches, the followed clubs, or a sport. */
+private sealed interface Shown {
+    data object Today : Shown
+    data object Mine : Shown
+    data class Of(val kind: SportKind) : Shown
 }
 
 private val CARD_W = 233.dp
@@ -113,17 +126,40 @@ fun SportStatsPage(onBack: () -> Unit) {
     var board by remember { mutableStateOf<RaceBoard?>(null) }
     var clubs by remember { mutableStateOf<Map<SportKind, Map<String, String>>>(emptyMap()) }
     var home by remember { mutableStateOf("") }
+    var today by remember { mutableStateOf<List<SportEvent>>(emptyList()) }
+    // On which channel a match is, by its id.
+    var channels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var own by remember { mutableStateOf<List<Club>>(emptyList()) }
+    val season = remember { mutableStateMapOf<String, ClubFacts>() }
     var ready by remember { mutableStateOf(false) }
     // The rows go by these: known first, for no row to appear above the one the remote is on. A slow line does not hold the page up.
     LaunchedEffect(follows) {
         home = c.prefs.content().home.iso.substringBefore('-')
+        own = Clubs.of(follows)
+        var events = emptyList<SportEvent>()
         val asked = listOf(
+            launch { events = c.sport.todays() },
+            launch { channels = c.sport.today().mapNotNull { m -> m.versions.firstOrNull()?.let { m.event.id to it.name } }.toMap() },
             launch { worlds = c.sport.worlds() },
             launch { clubs = StatsLeagues.SPORTS.map { k -> async { k to c.sport.leaguesOf(k, follows) } }.awaitAll().toMap() },
         )
         withTimeoutOrNull(WAIT) { asked.joinAll() }   // what answers later still comes in
+        val starts = StatsLeagues.SPORTS.flatMap { StatsLeagues.starts(it, follows, clubs[it].orEmpty().keys, home) }.toSet()
+        fun known(e: SportEvent) = e.id in channels || switched[e.league] ?: (e.league in starts)
+        today = Clubs.today(events, follows, ::known)
         ready = true
+        // Scores and clocks go on while the page is open; the matches stay where they are.
+        while (true) {
+            today = Clubs.refreshed(today, Clubs.today(c.sport.todays(), follows, ::known))
+            delay(60_000)
+        }
     }
+    LaunchedEffect(follows) { own = c.sport.clubs(follows) }
+    LaunchedEffect(own) { for (club in own) if (club.leagues.isNotEmpty() || club.kind == SportKind.FOOTBALL) launch { coroutineScope {
+        val place = async { c.sport.place(club) }
+        val played = async { c.sport.season(club) }
+        season[club.key] = ClubFacts(place.await(), played.await())
+    } } }
     LaunchedEffect(Unit) { board = c.sport.race() }
     val picked = remember(follows) { Follows.sports(follows).let { mine -> SHOWN.filter { it in mine } }.ifEmpty { SHOWN } }
     fun leagues(k: SportKind): List<League> {
@@ -163,14 +199,25 @@ fun SportStatsPage(onBack: () -> Unit) {
         }.focusGroup()) {
         Text(stringResource(R.string.sport_stats), style = MaterialTheme.typography.headlineMedium, color = Ink.Text, modifier = Modifier.padding(start = EDGE, top = 30.dp, bottom = 6.dp))
         if (!ready) return@Column
-        val rows = picked.filter { it != SportKind.DARTS || worlds?.let(::pairs).orEmpty().isNotEmpty() }
+        val rows = listOfNotNull(Shown.Today.takeIf { today.isNotEmpty() }, Shown.Mine.takeIf { own.isNotEmpty() }) +
+            picked.filter { it != SportKind.DARTS || worlds?.let(::pairs).orEmpty().isNotEmpty() }.map { Shown.Of(it) }
         CompositionLocalProvider(LocalBack provides back.takeIf { from != null }) { WithPivot((ROW_TOP + ROW_TITLE_H + ROW_PAD_TOP).dp) {
             // Below the last row just enough for it and the one before it to fill the page.
             LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(top = ROW_TOP.dp, bottom = 62.dp)) {
-                itemsIndexed(rows, key = { _, k -> k.name }) { i, k ->
+                itemsIndexed(rows, key = { _, r -> if (r is Shown.Of) r.kind.name else r.toString() }) { i, r ->
                     val start = if (i == 0) Modifier.focusRequester(first) else Modifier
                     val place = { key: String -> if (key == from) Modifier.focusRequester(back) else Modifier }
-                    when (k) {
+                    when (val k = (r as? Shown.Of)?.kind) {
+                        null -> if (r == Shown.Today) StatsRow(stringResource(R.string.today)) {
+                            CardRow { inner -> itemsIndexed(today, key = { _, e -> e.id }) { n, e ->
+                                val key = "match ${e.id}"
+                                StatsCard(Leagues.of(e.league)?.let(::colourOf) ?: Night, { open(key, Opened.OfMatch(e)) }, (if (n == 0) start.focusRequester(inner) else Modifier).then(place(key))) { MatchCard(e, channels[e.id]) }
+                            } }
+                        } else StatsRow(stringResource(R.string.sport_stats_clubs)) {
+                            CardRow { inner -> itemsIndexed(own, key = { _, club -> club.key }) { n, club ->
+                                StatsCard(colourOf(club), { open(club.key, Opened.OfClub(club)) }, (if (n == 0) start.focusRequester(inner) else Modifier).then(place(club.key))) { ClubCard(club, season[club.key]) }
+                            } }
+                        }
                         SportKind.DARTS -> worlds?.let { t -> StatsRow(stringResource(nameOf(k))) {
                             DartsCard(t, start, place) { key, b -> if (t.event(System.currentTimeMillis()) != null) open(key, Opened.Darts(b.sides.map { it.name }.toSet())) }
                         } }
@@ -190,6 +237,8 @@ fun SportStatsPage(onBack: () -> Unit) {
         is Opened.Darts -> worlds?.let { t -> t.event(System.currentTimeMillis())?.let { e ->
             PanelOver({ opened = null }) { TournamentPanel(LiveSport.Match(e, emptyList()), channels = false, players = o.players, solid = true) }
         } }
+        is Opened.OfMatch -> PanelOver({ opened = null }) { MatchPanel(LiveSport.Match(o.event, emptyList()), solid = true) }
+        is Opened.OfClub -> ClubPanel(o.club, season[o.club.key]) { opened = null }
         is Opened.Race -> board?.let { SeasonPanel(it, o.part) { opened = null } }
     }
 }
@@ -257,6 +306,54 @@ private fun LeagueCards(kind: SportKind, leagues: List<League>, facts: Map<Strin
                 }
             }
         }
+    }
+}
+
+/** A match of today: its competition and how far it is, the two clubs, and the channel it is on. */
+@Composable
+private fun MatchCard(e: SportEvent, channel: String?) {
+    val shown = scoreShown(e)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+            LeagueLogo(Leagues.of(e.league), size = 20.dp)
+            Text(e.leagueName, style = small(12), color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+            Text(when (e.state) {
+                EventState.PRE -> hm(e.start)
+                EventState.LIVE -> e.clock.takeIf { shown && it.isNotEmpty() } ?: stringResource(R.string.live_badge)
+                EventState.DONE -> stringResource(R.string.match_done)
+            }, style = small(12, FontWeight.SemiBold), color = when (e.state) { EventState.LIVE -> LiveRed; EventState.PRE -> Ink.Text; else -> Ink.Muted }, maxLines = 1)
+        }
+        Spacer(Modifier.height(8.dp))
+        for (t in listOfNotNull(e.home, e.away)) SideLine(t, if (shown && e.state != EventState.PRE) "${t.score ?: 0}" else "")
+        Spacer(Modifier.weight(1f))
+        if (channel != null) CardFoot(channel)
+    }
+}
+
+@Composable
+private fun SideLine(t: Team, score: String) {
+    Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+        AsyncImage(t.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(24.dp))
+        Text(t.shortName, style = small(15, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp, end = 6.dp))
+        Text(score, style = small(17, FontWeight.Bold), color = Ink.Text, maxLines = 1)
+    }
+}
+
+/** A followed club: where it stands, its last matches and the next one. */
+@Composable
+private fun ClubCard(club: Club, facts: ClubFacts?) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+            AsyncImage(club.logo, null, contentScale = ContentScale.Fit, modifier = Modifier.size(30.dp))
+            Column(Modifier.padding(start = 9.dp)) {
+                Text(club.name, style = small(14, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(placeOf(club, facts), style = small(11), color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Spacer(Modifier.height(3.dp))
+        for (e in Clubs.results(facts?.season.orEmpty()).take(3)) EventLine(e)
+        Spacer(Modifier.weight(1f))
+        Clubs.coming(facts?.season.orEmpty()).firstOrNull()?.let { CardFoot(stringResource(R.string.sport_stats_next, it.home?.shortName + " – " + it.away?.shortName), " · " + whenOf(it.start)) }
     }
 }
 

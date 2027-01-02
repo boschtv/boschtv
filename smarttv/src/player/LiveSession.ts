@@ -12,16 +12,18 @@
  *  - [close] is new: the app keeps one session for good, as Android does; a test or a bench ends its own.
  */
 import type { AppContainer } from '../App'
+import { ChannelCopies } from '../core/ChannelCopies'
+import { Containers } from '../core/Containers'
 import { ISO3, LOCALES } from '../core/LocaleData'
 import { defaultLocale } from '../core/Language'
 import { KEnum } from '../core/Kt'
 import { PlayTime } from '../core/PlayTime'
 import { TrackInfo, TrackList } from '../core/TrackList'
 import type { ChannelVersion, LiveChannel } from '../data/LiveChannels'
-import type { ProgrammeEntity } from '../data/db/Entities'
+import type { ChannelEntity, ProgrammeEntity } from '../data/db/Entities'
 import { Watching } from '../data/Watching'
 import type { Given, Room } from '../data/household/Room'
-import { coerceAtLeast, coerceIn, distinct, distinctBy, firstOrNull, maxByOrNull } from '../kit/collections'
+import { coerceAtLeast, coerceIn, distinct, distinctBy, firstOrNull, maxByOrNull, sortedWith } from '../kit/collections'
 import { MutableStateFlow } from '../kit/flow'
 import { now as running } from '../kit/keys'
 import { Scope } from '../kit/scope'
@@ -115,6 +117,8 @@ export class LiveState {
   readonly versions = new MutableStateFlow<ChannelVersion[]>([])
   /** What is on now (first) and next, as far as the guide knows. */
   readonly programmes = new MutableStateFlow<ProgrammeEntity[]>([])
+  /** The channel [programmes] are of: just after a switch they are still the last one's. */
+  guideOf: string | null = null
   /** Watching behind live: the programme on screen, which may be over on TV. */
   readonly passed = new MutableStateFlow<ProgrammeEntity | null>(null)
   readonly buffering = new MutableStateFlow(true)
@@ -192,8 +196,7 @@ export class LiveSession {
   private movedAt = 0
   private tried = new Set<number>()
   private ext = 'ts'
-  /** The container a picture last came in on this line: the other one may be refused for every channel. */
-  private works: string | null = null
+  private readonly containers = new Containers()
   /** The container the player has open now: [ext] may already be the one to try next. */
   private container = 'ts'
   private shiftStart: number | null = null
@@ -273,7 +276,9 @@ export class LiveSession {
           if (state.replay.value === null && this.shiftStart === null) {
             // It came after all, while the next try was waiting: that one is off.
             this.retryJob?.cancel()
-            this.works = this.ext = this.container
+            this.ext = this.container
+            const ch = state.current.value
+            if (ch !== null) this.containers.played(this.container, ch.family, Date.now())
           }
           state.opened.value = state.opened.value + 1
         }
@@ -332,7 +337,10 @@ export class LiveSession {
     if (first && this.made !== null && idle(this.made) && ch !== null && this.state.replay.value === null) {
       this.attempt = 0
       if (this.movedAt !== 0) this.tune(ch, true, null, this.state.broadcast.value)
-      else this.launch(() => this.open(ch))
+      else {
+        this.ext = this.containers.first(Date.now())
+        this.launch(() => this.open(ch))
+      }
     }
   }
 
@@ -373,8 +381,7 @@ export class LiveSession {
     const c = this.c
     const state = this.state
     const snap = await c.live.snapshot()
-    this.ext = await c.prefs.liveExt()
-    this.works = null
+    this.containers.begin(await c.prefs.liveExt())
     const [lastId, lastGroup] = await c.prefs.lastChannel()
     const wanted = channelId !== null ? snap.of(channelId) : null
     const lastFamily = await c.prefs.lastFamily()
@@ -454,7 +461,7 @@ export class LiveSession {
       state.broadcast.value = main
       if (!immediate) await s.delay(280)
       this.attempt = 0
-      if (this.works !== null) this.ext = this.works
+      this.ext = this.containers.first(Date.now())
       const versions = await s.guard(c.live.versions(ch))
       state.versions.value = c.live.offered(ch)
       state.version.value = version ?? firstOrNull(versions, (it) => !this.tried.has(it.copy.id)) ?? firstOrNull(versions)
@@ -467,6 +474,7 @@ export class LiveSession {
         if (v !== null) await s.guard(c.prefs.saveLastChannel(v.copy.id, state.zapGroup.value))
       }
       state.programmes.value = await s.guard(this.schedule(ch, 2))
+      state.guideOf = ch.family
     })
   }
 
@@ -545,9 +553,9 @@ export class LiveSession {
     if (!refuses(e) || ch === null || state.replay.value !== null || state.behind.value) return this.retry()
     if (!this.shown || state.elsewhere.value !== null || this.others?.yielded) return
     this.refusals++
-    if (this.refusals === 2) this.ext = this.ext === 'm3u8' ? 'ts' : 'm3u8'
+    if (this.refusals === 2) this.ext = Containers.other(this.ext)
     if (this.refusals >= 3) {
-      if (this.works !== null) this.ext = this.works
+      this.ext = this.containers.first(Date.now())
       const v = state.version.value
       if (v !== null) this.tried.add(v.copy.id)
       const next = this.refusals < REFUSALS ? firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id)) : null
@@ -598,9 +606,9 @@ export class LiveSession {
       return
     }
     this.attempt++
-    if (this.attempt === 2) this.ext = this.ext === 'm3u8' ? 'ts' : 'm3u8'
+    if (this.attempt === 2) this.ext = Containers.other(this.ext)
     if (this.attempt >= 3) {
-      if (this.works !== null) this.ext = this.works // the other container was no better
+      this.ext = this.containers.first(Date.now()) // the other container was no better
       const v = state.version.value
       if (v !== null) this.tried.add(v.copy.id)
       const next = firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id))
@@ -680,7 +688,10 @@ export class LiveSession {
   /** Back to the live moment of the current channel. */
   goLive(): void {
     const ch = this.state.current.value
-    if (ch !== null) this.tune(ch, true, this.state.version.value)
+    if (ch === null) return
+    // The stream opens again anyway: on the best, when the app left that a while ago.
+    const lighter = this.movedAt !== 0 && Date.now() - this.movedAt > SHARP_AGAIN_MS
+    this.tune(ch, true, lighter ? null : this.state.version.value)
   }
 
   pause(): void {
@@ -746,6 +757,7 @@ export class LiveSession {
       player.playWhenReady = true
       this.opening = null
       state.programmes.value = await s.guard(this.schedule(ch, 2))
+      state.guideOf = ch.family
     })
   }
 
@@ -851,7 +863,8 @@ export class LiveSession {
     if (!ch.archive || onTv + after >= Date.now() - 5_000) return []
     const v = this.state.version.value?.copy
     const playing = v && v.archive && ch.family === this.state.current.value?.family ? v : null
-    const copies = distinctBy((playing ? [playing] : []).concat(ch.copies.filter((it) => it.archive)), (it) => it.id)
+    const score = (it: ChannelEntity) => ChannelCopies.quality(it.name).score
+    const copies = sortedWith(this.c.live.offered(ch).map((it) => it.copy).filter((it) => it.archive), (a, b) => score(b) - score(a) || Number(b.id === playing?.id) - Number(a.id === playing?.id))
     const from = onTv - before
     const start = from - (from % 60_000)
     const minutes = Math.floor((onTv + after - start) / 60_000) + 2

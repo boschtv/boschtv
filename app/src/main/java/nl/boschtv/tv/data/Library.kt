@@ -384,7 +384,7 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
             val still = if (p.isEpisode) stills[p.titleKey]?.get(p.season to p.number)?.takeIf { !it.isNullOrBlank() } else null
             c.copy(
                 progress = if (p.durationMs > 0) (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f) else 0f,
-                label = p.label ?: remaining(p), wideImage = still ?: p.image ?: c.backdrop,
+                label = p.label ?: remaining(p), wideImage = wideOf(p, c, still),
             )
         }
     }
@@ -615,6 +615,9 @@ class Library(private val user: UserDatabase, private val channels: ChannelDao, 
         )
     }
 }
+
+/** A film by its picture of now: the one kept when it was played is wrong once the film turns out to be another. */
+internal fun wideOf(p: ProgressEntity, c: Card, still: String?): String? = if (p.isEpisode) still ?: p.image ?: c.backdrop else c.backdrop ?: p.image
 
 val Card.kindLabel get() = nl.boschtv.tv.ui.Texts.get(if (SeriesList.idOf(key) != null) nl.boschtv.tv.R.string.kind_film_series else if (kind == KIND_MOVIE) nl.boschtv.tv.R.string.kind_movie else nl.boschtv.tv.R.string.kind_series)
 

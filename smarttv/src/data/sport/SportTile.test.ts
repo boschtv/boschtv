@@ -1,5 +1,6 @@
 // Port of SportTileTest.kt. The other team sports from recorded ESPN answers of 2026-12-26, and how a sport tile looks without a picture.
 import { describe, expect, it } from 'vitest'
+import type { ProgrammeEntity } from '../db/Entities'
 import { EspnParser } from './EspnParser'
 import { fixture } from './Fixtures'
 import { MatchAlerts } from './MatchAlerts'
@@ -15,6 +16,7 @@ const bristol = EspnParser.other(fixture('rugby-prem.json'), league('rugby.prem'
 const arsenal = EspnParser.soccer(fixture('champions-league.json')).find((it) => it.id === '401915367')!
 
 const team = (color: string | null, alternate: string | null = null) => new Team('1', 'A', 'A', 'A', [], null, null, color, alternate)
+const on = (title: string, categories: string | null = null) => ({ title, categories, subtitle: null }) as unknown as ProgrammeEntity
 const item = (title: string, e: SportEvent, category: string | null, subtitle: string | null = null) =>
   new GuideItem('k', 'Sport 1', 'NL', e.start - 5 * 60_000, e.start + 150 * 60_000, title, subtitle, null, category)
 
@@ -110,5 +112,15 @@ describe('faded', () => {
   it('goes into the night blue of the app', () => {
     expect(SportTile.faded('#0a0a24')).toBe('#0a0a24')
     expect(SportTile.faded('#ff0000')).toBe('#600717')
+  })
+
+  it('aChannelNamedAfterARaceShowsSomethingElse', () => {
+    expect(SportTile.otherSport(null, on('World Darts Championship'))).toBe(true)
+    expect(SportTile.otherSport(null, on('Studio', 'Sport|Voetbal'))).toBe(true)
+    expect(SportTile.otherSport(null, on('Formule 1: Grand Prix van Abu Dhabi'))).toBe(false)
+    // The scoreboard goes before the guide; not known is not another sport.
+    expect(SportTile.otherSport(arsenal, on('Formule 1: Grand Prix van Abu Dhabi'))).toBe(true)
+    expect(SportTile.otherSport(null, on('Journaal', 'Nieuws'))).toBe(false)
+    expect(SportTile.otherSport(null, null)).toBe(false)
   })
 })

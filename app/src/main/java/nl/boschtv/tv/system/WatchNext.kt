@@ -47,7 +47,7 @@ class WatchNext(private val context: Context, private val catalog: Catalog, priv
                 p.season?.let { b.setSeasonNumber(it) }
                 p.number?.let { b.setEpisodeNumber(it) }
                 p.label?.let { b.setEpisodeTitle(it) }
-                (p.image ?: card.backdrop ?: card.poster)?.let { b.setPosterArtUri(Uri.parse(it)) }
+                ((if (p.isEpisode) p.image ?: card.backdrop else card.backdrop ?: p.image) ?: card.poster)?.let { b.setPosterArtUri(Uri.parse(it)) }
                 if (p.durationMs > 0) {
                     b.setDurationMillis(p.durationMs.toInt())
                     b.setLastPlaybackPositionMillis(p.positionMs.coerceIn(0, p.durationMs).toInt())

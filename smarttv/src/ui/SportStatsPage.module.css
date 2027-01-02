@@ -199,6 +199,114 @@
   white-space: pre;
 }
 
+/* ---- a match of today, and a followed club ----------------------------------------------------- */
+
+.matchHead {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 26dp;
+  margin-bottom: 8dp;
+  font-size: 12sp;
+  line-height: 16sp;
+  white-space: nowrap;
+}
+
+.competition {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding: 0 8dp;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.at {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.at.live {
+  color: #e5484d;
+}
+
+.at.over {
+  color: var(--ink-muted);
+}
+
+.sideLine {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 32dp;
+}
+
+.sideLogo {
+  flex-shrink: 0;
+  width: 24dp;
+  height: 24dp;
+}
+
+.sideName {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding: 0 6dp 0 10dp;
+  overflow: hidden;
+  font-size: 15sp;
+  font-weight: 600;
+  line-height: 19sp;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sideScore {
+  flex-shrink: 0;
+  font-size: 17sp;
+  font-weight: 700;
+  line-height: 21sp;
+}
+
+.clubHead {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 34dp;
+  margin-bottom: 3dp;
+}
+
+.clubLogo {
+  flex-shrink: 0;
+  width: 30dp;
+  height: 30dp;
+}
+
+.clubText {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding-left: 9dp;
+}
+
+.clubName,
+.clubPlace {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.clubName {
+  font-size: 14sp;
+  font-weight: 600;
+  line-height: 18sp;
+}
+
+.clubPlace {
+  color: var(--ink-soft);
+  font-size: 11sp;
+  font-weight: 500;
+  line-height: 15sp;
+}
+
 /* ---- choose leagues ---------------------------------------------------------------------------- */
 
 .choose {

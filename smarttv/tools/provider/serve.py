@@ -95,6 +95,10 @@ def live_streams(base, category=None):
 
 serve.channels.live_streams = live_streams
 
+# No guide for the race's channels: a borrowed one would say there is cycling or tennis on an F1 channel.
+_programmes = serve.channels.programmes
+serve.channels.programmes = lambda ch, now=None: [] if ch["cat"] == RACE_CAT else _programmes(ch, now)
+
 
 def make_film():
     """A 720p test pattern with a tone and the two subtitle files next to this script as tracks."""

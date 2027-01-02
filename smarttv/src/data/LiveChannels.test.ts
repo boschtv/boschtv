@@ -66,6 +66,11 @@ describe('LiveChannels.snapshot', () => {
     expect((await live.broadcastOf(ver))?.family).toBe('/f1tvpro')
     expect(await live.broadcastOf(snap.byFamily.get('/f1tvpro')!)).toBeNull()
     expect(await live.broadcastOf(snap.byFamily.get('0/npo1')!)).toBeNull()
+    // Darts on the channel named after Formula 1: no cameras, until a race is on there.
+    const pro = snap.byFamily.get('/f1tvpro')!
+    expect(await live.cameras(pro)).not.toBeNull()
+    expect(await live.cameras(pro, false, null, [], true)).toBeNull()
+    expect(await live.cameras(pro, true, null, [], true)).not.toBeNull()
   })
 
   it('is kept until the catalog changes, and not built twice at once', async () => {

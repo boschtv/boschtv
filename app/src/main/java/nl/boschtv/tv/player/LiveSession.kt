@@ -19,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import nl.boschtv.tv.core.ChannelCopies
 import nl.boschtv.tv.AppContainer
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.ChannelVersion
@@ -87,6 +88,8 @@ class LiveState {
     var versions by mutableStateOf<List<ChannelVersion>>(emptyList())
     /** What is on now (first) and next, as far as the guide knows. */
     var programmes by mutableStateOf<List<ProgrammeEntity>>(emptyList())
+    /** The channel [programmes] are of: just after a switch they are still the last one's. */
+    var guideOf: String? = null
     /** Watching behind live: the programme on screen, which may be over on TV. */
     var passed by mutableStateOf<ProgrammeEntity?>(null)
     var buffering by mutableStateOf(true)
@@ -145,8 +148,7 @@ class LiveSession(private val c: AppContainer) {
     private var movedAt = 0L
     private var tried = HashSet<Long>()
     private var ext = "ts"
-    /** The container a picture last came in on this line: the other one may be refused for every channel. */
-    private var works: String? = null
+    private val containers = nl.boschtv.tv.core.Containers()
     /** The container the player has open now: [ext] may already be the one to try next. */
     private var opened = "ts"
     private var shiftStart: Long? = null
@@ -187,7 +189,7 @@ class LiveSession(private val c: AppContainer) {
                 others?.playback(s)
                 // It came after all, while the next try was waiting: that one is off.
                 if (s == Player.STATE_READY && state.replay == null && shiftStart == null) { retryJob?.cancel(); ext = opened }
-                if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.refused = false; state.started = true; wasReady = true; state.opened++; if (state.replay == null && shiftStart == null) works = opened }
+                if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.refused = false; state.started = true; wasReady = true; state.opened++; if (state.replay == null && shiftStart == null) state.current?.let { containers.played(opened, it.family, System.currentTimeMillis()) } }
                 if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
                 if (s == Player.STATE_ENDED) { if (replayDone()) goLive() else if (!goesOn()) { if (state.started) cause = StopCause.NOTHING_CAME; retry() } }
             }
@@ -226,7 +228,7 @@ class LiveSession(private val c: AppContainer) {
         if (state.elsewhere != null) return
         if (first && made?.playbackState == Player.STATE_IDLE) state.current?.let { ch -> if (state.replay == null) {
             attempt = 0
-            if (movedAt != 0L) tune(ch, immediate = true, broadcast = state.broadcast) else scope.launch { open(ch) }
+            if (movedAt != 0L) tune(ch, immediate = true, broadcast = state.broadcast) else { ext = containers.first(System.currentTimeMillis()); scope.launch { open(ch) } }
         } }
     }
 
@@ -259,7 +261,7 @@ class LiveSession(private val c: AppContainer) {
     /** The channel to show when live TV opens: [channelId] if given, else the last one watched, else the first. */
     suspend fun start(channelId: Long? = null) {
         val snap = c.live.snapshot()
-        ext = c.prefs.liveExt(); works = null
+        containers.begin(c.prefs.liveExt())
         val (lastId, lastGroup) = c.prefs.lastChannel()
         val wanted = channelId?.let { snap.of(it) }
         val last = c.prefs.lastFamily()?.let { snap.byFamily[it] } ?: lastId?.let { snap.of(it) }
@@ -299,7 +301,7 @@ class LiveSession(private val c: AppContainer) {
             state.broadcast = main
             if (!immediate) delay(280)
             attempt = 0
-            works?.let { ext = it }
+            ext = containers.first(System.currentTimeMillis())
             val versions = c.live.versions(ch)
             state.versions = c.live.offered(ch)
             state.version = version ?: versions.firstOrNull { it.copy.id !in tried } ?: versions.firstOrNull()
@@ -310,6 +312,7 @@ class LiveSession(private val c: AppContainer) {
                 state.version?.let { c.prefs.saveLastChannel(it.copy.id, state.zapGroup) }
             }
             state.programmes = schedule(ch, 2)
+            state.guideOf = ch.family
         }
     }
 
@@ -380,9 +383,9 @@ class LiveSession(private val c: AppContainer) {
         if (!refuses(error) || state.replay != null || state.behind) return retry()
         if (!shown || state.elsewhere != null || others?.yielded == true) return
         refusals++
-        if (refusals == 2) ext = if (ext == "m3u8") "ts" else "m3u8"
+        if (refusals == 2) ext = nl.boschtv.tv.core.Containers.other(ext)
         if (refusals >= 3) {
-            works?.let { ext = it }
+            ext = containers.first(System.currentTimeMillis())
             state.version?.let { tried += it.copy.id }
             val next = if (refusals < REFUSALS) state.versions.firstOrNull { it.copy.id !in tried } else null
             if (next == null) {
@@ -417,9 +420,9 @@ class LiveSession(private val c: AppContainer) {
         // The archive piece ran out (caught up with live), or the memory of a pause is used up: live again.
         if (state.behind) { attempt = 0; scope.launch { if (shown && state.current?.family == ch.family) open(ch) }; return }
         attempt++
-        if (attempt == 2) ext = if (ext == "m3u8") "ts" else "m3u8"
+        if (attempt == 2) ext = nl.boschtv.tv.core.Containers.other(ext)
         if (attempt >= 3) {
-            works?.let { ext = it }   // the other container was no better
+            ext = containers.first(System.currentTimeMillis())   // the other container was no better
             state.version?.let { tried += it.copy.id }
             val next = state.versions.firstOrNull { it.copy.id !in tried }
             if (next != null) {
@@ -474,7 +477,11 @@ class LiveSession(private val c: AppContainer) {
     private fun toLive() { shiftStart = null; opening = null; state.passed = null; lookedAt = 0; lag = 0; state.behind = false; state.paused = false; state.lagMs = 0; state.clip = null }
 
     /** Back to the live moment of the current channel. */
-    fun goLive() { state.current?.let { tune(it, immediate = true, version = state.version) } }
+    fun goLive() {
+        // The stream opens again anyway: on the best, when the app left that a while ago.
+        val lighter = movedAt != 0L && System.currentTimeMillis() - movedAt > SHARP_AGAIN_MS
+        state.current?.let { tune(it, immediate = true, version = state.version.takeIf { !lighter }) }
+    }
 
     fun pause() {
         if (state.paused) return
@@ -517,6 +524,7 @@ class LiveSession(private val c: AppContainer) {
             player.prepare(); player.playWhenReady = true
             opening = null
             state.programmes = schedule(ch, 2)
+            state.guideOf = ch.family
         }
     }
 
@@ -596,8 +604,8 @@ class LiveSession(private val c: AppContainer) {
     data class ClipSource(val copy: Long, val url: String, val from: Long, val to: Long)
 
     /**
-     * Where a moment can be fetched from, best first: the copy playing, then the channel's other copies with
-     * catch-up. A provider can mark catch-up that its servers then do not have, so one copy is not enough.
+     * Where a moment can be fetched from: the channel's copies with catch-up, the sharpest first (of two
+     * equally sharp ones the copy playing). A provider can mark catch-up that its servers then do not have, so one copy is not enough.
      * [channel]: where the match is on, which need not be the channel playing.
      */
     suspend fun clipSources(at: Long, channel: LiveChannel? = state.current, before: Long = CLIP_BEFORE_MS, after: Long = CLIP_AFTER_MS): List<ClipSource> {
@@ -606,7 +614,8 @@ class LiveSession(private val c: AppContainer) {
         // Catch-up has a moment once it is over on TV.
         if (!ch.archive || at + after >= System.currentTimeMillis() - 5_000) return emptyList()
         val playing = state.version?.copy?.takeIf { it.archive && ch.family == state.current?.family }
-        val copies = (listOfNotNull(playing) + ch.copies.filter { it.archive }).distinctBy { it.id }
+        val copies = c.live.offered(ch).map { it.copy }.filter { it.archive }
+            .sortedWith(compareByDescending<nl.boschtv.tv.data.db.ChannelEntity> { ChannelCopies.quality(it.name).score }.thenByDescending { it.id == playing?.id })
         val from = at - before
         val start = from - from % 60_000
         val minutes = ((at + after - start) / 60_000).toInt() + 2
@@ -689,7 +698,18 @@ class LiveSession(private val c: AppContainer) {
     fun forgetHold() { held = null }
 
     /** The programme's sound off while a clip plays over it. */
-    fun mute(on: Boolean) { made?.volume = if (on) 0f else 1f }
+    private var muted = false
+
+    /**
+     * The programme's sound off while a clip plays over it. Not just silent: its sound track is let go too. A TV
+     * or receiver that decodes the sound itself has room for one, and the clip's own would stay without.
+     */
+    fun mute(on: Boolean) {
+        muted = on
+        val p = made ?: return
+        p.volume = if (on) 0f else 1f
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, on || soundOff).build()
+    }
 
     /**
      * The programme's picture off (a clip plays): its video decoder is let go, so the clip gets the box's
@@ -812,7 +832,7 @@ class LiveSession(private val c: AppContainer) {
     private fun sound(on: Boolean) {
         val p = made ?: return
         soundOff = !on; soundBack = 0
-        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !on).build()
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, !on || muted).build()
     }
 
     /** The sound that had stopped has been coming in again for a few seconds: on again. */

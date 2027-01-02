@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import nl.boschtv.tv.core.GuideGenre
 import nl.boschtv.tv.core.Language
@@ -148,15 +149,14 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     /** The numbers of a basketball, American football, ice hockey or rugby game; null when ESPN has none (yet) or can't be reached. */
     suspend fun game(m: Match): GameStats? = runCatching { espn.game(m.event) }.getOrNull()
 
-    /** A goal or a card of a match on one of the viewer's channels with catch-up: one line of the Moments list. */
+    /** A goal or a card of a match on one of the viewer's channels with catch-up: one line of the Replays list. */
     data class MatchMoment(val match: Match, val moment: Moment, val channel: LiveChannel) {
         /** The same moment from one minute to the next, as the list is refreshed. */
         val key: String get() = "${match.event.id}|${moment.kind}|${moment.minute}|${moment.player}"
     }
 
-    /** Every goal and card so far in today's soccer matches that can be watched again (newest match first). */
-    suspend fun moments(): List<MatchMoment> = today().filter { it.event.sport == Sport.SOCCER && it.event.state != EventState.PRE }
-        .sortedByDescending { it.event.start }
+    /** Every goal and card so far in today's soccer matches that can be watched again (your own clubs first, then the matches being played). */
+    suspend fun moments(): List<MatchMoment> = MomentList.sorted(today().filter { it.event.sport == Sport.SOCCER && it.event.state != EventState.PRE }, follows()) { it.event }
         .flatMap { m ->
             val ch = m.versions.firstOrNull { it.channel.archive }?.channel ?: return@flatMap emptyList()
             m.event.moments.map { MatchMoment(m, it, ch) }
@@ -202,12 +202,50 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         StatsLeagues.of(kind).map { l -> async { teams(l).firstNotNullOfOrNull { t -> clubs[Follows.key(kind, t)] }?.let { l.code to it } } }.mapNotNull { it.await() }.toMap()
     }
 
+    /** Every match and session of today by the scoreboard, on a channel of the viewer or not; past midnight also last night's football. */
+    suspend fun todays(now: Long = System.currentTimeMillis()): List<SportEvent> = coroutineScope {
+        val late = async { lateOnes(now) }
+        runCatching { espn.events() }.getOrDefault(emptyList()) + late.await()
+    }
+
+    /** The clubs in [follows] with the leagues each plays in. */
+    suspend fun clubs(follows: List<Follow>): List<Club> = coroutineScope {
+        Clubs.of(follows).map { club ->
+            async {
+                val found = StatsLeagues.of(club.kind).map { l -> async { teams(l).firstOrNull { Follows.key(club.kind, it) == club.key }?.let { l to it } } }.awaitAll().filterNotNull()
+                val team = found.firstOrNull()?.second
+                club.copy(name = team?.shortName ?: club.name, logo = team?.logo ?: club.logo, color = SportTile.colours(team, null).first, leagues = Clubs.ownFirst(found.map { it.first }))
+            }
+        }.awaitAll()
+    }
+
+    /** Where [club] stands in the first of its leagues with a table. */
+    suspend fun place(club: Club): ClubPlace? = club.leagues.firstNotNullOfOrNull { l ->
+        tables(l).flatMap { it.rows }.firstOrNull { it.teamId == club.id }?.let { ClubPlace(l, it) }
+    }
+
+    /** What [club] played and plays this season. Today's match as the scoreboard has it: with its clock and score. */
+    suspend fun season(club: Club): List<SportEvent> = coroutineScope {
+        val today = async { todays() }
+        val all = runCatching { espn.season(club) }.getOrDefault(emptyList())
+            .ifEmpty { club.leagues.map { l -> async { matches(l) } }.awaitAll().flatten() }
+        (today.await() + all).filter(club::plays).distinctBy { it.id }.sortedBy { it.start }
+    }
+
+    /** The players of [club], from the first of its leagues that has them. */
+    suspend fun squad(club: Club): List<Member> =
+        club.leagues.firstNotNullOfOrNull { l -> runCatching { espn.squad(l, club) }.getOrDefault(emptyList()).ifEmpty { null } }.orEmpty()
+
+    /** Football that began late yesterday is on after midnight too, and the scoreboard goes by the day. */
+    private suspend fun lateOnes(now: Long): List<SportEvent> {
+        val clock = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
+        return if (clock.hour >= 4) emptyList() else runCatching { espn.events(clock.toLocalDate().minusDays(1)) }.getOrDefault(emptyList()).filter { it.sport == Sport.SOCCER }
+    }
+
     private suspend fun find(now: Long): List<Match> = coroutineScope {
         val other = async { runCatching { espn.tournaments(now) }.getOrDefault(emptyList()) }
         val worlds = async { runCatching { darts.worlds(now) }.getOrNull() }
-        // A match that began late in the evening is on after midnight too, and the scoreboard goes by the day.
-        val clock = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
-        val late = async { if (clock.hour >= 4) emptyList() else runCatching { espn.events(clock.toLocalDate().minusDays(1)) }.getOrDefault(emptyList()).filter { it.sport == Sport.SOCCER } }
+        val late = async { lateOnes(now) }
         val scores = runCatching { espn.events() }
         val tournaments = other.await() + listOfNotNull(worlds.await())
         // Nothing from anywhere is no answer: the last list stays, and it is asked again soon.

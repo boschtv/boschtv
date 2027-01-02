@@ -135,6 +135,23 @@ class Espn(http: OkHttpClient) {
         }
     }
 
+    /** The season of [club], played and to come, in every competition; empty when ESPN has none (rugby). */
+    suspend fun season(club: Club): List<SportEvent> = withContext(Dispatchers.IO) {
+        val football = club.kind == SportKind.FOOTBALL
+        // What is to come is in one list for all competitions. What was played is not complete there: each competition has its own.
+        val lists = (if (football) listOf("soccer/all/teams/${club.id}/schedule?fixture=true" to null, "soccer/all/teams/${club.id}/schedule" to null) else emptyList()) +
+            club.leagues.map { "${path(it)}/teams/${club.id}/schedule" to it }
+        coroutineScope {
+            lists.map { (url, l) -> async { cached("$SITE/$url", ::eventsTtl) { if (football || l == null) EspnParser.soccer(it) else EspnParser.other(it, l) } } }
+                .awaitAll().flatMap { it.orEmpty() }.distinctBy { it.id }.sortedBy { it.start }
+        }
+    }
+
+    /** The players of [club] in [league]; empty when ESPN has none. */
+    suspend fun squad(league: League, club: Club): List<Member> = withContext(Dispatchers.IO) {
+        cached("$SITE/${path(league)}/teams/${club.id}/roster", { 6 * HOUR }) { EspnParser.squad(it).ifEmpty { null } }.orEmpty()
+    }
+
     private fun matches(root: JsonObj, league: League): List<SportEvent> =
         if (league.kind == SportKind.FOOTBALL) EspnParser.soccer(root, league) else EspnParser.other(root, league)
 

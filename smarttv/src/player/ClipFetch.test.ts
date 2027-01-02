@@ -41,9 +41,12 @@ describe('ClipFetch', () => {
     expect(r.last).toBe(size - 1)
   })
 
-  it('a list of qualities leads to its first one', () => {
+  it('a list of qualities leads to its sharpest one', () => {
     const master = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\nhd/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nsd/index.m3u8\n'
     expect(ClipFetch.variant(base, master)).toBe('http://cdn.example/timeshift/x/hd/index.m3u8')
+    const last = '#EXTM3U\n#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=9000000,BANDWIDTH=1000000\nsd/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\nhd/index.m3u8\n'
+    expect(ClipFetch.variant(base, last)).toBe('http://cdn.example/timeshift/x/hd/index.m3u8')
+    expect(ClipFetch.variant(base, '#EXTM3U\n#EXT-X-STREAM-INF:\na/index.m3u8\n#EXT-X-STREAM-INF:\nb/index.m3u8\n')).toBe('http://cdn.example/timeshift/x/a/index.m3u8')
     expect(ClipFetch.variant(base, minutes)).toBeNull()
   })
 

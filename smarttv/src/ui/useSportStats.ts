@@ -3,6 +3,7 @@
  * the choices a card makes. Drawn by ui/SportStatsPage.tsx (TV, desktop) and phone/SportStats.tsx.
  */
 import { useRef, useState } from 'react'
+import { Clubs, type Club, type ClubPlace } from '../data/sport/Clubs'
 import { Follows } from '../data/sport/Follows'
 import { EventState, Leagues, SportKind, type League, type SportEvent, type TableGroup, type TableRow } from '../data/sport/Model'
 import type { RaceBoard } from '../data/sport/RaceBoard'
@@ -12,12 +13,18 @@ import { coerceIn, sortedBy, takeLast } from '../kit/collections'
 import { useFlow, useLaunched, useScope } from '../kit/hooks'
 import { dayName, dayNumber, hm } from '../player/TimelineClock'
 import { useContainer } from './Components'
-import { Texts } from './Texts'
+import { t, Texts } from './Texts'
 
 /** What a league shows: its tables (none for a cup) and the round it plays now or next. */
 export interface LeagueFacts {
   readonly tables: TableGroup[]
   readonly round: SportEvent[]
+}
+
+/** What the page knows of a club: where it stands and its season. */
+export interface ClubFacts {
+  readonly place: ClubPlace | null
+  readonly season: SportEvent[]
 }
 
 const WAIT = 2_500
@@ -39,6 +46,12 @@ export interface SportStats {
   readonly clubs: ReadonlyMap<SportKind, Map<string, string>>
   /** The keys of what the viewer follows. */
   readonly mine: ReadonlySet<string>
+  /** Today's matches, and by the id of one the channel it is on. */
+  readonly today: SportEvent[]
+  readonly channels: ReadonlyMap<string, string>
+  /** The clubs the viewer follows, and by key what is known of each. */
+  readonly followed: Club[]
+  readonly seasons: ReadonlyMap<string, ClubFacts>
 }
 
 export function useSportStats(): SportStats {
@@ -52,18 +65,57 @@ export function useSportStats(): SportStats {
   const [clubs, setClubs] = useState<ReadonlyMap<SportKind, Map<string, string>>>(new Map<SportKind, Map<string, string>>())
   const [home, setHome] = useState('')
   const [ready, setReady] = useState(false)
+  const [today, setToday] = useState<SportEvent[]>([])
+  const [channels, setChannels] = useState<ReadonlyMap<string, string>>(new Map<string, string>())
+  const [followed, setFollowed] = useState<Club[]>([])
+  const [seasons, setSeasons] = useState<ReadonlyMap<string, ClubFacts>>(new Map<string, ClubFacts>())
+  const switches = useRef(switched)
+  switches.current = switched
   // The rows go by these: known first, for no row to appear above the one the remote is on. A slow line does not hold the page up.
   useLaunched(
     async (s) => {
-      setHome((await s.guard(c.prefs.contentNow())).home.iso.split('-')[0]!)
+      setFollowed(Clubs.of(follows))
+      const iso = (await s.guard(c.prefs.contentNow())).home.iso.split('-')[0]!
+      setHome(iso)
+      let events: SportEvent[] = []
+      let on: ReadonlyMap<string, string> = new Map<string, string>()
+      let playing: ReadonlyMap<SportKind, Map<string, string>> = new Map<SportKind, Map<string, string>>()
       const asked = Promise.all([
         c.sport.worlds().then((it) => s.active && setWorlds(it)),
-        Promise.all(StatsLeagues.SPORTS.map(async (k): Promise<[SportKind, Map<string, string>]> => [k, await c.sport.leaguesOf(k, follows)])).then((it) => s.active && setClubs(new Map(it))),
+        Promise.all(StatsLeagues.SPORTS.map(async (k): Promise<[SportKind, Map<string, string>]> => [k, await c.sport.leaguesOf(k, follows)])).then((it) => {
+          playing = new Map(it)
+          if (s.active) setClubs(playing)
+        }),
+        c.sport.todays().then((it) => void (events = it)),
+        c.sport.today().then((it) => {
+          on = new Map(it.filter((m) => m.versions.length > 0).map((m): [string, string] => [m.event.id, m.versions[0]!.channel.name]))
+          if (s.active) setChannels(on)
+        }),
       ])
       await s.guard(Promise.race([asked, s.delay(WAIT)])) // what answers later still comes in
+      const starts = new Set(([] as string[]).concat(...StatsLeagues.SPORTS.map((k) => StatsLeagues.starts(k, follows, Array.from((playing.get(k) ?? new Map<string, string>()).keys()), iso))))
+      const known = (e: SportEvent): boolean => on.has(e.id) || (switches.current.get(e.league) ?? starts.has(e.league))
+      setToday(Clubs.today(events, follows, known))
       setReady(true)
+      // Scores and clocks go on while the page is open; the matches stay where they are.
+      for (;;) {
+        const now = Clubs.today(await s.guard(c.sport.todays()), follows, known)
+        setToday((shown) => Clubs.refreshed(shown, now))
+        await s.delay(60_000)
+      }
     },
     [follows],
+  )
+  useLaunched(async (s) => setFollowed(await s.guard(c.sport.clubs(follows))), [follows])
+  useLaunched(
+    async (s) => {
+      followed.filter((it) => it.leagues.length > 0 || it.kind === SportKind.FOOTBALL).forEach((club) => {
+        void Promise.all([c.sport.place(club), c.sport.season(club)]).then(([place, season]) => {
+          if (s.active) setSeasons((old) => new Map(old).set(club.key, { place, season }))
+        })
+      })
+    },
+    [followed],
   )
   useLaunched(async (s) => setBoard(await s.guard(c.sport.race())), [])
   const chosen = Follows.sports(follows)
@@ -90,8 +142,15 @@ export function useSportStats(): SportStats {
     [shown.map((it) => it.code).join()],
   )
   const rows = ready ? picked.filter((it) => it !== SportKind.DARTS || (worlds !== null && pairs(worlds).length > 0)) : []
-  return { ready, rows, leagues, facts, worlds, board, clubs, mine: own }
+  return { ready, rows, leagues, facts, worlds, board, clubs, mine: own, today, channels, followed, seasons }
 }
+
+/** "No. 2 · Eredivisie"; only the league for a club without a place yet. */
+export const placeOf = (club: Club, facts: ClubFacts | null): string =>
+  facts?.place != null ? t('sport_stats_place', facts.place.row.rank, facts.place.league.name) : club.leagues[0]?.name ?? ''
+
+/** The colour of a match whose league has none. */
+export const NIGHT = '#12123a'
 
 export const isMine = (l: League, r: TableRow, mine: ReadonlySet<string>): boolean => mine.has(l.kind.name + ':' + r.teamId)
 

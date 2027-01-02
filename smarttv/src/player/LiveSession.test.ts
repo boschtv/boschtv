@@ -55,7 +55,8 @@ function container() {
       serverZone: async () => 'UTC',
     },
     epg: { upcoming: async () => programmes },
-    library: { favoriteChannelIds: () => new MutableStateFlow<ReadonlySet<number>>(new Set([3])) },
+    library: { favoriteChannelIds: () => new MutableStateFlow<ReadonlySet<number>>(new Set([3])), playedLive: async () => {} },
+    scope: { launch: (block: () => unknown) => void block() },
     user: { live: () => ({ watch: async () => null, saveWatch: async (h: unknown) => void saved.push(h) }) },
     profiles: { id: async () => 1 },
     liveLibrary: { changed: () => {} },
@@ -141,7 +142,7 @@ describe('LiveSession', () => {
     expect(session.state.version.value?.copy.id).toBe(2) // after that the next version
     expect(session.state.hint.value).toBe(t('version_moved', 'HD'))
     await run(900)
-    expect(opened()[3]).toBe(`${HOST}/live/u/pw/2.m3u8`)
+    expect(opened()[3]).toBe(`${HOST}/live/u/pw/2.ts`) // and every version starts on the best container
     for (let i = 1; i <= 6; i++) {
       engine.fail(network)
       await run(8000)
@@ -538,6 +539,52 @@ describe('LiveSession', () => {
     session.attach(host)
     await run(400)
     expect(session.state.version.value?.copy.id).toBe(1)
+  })
+
+  const last = () => opened()[opened().length - 1]
+  const MIN = 60_000
+  it('aLighterVersionThatPlaysWellIsNeverInterrupted', async () => {
+    await movesDown()
+    const asked = opened().length
+    await run(120 * MIN)
+    expect(opened().length).toBe(asked)
+    expect(session.state.version.value?.copy.id).toBe(2)
+    session.goLive() // opens again anyway: on the best
+    await run(100)
+    expect(session.state.version.value?.copy.id).toBe(1)
+  })
+
+  /** The stream in MPEG-TS fails twice, the other container plays. */
+  const fallsToHls = async () => {
+    engine.fail(network)
+    await run(900)
+    engine.fail(network)
+    await run(1800)
+    expect(last()).toMatch(/\.m3u8$/)
+    engine.state('ready')
+  }
+
+  it('theOtherContainerIsForThatChannelOnly', async () => {
+    engine.state('ready') // this line plays MPEG-TS
+    await run(11_000)
+    await fallsToHls()
+    session.tune(B, true)
+    await run(100)
+    expect(last()).toBe(`${HOST}/live/u/pw/3.ts`)
+  })
+
+  it('aLineWithoutMpegTsKeepsTheOtherContainerAndIsNotInterrupted', async () => {
+    await fallsToHls()
+    session.tune(B, true)
+    await run(100)
+    expect(last()).toBe(`${HOST}/live/u/pw/3.m3u8`)
+    engine.state('ready')
+    const asked = opened().length
+    await run(60 * MIN)
+    expect(opened().length).toBe(asked)
+    session.tune(A, true) // now and then a channel finds out whether it has come back
+    await run(100)
+    expect(last()).toMatch(/\.ts$/)
   })
 
   it('aVersionTheViewerPickedStays', async () => {

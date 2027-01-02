@@ -1,0 +1,146 @@
+{
+ "events": [
+  {
+   "id": "401910232",
+   "date": "2027-01-01T01:00Z",
+   "name": "Los Angeles Lakers at New Orleans Pelicans",
+   "competitions": [
+    {
+     "date": "2027-01-01T01:00Z",
+     "status": {
+      "type": {
+       "id": "3",
+       "name": "STATUS_FINAL",
+       "state": "post",
+       "completed": true,
+       "description": "Final",
+       "detail": "Final",
+       "shortDetail": "Final"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": {
+        "value": 111.0,
+        "displayValue": "111"
+       },
+       "team": {
+        "id": "3",
+        "displayName": "New Orleans Pelicans",
+        "shortDisplayName": "Pelicans",
+        "abbreviation": "NO",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nba/500/no.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2024-06-25T21:17Z"
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": {
+        "value": 116.0,
+        "displayValue": "116"
+       },
+       "team": {
+        "id": "13",
+        "displayName": "Los Angeles Lakers",
+        "shortDisplayName": "Lakers",
+        "abbreviation": "LAL",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nba/500/lal.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2024-06-25T21:17Z"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "401910246",
+   "date": "2027-01-03T01:00Z",
+   "name": "Los Angeles Lakers at Chicago Bulls",
+   "competitions": [
+    {
+     "date": "2027-01-03T01:00Z",
+     "status": {
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Sat, January 2nd at 8:00 PM EST",
+       "shortDetail": "1/2 - 8:00 PM EST"
+      }
+     },
+     "competitors": [
+      {
+       "homeAway": "home",
+       "team": {
+        "id": "4",
+        "displayName": "Chicago Bulls",
+        "shortDisplayName": "Bulls",
+        "abbreviation": "CHI",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nba/500/chi.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2024-06-25T21:17Z"
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "team": {
+        "id": "13",
+        "displayName": "Los Angeles Lakers",
+        "shortDisplayName": "Lakers",
+        "abbreviation": "LAL",
+        "logos": [
+         {
+          "href": "https://a.espncdn.com/i/teamlogos/nba/500/lal.png",
+          "width": 500,
+          "height": 500,
+          "alt": "",
+          "rel": [
+           "full",
+           "default"
+          ],
+          "lastUpdated": "2024-06-25T21:17Z"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

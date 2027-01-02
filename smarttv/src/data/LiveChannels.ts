@@ -238,10 +238,12 @@ export class LiveChannels {
    * The cameras to choose from while [ch] is on: those of its own group first, with the drivers of another
    * when its own has none. [race]: the sport data says a race is on this channel, whatever it is called.
    * [broadcast]: the channel the cameras were opened from, while one of them is on. [showing]: the channels the
-   * sport data finds the same race on, to choose from next to the group's own. Null without cameras.
+   * sport data finds the same race on, to choose from next to the group's own. [other]: another sport is on now
+   * (darts on a channel named after Formula 1), so its name says nothing. Null without cameras.
    */
-  async cameras(ch: LiveChannel, race: boolean = false, broadcast: LiveChannel | null = null, showing: LiveChannel[] = []): Promise<CameraSet<LiveChannel> | null> {
+  async cameras(ch: LiveChannel, race: boolean = false, broadcast: LiveChannel | null = null, showing: LiveChannel[] = [], other: boolean = false): Promise<CameraSet<LiveChannel> | null> {
     const camera = Cameras.read(ch.name)
+    if (other && !race && broadcast === null && (camera === null || camera.kind === CameraKind.MAIN)) return null
     if (camera === null && !race) return null
     const sets = (await this.snapshot()).cameraSets
     let own: CameraSet<LiveChannel> | null = null

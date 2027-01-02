@@ -1,0 +1,94 @@
+{
+ "athletes": [
+  {
+   "position": "Centers",
+   "items": [
+    {
+     "id": "4874940",
+     "displayName": "Colton Dach",
+     "jersey": "34",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nhl/players/full/4874940.png",
+      "alt": "Colton Dach"
+     },
+     "position": {
+      "name": "Center",
+      "displayName": "Center"
+     }
+    }
+   ]
+  },
+  {
+   "position": "Left Wings",
+   "items": [
+    {
+     "id": "4233882",
+     "displayName": "Alex Formenton",
+     "jersey": "26",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nhl/players/full/4233882.png",
+      "alt": "Alex Formenton"
+     },
+     "position": {
+      "name": "Left Wing",
+      "displayName": "Left Wing"
+     }
+    }
+   ]
+  },
+  {
+   "position": "Right Wings",
+   "items": [
+    {
+     "id": "4063605",
+     "displayName": "Justin Brazeau",
+     "jersey": "15",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nhl/players/full/4063605.png",
+      "alt": "Justin Brazeau"
+     },
+     "position": {
+      "name": "Right Wing",
+      "displayName": "Right Wing"
+     }
+    }
+   ]
+  },
+  {
+   "position": "Defense",
+   "items": [
+    {
+     "id": "4352722",
+     "displayName": "Evan Bouchard",
+     "jersey": "2",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nhl/players/full/4352722.png",
+      "alt": "Evan Bouchard"
+     },
+     "position": {
+      "name": "Defense",
+      "displayName": "Defense"
+     }
+    }
+   ]
+  },
+  {
+   "position": "Goalies",
+   "items": [
+    {
+     "id": "2517899",
+     "displayName": "Frederik Andersen",
+     "jersey": "30",
+     "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nhl/players/full/2517899.png",
+      "alt": "Frederik Andersen"
+     },
+     "position": {
+      "name": "Goaltender",
+      "displayName": "Goaltender"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -73,17 +73,19 @@ export const ClipFetch = {
     return out
   },
 
-  /** A list of qualities instead of pieces: the first one. */
+  /** A list of qualities instead of pieces: the sharpest one (by the bandwidth it says; the first when it says none). */
   variant(base: string, playlist: string): string | null {
     if (playlist.indexOf('#EXT-X-STREAM-INF') < 0) return null
-    const lines = playlist.split(/\r\n|\r|\n/).map((it) => it.trim())
-    let i = 0
-    while (i < lines.length && lines[i]!.indexOf('#EXT-X-STREAM-INF') !== 0) i++
-    for (i++; i < lines.length; i++) {
-      const l = lines[i]!
-      if (l !== '' && l.charAt(0) !== '#') return resolve(base, l)
+    let rate: number | null = null
+    let best: [number, string] | null = null
+    for (const l of playlist.split(/\r\n|\r|\n/).map((it) => it.trim())) {
+      if (l.indexOf('#EXT-X-STREAM-INF') === 0) rate = Number(/[:,]BANDWIDTH=(\d+)/.exec(l)?.[1] ?? 0)
+      else if (rate !== null && l !== '' && l.charAt(0) !== '#') {
+        if (best === null || rate > best[0]) best = [rate, l]
+        rate = null
+      }
     }
-    return null
+    return best === null ? null : resolve(base, best[1])
   },
 
   /** The pieces [from]..[to] (ms into the list) touch. */

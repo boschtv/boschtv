@@ -74,6 +74,8 @@ export function ProgrammePage(p: { ch: LiveChannel; a: Airing; art?: FilmArt | n
         {meta.length > 0 ? <p className={css.meta}>{meta.join(' · ')}</p> : null}
         {main}
         <div className={css.buttons}>
+          {/* Before it begins: the channel itself, for what is on until then. */}
+          {g.main === 'remind' ? <IconButton icon="PlayArrow" label={t('open_channel')} onTap={() => Playback.live(channel.main.id)} /> : null}
           {/* A film you have: watch it at once, without waiting or adverts. */}
           {mine != null && (g.live || !g.aired) ? <IconButton icon="Movie" label={t('watch_in_library')} onTap={() => Playback.title(mine)} /> : null}
           {g.live && g.inArchive ? <IconButton icon="Replay" label={t('watch_from_start')} onTap={() => Playback.liveReplay(channel.main.id, a.start)} /> : null}

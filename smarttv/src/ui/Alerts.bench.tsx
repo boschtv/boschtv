@@ -124,7 +124,7 @@ function MomentsBench(p: { all: LiveSport.Match[]; chs: LiveChannel[]; empty: bo
         current={p.chs[1 % p.chs.length].family}
         queued={queued}
         breakLabel="At half time"
-        onWatch={(mm) => log('watch ' + mm.key)}
+        onWatch={(list) => log('watch ' + list.map((mm) => mm.key).join(', '))}
         onLater={(mm) => {
           log('later ' + mm.key)
           setQueued((q) => {

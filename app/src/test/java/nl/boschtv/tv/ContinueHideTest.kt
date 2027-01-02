@@ -42,4 +42,14 @@ class ContinueHideTest {
         val rows = listOf(row("old", now - CONTINUE_MAX_AGE_MS - 1), row("recent", now - 3600_000))
         assertEquals(listOf("recent"), freshInContinue(rows, now).map { it.titleKey })
     }
+
+    @Test fun aFilmShowsItsPictureOfNowAnEpisodeItsOwn() {
+        fun card(backdrop: String?) = Card("k", 0, "k", 2020, null, backdrop, 7.0, 0, 0, 0, 0, 0, null)
+        val film = ProgressEntity(1, "m:f", "f", null, null, null, "endgame", 5, "mkv", 100_000, 6_000_000, false, 5)
+        assertEquals("doomsday", nl.boschtv.tv.data.wideOf(film, card("doomsday"), null))
+        assertEquals("endgame", nl.boschtv.tv.data.wideOf(film, card(null), null))
+        val episode = film.copy(season = 1, number = 2, image = "kept")
+        assertEquals("still", nl.boschtv.tv.data.wideOf(episode, card("series"), "still"))
+        assertEquals("kept", nl.boschtv.tv.data.wideOf(episode, card("series"), null))
+    }
 }

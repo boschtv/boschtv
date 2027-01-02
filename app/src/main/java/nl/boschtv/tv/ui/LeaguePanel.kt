@@ -161,11 +161,15 @@ private fun LeagueHeader(l: League, facts: LeagueFacts?, group: Int?) {
 
 /** The logo of a league in front of its colour, with [name] and a [line] under it. */
 @Composable
-internal fun LeagueHead(l: League, name: String, line: String) {
-    Box(Modifier.fillMaxWidth().height(88.dp).background(Brush.linearGradient(listOf(colourOf(l), Color(0xFF12123A))))) {
-        l.logo(true)?.let { AsyncImage(it, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 18.dp).size(132.dp).alpha(0.10f)) }
+internal fun LeagueHead(l: League, name: String, line: String) = PanelHead(colourOf(l), l.logo(true), name, line) { LeagueLogo(l, size = 40.dp) }
+
+/** The head of a panel about a league or a club: [sign] in front of its [colour], the [logo] large and faint behind it. */
+@Composable
+internal fun PanelHead(colour: Color, logo: String?, name: String, line: String, sign: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(88.dp).background(Brush.linearGradient(listOf(colour, Color(0xFF12123A))))) {
+        logo?.let { AsyncImage(it, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 18.dp).size(132.dp).alpha(0.10f)) }
         Row(Modifier.align(Alignment.CenterStart).padding(horizontal = MatchSide), verticalAlignment = Alignment.CenterVertically) {
-            LeagueLogo(l, size = 40.dp)
+            sign()
             Column(Modifier.padding(start = 12.dp)) {
                 Text(name, style = small(20, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (line.isNotEmpty()) Text(line, style = small(12), color = Ink.Soft, maxLines = 1)
@@ -204,7 +208,7 @@ private fun NextLine(e: SportEvent) {
 
 /** A match with its score, or the time it starts, in the middle. */
 @Composable
-private fun ScoreLine(e: SportEvent, picks: Boolean, mine: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun ScoreLine(e: SportEvent, picks: Boolean, mine: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val middle = when {
         e.state == EventState.PRE -> hm(e.start)
         scoreShown(e) -> "${e.home?.score ?: 0} – ${e.away?.score ?: 0}"

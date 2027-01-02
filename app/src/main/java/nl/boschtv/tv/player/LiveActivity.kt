@@ -309,8 +309,8 @@ class LiveActivity : ComponentActivity() {
                 // programme goes on underneath without sound or picture, and is back when the clip ends.
                 ui.clipSize = ClipSize.FULL
                 session.picture(false)
-                ui.clipShow = ClipShow(items)
                 session.mute(true)
+                ui.clipShow = ClipShow(items)
             } else {
                 note(LiveNote(Texts.get(R.string.no_clip), momentLabel(wanted.first().first), null))
             }
@@ -652,11 +652,15 @@ class LiveActivity : ComponentActivity() {
             val family = s.current?.family
             // What the Live TV page knew already, at once: looking again can take a while, and until then there was no other channel to switch to.
             ui.event = family?.let { c.sport.knownOn(it) }
+            ui.match = ui.event?.takeIf { LiveSport.hasStats(it.event) }
+            // What the guide says is on: a channel named after Formula 1 shows darts too.
+            kotlinx.coroutines.withTimeoutOrNull(1_500) { while (s.guideOf != family) delay(100) }
             try { while (true) {
                 val on = family?.let { f -> runCatching { c.sport.onChannel(f) }.getOrNull() }
                 ui.event = on
                 val racing = on?.takeIf { it.event.sport == nl.boschtv.tv.data.sport.Sport.F1 }
-                ui.cameras = s.current?.let { ch -> runCatching { c.live.cameras(ch, race = racing != null, broadcast = s.broadcast, showing = racing?.versions.orEmpty().map { it.channel }) }.getOrNull() }
+                ui.cameras = s.current?.let { ch -> runCatching { c.live.cameras(ch, race = racing != null, broadcast = s.broadcast, showing = racing?.versions.orEmpty().map { it.channel },
+                    other = nl.boschtv.tv.data.sport.SportTile.otherSport(on?.event, (s.passed ?: s.programmes.firstOrNull()).takeIf { s.guideOf == family })) }.getOrNull() }
                 if (ui.cameras == null && ui.panel == LivePanel.CAMERAS) close()
                 if (ui.panel == LivePanel.OTHERS && !s.refused && others().isEmpty()) close()
                 // Said once, the first time there are any: OK opens them.
@@ -686,7 +690,8 @@ class LiveActivity : ComponentActivity() {
                 ui.moments = list
                 val old = seen
                 // A match with alerts on says so itself (below), with the score: not twice. Nor with its score hidden.
-                if (old != null) list.firstOrNull { it.key !in old && nl.boschtv.tv.data.sport.Scores.visible(it.match.event) && it.moment.kind != nl.boschtv.tv.data.sport.MomentKind.YELLOW && nl.boschtv.tv.data.sport.MatchAlerts.keysOf(it.match).none { k -> k in c.alerts.on.value } && !c.alerts.followed(it.match.event) }?.let { mm ->
+                // And only while a football match is on here: anyone watching something else did not ask for football.
+                if (old != null && ui.begun?.event?.sport == nl.boschtv.tv.data.sport.Sport.SOCCER) list.firstOrNull { it.key !in old && nl.boschtv.tv.data.sport.Scores.visible(it.match.event) && it.moment.kind != nl.boschtv.tv.data.sport.MomentKind.YELLOW && nl.boschtv.tv.data.sport.MatchAlerts.keysOf(it.match).none { k -> k in c.alerts.on.value } && !c.alerts.followed(it.match.event) }?.let { mm ->
                     note(LiveNote(momentLabel(mm), Texts.get(R.string.moment_added), { open(LivePanel.MOMENTS) }))
                 }
                 seen = list.mapTo(HashSet()) { it.key }
@@ -781,7 +786,7 @@ class LiveActivity : ComponentActivity() {
             AnimatedVisibility(ui.panel == LivePanel.MOMENTS, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
                 nl.boschtv.tv.ui.MomentsPanel(ui.moments, current = s.current?.family, queued = ui.queue?.moments.orEmpty().mapTo(HashSet()) { it.key },
                     breakLabel = stringResource(when { ui.begun?.event?.secondHalf == true -> R.string.at_full_time; ui.begun?.event?.sport == nl.boschtv.tv.data.sport.Sport.SOCCER -> R.string.at_half_time; else -> R.string.at_show_end }),
-                    onWatch = { mm -> close(); ui.bar = false; watchClips(listOf(mm)) },
+                    onWatch = { list -> close(); ui.bar = false; watchClips(list) },
                     onLater = { mm -> saveForBreak(mm) })
             }
             AnimatedVisibility(ui.panel == LivePanel.CHANNELS, enter = slideInHorizontally { -it / 3 } + fadeIn(), exit = slideOutHorizontally { -it / 3 } + fadeOut()) {
@@ -918,7 +923,7 @@ class LiveActivity : ComponentActivity() {
                     if (ui.match == null && ui.race == null && ui.tournament != null) IconAction(Sym.Leaderboard, stringResource(R.string.tournament_panel), { open(LivePanel.MATCH) }, plain = true)
                     if (ui.cameras != null) IconAction(Sym.Videocam, stringResource(R.string.cameras), { open(LivePanel.CAMERAS) }, plain = true)
                     if (others().isNotEmpty()) IconAction(Sym.SwapHoriz, stringResource(R.string.others_button), { open(LivePanel.OTHERS) }, plain = true)
-                    if (ui.moments.isNotEmpty()) IconAction(Sym.History, stringResource(R.string.moments), { open(LivePanel.MOMENTS) }, plain = true)
+                    if (ui.moments.isNotEmpty() && ui.begun?.event?.sport == nl.boschtv.tv.data.sport.Sport.SOCCER) IconAction(Sym.History, stringResource(R.string.moments), { open(LivePanel.MOMENTS) }, plain = true)
                     ui.match?.let { m -> nl.boschtv.tv.ui.AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(m.event), nl.boschtv.tv.data.sport.MatchAlerts.until(m.event), m.event, plain = true) }
                     if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
                     IconAction(Sym.Calendar, stringResource(R.string.tv_guide), { open(LivePanel.GUIDE) }, plain = true)
@@ -1236,7 +1241,9 @@ private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null, race: 
                         style = MaterialTheme.typography.labelLarge, color = if (m.event.state == nl.boschtv.tv.data.sport.EventState.LIVE) LiveRed else Ink.Muted)
                 }
             }
-            if (s.replay == null && !s.behind) Text(stringResource(when { camera != null -> R.string.live_keys_camera; match != null -> R.string.live_keys_match; else -> R.string.live_keys }), style = MaterialTheme.typography.labelLarge, color = Ink.Muted)
+            if (s.replay == null && !s.behind) Text(stringResource(when { camera != null -> R.string.live_keys_camera; match != null -> R.string.live_keys_match; else -> R.string.live_keys }), style = MaterialTheme.typography.labelLarge, color = Ink.Muted,
+                // Next to a score in two lines: the name of the channel and what is on need the room.
+                textAlign = TextAlign.End, modifier = if (match != null) Modifier.widthIn(max = 250.dp) else Modifier)
         }
     }
 }

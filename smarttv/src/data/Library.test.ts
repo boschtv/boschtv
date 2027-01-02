@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { EpisodeEntity, type ChannelEntity } from './db/Entities'
 import type { FavoriteEntity, ProgressEntity } from './db/UserDatabase'
 import {
-  CONTINUE_MAX_AGE_MS, freshInContinue, javaHashOrder, matchFavorites, resumeEpisode, shownInContinue,
+  CONTINUE_MAX_AGE_MS, freshInContinue, javaHashOrder, matchFavorites, resumeEpisode, shownInContinue, wideOf,
 } from './Library'
 
 const row = (key: string, at: number): ProgressEntity => ({
@@ -25,6 +25,15 @@ describe('ContinueHideTest', () => {
 
   it('nothingHiddenKeepsAll', () => {
     expect(shownInContinue([row('a', 1), row('b', 2)], new Map()).length).toBe(2)
+  })
+
+  it('aFilmShowsItsPictureOfNowAnEpisodeItsOwn', () => {
+    const film = { ...row('f', 1), season: null, number: null, image: 'endgame' }
+    expect(wideOf(film, { backdrop: 'doomsday' }, null)).toBe('doomsday')
+    expect(wideOf(film, { backdrop: null }, null)).toBe('endgame')
+    const episode = { ...row('s', 1), image: 'kept' }
+    expect(wideOf(episode, { backdrop: 'series' }, 'still')).toBe('still')
+    expect(wideOf(episode, { backdrop: 'series' }, null)).toBe('kept')
   })
 
   it('untouchedForThreeMonthsIsLeftOut', () => {

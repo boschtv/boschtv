@@ -97,10 +97,12 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
      * The cameras to choose from while [ch] is on: those of its own group first, with the drivers of another
      * when its own has none. [race]: the sport data says a race is on this channel, whatever it is called.
      * [broadcast]: the channel the cameras were opened from, while one of them is on. [showing]: the channels the
-     * sport data finds the same race on, to choose from next to the group's own. Null without cameras.
+     * sport data finds the same race on, to choose from next to the group's own. [other]: another sport is on now
+     * (darts on a channel named after Formula 1), so its name says nothing. Null without cameras.
      */
-    suspend fun cameras(ch: LiveChannel, race: Boolean = false, broadcast: LiveChannel? = null, showing: List<LiveChannel> = emptyList()): CameraSet<LiveChannel>? = withContext(Dispatchers.Default) {
+    suspend fun cameras(ch: LiveChannel, race: Boolean = false, broadcast: LiveChannel? = null, showing: List<LiveChannel> = emptyList(), other: Boolean = false): CameraSet<LiveChannel>? = withContext(Dispatchers.Default) {
         val camera = Cameras.read(ch.name)
+        if (other && !race && broadcast == null && (camera == null || camera.kind == CameraKind.MAIN)) return@withContext null
         if (camera == null && !race) return@withContext null
         val sets = snapshot().cameraSets
         val own = ch.copies.firstNotNullOfOrNull { sets[it.groupId] }

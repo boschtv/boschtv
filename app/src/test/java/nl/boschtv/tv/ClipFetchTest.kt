@@ -50,9 +50,12 @@ class ClipFetchTest {
         assertEquals(size - 1, r.last)
     }
 
-    @Test fun `a list of qualities leads to its first one`() {
+    @Test fun `a list of qualities leads to its sharpest one`() {
         val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\nhd/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nsd/index.m3u8\n"
         assertEquals("http://cdn.example/timeshift/x/hd/index.m3u8", ClipFetch.variant(base, master).toString())
+        val last = "#EXTM3U\n#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=9000000,BANDWIDTH=1000000\nsd/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\nhd/index.m3u8\n"
+        assertEquals("http://cdn.example/timeshift/x/hd/index.m3u8", ClipFetch.variant(base, last).toString())
+        assertEquals("http://cdn.example/timeshift/x/a/index.m3u8", ClipFetch.variant(base, "#EXTM3U\n#EXT-X-STREAM-INF:\na/index.m3u8\n#EXT-X-STREAM-INF:\nb/index.m3u8\n").toString())
         assertNull(ClipFetch.variant(base, minutes))
     }
 

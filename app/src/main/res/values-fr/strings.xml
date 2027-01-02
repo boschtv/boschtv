@@ -711,20 +711,23 @@
     <string name="clip_keys">▲ plus grand · OK plein écran · Retour fermer</string>
     <string name="clip_keys_full">◀ ▶ 10 s · OK pause · Retour à la chaîne</string>
     <string name="clip_fetching">Chargement de %1$s…</string>
-    <string name="moments">Moments</string>
+    <string name="moments">Ralentis</string>
     <string name="moments_detail">Buts et cartons sur vos chaînes avec replay. Rien n\'est chargé avant que vous en choisissiez un.</string>
+    <string name="moments_missed">Voir ce que vous avez manqué</string>
+    <string name="moments_others">Autres matchs</string>
+    <string name="open_channel">Aller à la chaîne</string>
     <string name="no_moments">Pas encore de buts ni de cartons dans les matchs de vos chaînes avec replay.</string>
     <string name="saved_for_break">À la pause</string>
     <string name="not_at_break">Pas à la pause</string>
     <string name="at_half_time">À la mi-temps</string>
     <string name="at_show_end">À la fin de ce que vous regardez</string>
-    <string name="moment_added">Ajouté aux Moments · à regarder quand vous voulez</string>
+    <string name="moment_added">Ajouté aux Ralentis · à regarder quand vous voulez</string>
     <string name="break_half_time">Mi-temps</string>
     <string name="alert_second_half">La seconde période a commencé</string>
     <string name="show_ended">%1$s est terminé</string>
-    <string name="break_ready">Vos moments gardés sont prêts (%1$d) · les regarder</string>
-    <string name="n_moments">%1$d moments</string>
-    <string name="no_clip">Ce moment ne peut pas être chargé</string>
+    <string name="break_ready">Vos ralentis gardés sont prêts (%1$d) · les regarder</string>
+    <string name="n_moments">%1$d ralentis</string>
+    <string name="no_clip">Ce ralenti ne peut pas être chargé</string>
     <string name="at_full_time">À la fin du match</string>
     <string name="break_full_time">Fin du match</string>
     <string name="repeat">Rediffusion</string>
@@ -1025,6 +1028,15 @@
     <string name="sport_stats_last_race">Dernière course</string>
     <string name="sport_stats_final">Classement final</string>
     <string name="sport_stats_nothing">Rien à afficher pour le moment</string>
+    <string name="sport_stats_clubs">Vos clubs</string>
+    <string name="sport_stats_place">N° %1$d · %2$s</string>
+    <string name="sport_stats_squad">Effectif</string>
+    <string name="sport_stats_scorers">Buteurs</string>
+    <string name="sport_stats_keepers">Gardiens</string>
+    <string name="sport_stats_defenders">Défenseurs</string>
+    <string name="sport_stats_midfielders">Milieux</string>
+    <string name="sport_stats_forwards">Attaquants</string>
+    <string name="sport_stats_players">Joueurs</string>
 
     <!-- Basketball, American football and ice hockey: the panel of a game. -->
     <string name="game_players">Joueurs</string>

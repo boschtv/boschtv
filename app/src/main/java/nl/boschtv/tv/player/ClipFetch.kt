@@ -23,6 +23,7 @@ object ClipFetch {
     /** A piece shorter than this is fetched whole: cutting it saves little. */
     private const val CUT_FROM = 10_000L
     private const val TS_PACKET = 188L
+    private val bandwidth = Regex("[:,]BANDWIDTH=(\\d+)")
 
     /** The pieces of an HLS list, with where each starts (ms from the start of the list). */
     internal fun pieces(base: HttpUrl, playlist: String): List<Piece> {
@@ -40,11 +41,16 @@ object ClipFetch {
         return out
     }
 
-    /** A list of qualities instead of pieces: the first one. */
+    /** A list of qualities instead of pieces: the sharpest one (by the bandwidth it says; the first when it says none). */
     internal fun variant(base: HttpUrl, playlist: String): HttpUrl? {
         if ("#EXT-X-STREAM-INF" !in playlist) return null
-        return playlist.lineSequence().map { it.trim() }.dropWhile { !it.startsWith("#EXT-X-STREAM-INF") }.drop(1)
-            .firstOrNull { it.isNotEmpty() && !it.startsWith("#") }?.let { base.resolve(it) }
+        var rate: Long? = null
+        val found = ArrayList<Pair<Long, String>>()
+        for (l in playlist.lineSequence().map { it.trim() }) {
+            if (l.startsWith("#EXT-X-STREAM-INF")) rate = bandwidth.find(l)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            else if (rate != null && l.isNotEmpty() && !l.startsWith("#")) { found += rate to l; rate = null }
+        }
+        return found.maxByOrNull { it.first }?.let { base.resolve(it.second) }
     }
 
     /** The pieces [from]..[to] (ms into the list) touch. */

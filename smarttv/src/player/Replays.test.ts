@@ -98,7 +98,7 @@ describe('Replays', () => {
     await settle()
     expect(calls).toEqual(['hold', 'release'])
     expect(Replays.state.value?.failed).toBe(true)
-    expect(Replays.state.value?.label).toBe('This moment can\'t be fetched')
+    expect(Replays.state.value?.label).toBe('This replay can\'t be fetched')
   })
 
   it('gives the stream back when Back cancels while it looks', async () => {

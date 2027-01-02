@@ -173,10 +173,15 @@ function LeagueHeader(p: { league: League; facts: LeagueFacts | null; group: num
 
 /** The logo of a league in front of its colour, with [name] and a [line] under it. */
 export function LeagueHead(p: { league: League; name: string; line: string }): JSX.Element {
+  return <PanelHead colour={colourOf(p.league)} logo={p.league.logo(true)} name={p.name} line={p.line}><LeagueLogo league={p.league} size={40} /></PanelHead>
+}
+
+/** The top of a panel in [colour]: its sign, with [name] and a [line] under it, and [logo] once more, faint, behind them. */
+export function PanelHead(p: { colour: string; logo: string | null; name: string; line: string; children: ReactNode }): JSX.Element {
   return (
-    <div className={css.header} style={{ background: `linear-gradient(100.8deg, ${colourOf(p.league)}, #12123a)` }}>
-      <div className={css.shade}><Image src={p.league.logo(true)} scale="fit" className={css.shadeLogo} /></div>
-      <LeagueLogo league={p.league} size={40} />
+    <div className={css.header} style={{ background: `linear-gradient(100.8deg, ${p.colour}, #12123a)` }}>
+      <div className={css.shade}><Image src={p.logo} scale="fit" className={css.shadeLogo} /></div>
+      {p.children}
       <div className={css.headText}>
         <div className={css.name}>{p.name}</div>
         {p.line !== '' ? <div className={css.season}>{p.line}</div> : null}
@@ -220,7 +225,7 @@ function NextLine(p: { e: SportEvent }): JSX.Element {
 }
 
 /** A match with its score, or the time it starts, in the middle. */
-function ScoreLine(p: { e: SportEvent; picks: boolean; mine: boolean; focus: FocusRequester | null; onClick: () => void }): JSX.Element {
+export function ScoreLine(p: { e: SportEvent; picks: boolean; mine: boolean; focus: FocusRequester | null; onClick: () => void }): JSX.Element {
   const { e } = p
   const seen = useScoreShown(e)
   const middle = e.state === EventState.PRE ? hm(e.start) : seen ? `${e.home?.score ?? 0} – ${e.away?.score ?? 0}` : e.state === EventState.LIVE ? t('live_badge') : '•  –  •'
