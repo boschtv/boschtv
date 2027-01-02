@@ -2062,7 +2062,7 @@ function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null; rac
           <span className={'text-labelLarge ' + (m.event.state === EventState.LIVE ? css.red : css.muted)}>{m.event.state === EventState.LIVE ? m.event.clock : t('match_done')}</span>
         </div>
       ) : null}
-      {replay === null && !behind ? <div className={'text-labelLarge ' + css.muted + ' ' + css.bannerItem}>{t(camera !== null ? 'live_keys_camera' : match !== null ? 'live_keys_match' : 'live_keys')}</div> : null}
+      {replay === null && !behind ? <div className={'text-labelLarge ' + css.muted + ' ' + css.bannerItem + (match !== null ? ' ' + css.keysNarrow : '')}>{t(camera !== null ? 'live_keys_camera' : match !== null ? 'live_keys_match' : 'live_keys')}</div> : null}
     </div>
   )
 }

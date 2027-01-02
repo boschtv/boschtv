@@ -1241,7 +1241,9 @@ private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null, race: 
                         style = MaterialTheme.typography.labelLarge, color = if (m.event.state == nl.boschtv.tv.data.sport.EventState.LIVE) LiveRed else Ink.Muted)
                 }
             }
-            if (s.replay == null && !s.behind) Text(stringResource(when { camera != null -> R.string.live_keys_camera; match != null -> R.string.live_keys_match; else -> R.string.live_keys }), style = MaterialTheme.typography.labelLarge, color = Ink.Muted)
+            if (s.replay == null && !s.behind) Text(stringResource(when { camera != null -> R.string.live_keys_camera; match != null -> R.string.live_keys_match; else -> R.string.live_keys }), style = MaterialTheme.typography.labelLarge, color = Ink.Muted,
+                // Next to a score in two lines: the name of the channel and what is on need the room.
+                textAlign = TextAlign.End, modifier = if (match != null) Modifier.widthIn(max = 250.dp) else Modifier)
         }
     }
 }

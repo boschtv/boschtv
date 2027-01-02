@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -146,8 +147,8 @@ fun ProgrammePage(
                 art2?.rating?.takeIf { it > 0 }?.let { "★ %.1f".format(AppLanguage.locale, it) }, duration((a.stop - a.start) / 1000)))
             (a.description ?: art2?.plot)?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Ink.Soft, maxLines = when { others.isEmpty() -> 4; note -> 2; else -> 3 }, overflow = TextOverflow.Ellipsis) }
             // Lined up by their tops: a round button keeps room for its caption underneath, which centring would
-            // count and so lift the circles above the main button.
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // count and so lift the circles above the main button. The row may be wider than the text above it.
+            Row(Modifier.padding(top = 10.dp).wrapContentWidth(Alignment.Start, unbounded = true), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mine = art2?.libraryKey
                 when {
                     live -> MainButton(stringResource(R.string.watch_now), { onWatch(channel) }, Modifier.focusRequester(first), icon = Sym.PlayArrow)

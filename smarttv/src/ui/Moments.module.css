@@ -16,7 +16,7 @@
   max-height: 482dp;
 }
 
-/* The markup adds text-headlineSmall (24 / 32 sp regular). */
+/* The markup adds text-headlineSmall (20 sp bold). */
 .title {
   color: var(--ink-text);
 }

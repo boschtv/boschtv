@@ -192,6 +192,12 @@
   margin-left: 20dp;
 }
 
+/* Next to a score in two lines: the name of the channel and what is on need the room. */
+.keysNarrow {
+  max-width: 250dp;
+  text-align: right;
+}
+
 .bannerPhoto {
   flex-shrink: 0;
   width: 100dp;
