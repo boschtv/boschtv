@@ -8,6 +8,8 @@
  *    tried on a real TV yet), the app offers Homebrew Channel, where Update does the same by hand.
  *  - Samsung: only says that a new version is out. A Samsung TV installs only a package its owner signed
  *    for it, so it is installed again the way the first one was.
+ *  - Desktop ([SelfUpdate.find]): its main process looks in the release itself, with the release notes, and
+ *    replaces the app (platforms/desktop/update.js).
  *
  * What differs from Android: the version is compared by name (the list has no versionCode), nothing goes in
  * by itself in the background (the TV would close the app under the viewer), and there are no release notes
@@ -17,7 +19,7 @@ import { orNull } from '../kit/scope'
 import { MutableStateFlow, type StateFlow } from '../kit/flow'
 import type { Http } from '../kit/http'
 import { UpdateRefused, type SelfUpdate } from '../platform/Platform'
-import { t } from '../ui/Texts'
+import { t, type StringKey } from '../ui/Texts'
 
 export class UpdaterIdle {
   readonly kind = 'idle'
@@ -118,6 +120,34 @@ export function readList(list: unknown): { versionName: string; ipk: string; sha
   return null
 }
 
+/** The names of the update window's texts that differ between a TV and a computer. */
+export interface UpdateTexts {
+  /** Under "BoschTV 2.50.0 is here". */
+  readonly offered: StringKey
+  /** While it downloads and installs. */
+  readonly running: StringKey
+  /** It was not allowed to, the button to do it by hand, and when that did not open either. */
+  readonly refused: StringKey
+  readonly open: StringKey
+  readonly openFailed: StringKey
+}
+
+const COMPUTER_TEXTS: UpdateTexts = {
+  offered: 'update_keeps',
+  running: 'update_restarts',
+  refused: 'update_refused_desktop',
+  open: 'open_installer',
+  openFailed: 'installer_failed',
+}
+
+const TV_TEXTS: UpdateTexts = {
+  offered: 'update_may_log_out',
+  running: 'update_then_tv',
+  refused: 'update_refused',
+  open: 'open_homebrew',
+  openFailed: 'homebrew_failed',
+}
+
 export class Updater {
   private readonly _state = new MutableStateFlow<UpdaterState>(UpdaterState.Idle)
   readonly state: StateFlow<UpdaterState> = this._state
@@ -135,7 +165,12 @@ export class Updater {
   ) {}
 
   get enabled(): boolean {
-    return this.tv !== null && this.list !== ''
+    return this.tv !== null && (this.list !== '' || this.tv.find !== undefined)
+  }
+
+  /** The update window's texts here. */
+  get texts(): UpdateTexts {
+    return this.tv?.computer ? COMPUTER_TEXTS : TV_TEXTS
   }
 
   /** True on a TV where the app installs the new version itself (LG); false where it only says so. */
@@ -152,6 +187,15 @@ export class Updater {
     if (s instanceof UpdaterDownloading || s instanceof UpdaterInstalling) return
     this.lastCheck = now
     if (force) this._state.value = UpdaterState.Checking
+    const tv = this.tv!
+    if (tv.find) {
+      // Undefined: it could not ask.
+      const own = await tv.find().catch(() => undefined)
+      if (own) this._state.value = new UpdaterState.Available(own.versionName, own.notes, '', '')
+      else if (own === null) this._state.value = UpdaterState.UpToDate
+      else this._state.value = force ? new UpdaterState.Failed(t('check_failed')) : UpdaterState.Idle
+      return
+    }
     // A query that changes every time: a cached copy would hide a fresh release. (A Cache-Control header
     // would make the browser ask the server first, which a plain file host may not answer.)
     const found = await orNull(async () => readList(await this.http.json(this.list + (this.list.indexOf('?') < 0 ? '?' : '&') + 't=' + now)))

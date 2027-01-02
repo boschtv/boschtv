@@ -45,6 +45,10 @@
     <string name="open_homebrew">Homebrew Channel\'ı aç</string>
     <string name="homebrew_failed">Homebrew Channel açılamadı. GitHub\'daki kurulum kılavuzu (boschtv/boschtv) nasıl güncelleneceğini gösterir.</string>
     <string name="update_reinstall">İlk seferdeki gibi yükleyin, örneğin Apps2Samsung ile.</string>
+    <string name="update_restarts">BoschTV hazır olunca kendiliğinden yeniden başlar. Bir şey oynuyorsa bitmesini bekler.</string>
+    <string name="update_refused_desktop">Bu bilgisayar BoschTV\'nin kendini değiştirmesine izin vermedi. Yükleyiciyi açıp eski sürümün üzerine yükleyin.</string>
+    <string name="open_installer">Yükleyiciyi aç</string>
+    <string name="installer_failed">Yükleyici açılamadı. BoschTV\'yi GitHub\'dan yeniden indirin (boschtv/boschtv).</string>
     <string name="choose_service">Yayın servisi seçin</string>
     <string name="what_to_watch">Ne izlemek istersiniz?</string>
     <string name="catalog_updating">Katalog güncelleniyor… %%%1$d</string>

@@ -90,8 +90,15 @@ licence is inside the app, as `ffmpeg.LICENSE`.
 
 ## Update
 
-The app does not update itself yet. To get a new version, download the file again and install it the same
-way, over the old one. Your login, profiles, history and list stay.
+When a new version is out, BoschTV says so when you open it. Choose **Update now**: it downloads the new
+version, puts it in place of the old one and starts again. Or choose **Later**; Settings → Check for updates
+does the same whenever you like. Your login, profiles, history and list stay.
+
+- **Mac:** BoschTV has to be in Applications. Opened straight from the download, it cannot replace itself.
+- **Linux, the .deb:** the computer asks for your password.
+- **When the computer does not allow it,** BoschTV offers to open the installer. Install it over the old version.
+
+Version 2.49.2 and older cannot do this: download the file once more and install it over the old one.
 
 ## Remove
 

@@ -1,5 +1,6 @@
 import { DESKTOP_KEYS } from '../kit/keys'
 import { TranscodingEngine, type Probe, type Transcoder } from '../player/engine/TranscodingEngine'
+import { desktopUpdate, type DesktopUpdates } from './desktopUpdate'
 import { directFirst } from './directFirst'
 import type { Platform } from './Platform'
 
@@ -15,6 +16,8 @@ export interface DesktopBridge {
   keepAwake(on: boolean): void
   quit(): void
   fullScreen(): void
+  /** New versions; null or missing where the app does not look for them (not packaged, a fork without releases). */
+  readonly update?: DesktopUpdates | null
 }
 
 const bridge = (): DesktopBridge | null =>
@@ -131,4 +134,9 @@ export const desktop: Platform = {
 
   // Later: the main process can serve the phone page as LG's service does.
   phoneSetup: null,
+
+  get selfUpdate() {
+    const updates = bridge()?.update
+    return updates ? desktopUpdate(updates) : null
+  },
 }

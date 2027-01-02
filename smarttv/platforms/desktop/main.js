@@ -12,6 +12,7 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const relay = require('./relay')
 const transcode = require('./transcode')
+const { createUpdater } = require('./update')
 
 // The page's own files: next to the app when packaged (electron-builder extraResources), the build output
 // while developing.
@@ -121,9 +122,32 @@ function createWindow() {
   window.loadURL(PAGE)
 }
 
-ipcMain.on('boschtv:info', (e) => {
-  e.returnValue = osName()
+// New versions (update.js). Only a packaged app knows where to look (scripts/package.mjs writes "updates"), and
+// only the app itself is replaced: what it keeps is elsewhere.
+const updater = createUpdater({
+  base: app.isPackaged ? (require('./package.json').updates ?? '') : '',
+  running: app.getVersion(),
+  dir: path.join(app.getPath('userData'), 'update'),
+  fetch: (url, init) => net.fetch(url, init),
+  // Never in the middle of a film: the computer is kept awake exactly while something plays.
+  idle: async () => {
+    while (awake !== null) await new Promise((r) => setTimeout(r, 1000))
+  },
+  quit: () => app.quit(),
+  show: async (file) => (await shell.openPath(file)) === '',
 })
+
+ipcMain.on('boschtv:info', (e) => {
+  e.returnValue = { ...osName(), updates: updater.enabled }
+})
+ipcMain.handle('boschtv:update-check', () => updater.check())
+ipcMain.handle('boschtv:update-install', (e) =>
+  updater.install(
+    (p) => e.sender.send('boschtv:update-progress', p),
+    () => e.sender.send('boschtv:update-progress', 'installing'),
+  ),
+)
+ipcMain.handle('boschtv:update-open', () => updater.open())
 ipcMain.on('boschtv:keep-awake', (_e, on) => {
   // While a video plays: no screensaver, no sleeping display (Android: FLAG_KEEP_SCREEN_ON).
   if (on && awake === null) awake = powerSaveBlocker.start('prevent-display-sleep')
@@ -157,6 +181,7 @@ app.whenReady().then(() => {
     ]),
   )
   createWindow()
+  void updater.tidy()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

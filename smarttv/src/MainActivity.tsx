@@ -545,6 +545,7 @@ function UpdatePrompt(p: { state: UpdaterState; onLater: () => void }): JSX.Elem
   const first = useFocusRequester()
   const [storeFailed, setStoreFailed] = useState(false)
   const st = p.state
+  const says = c.updater.texts
   useLaunched(
     async (s) => {
       await s.delay(80)
@@ -557,20 +558,20 @@ function UpdatePrompt(p: { state: UpdaterState; onLater: () => void }): JSX.Elem
   if (st instanceof UpdaterDownloading) {
     body = (
       <>
-        <WindowHeader title={t('update_downloading', st.versionName)} about={t('update_then_tv')} picture={logo} />
+        <WindowHeader title={t('update_downloading', st.versionName)} about={t(says.running)} picture={logo} />
         <div className={popup.download}>
           <div className={popup.downloaded} style={{ width: Math.round(st.progress * 100) + '%' }} />
         </div>
       </>
     )
   } else if (st instanceof UpdaterInstalling) {
-    body = <WindowHeader title={t('update_installing', st.versionName)} about={t('update_then_tv')} picture={logo} />
+    body = <WindowHeader title={t('update_installing', st.versionName)} about={t(says.running)} picture={logo} />
   } else if (st instanceof UpdaterRefused) {
     body = (
       <>
-        <WindowHeader title={t('update_available', st.versionName)} about={storeFailed ? t('homebrew_failed') : t('update_refused')} picture={logo} />
+        <WindowHeader title={t('update_available', st.versionName)} about={t(storeFailed ? says.openFailed : says.refused)} picture={logo} />
         <FocusGroup className={popup.answers}>
-          <WindowButton text={t('open_homebrew')} onClick={() => void c.updater.openStore().then((ok) => setStoreFailed(!ok))} first={first} primary />
+          <WindowButton text={t(says.open)} onClick={() => void c.updater.openStore().then((ok) => setStoreFailed(!ok))} first={first} primary />
           <WindowButton text={t('later')} onClick={p.onLater} />
         </FocusGroup>
       </>
@@ -581,7 +582,7 @@ function UpdatePrompt(p: { state: UpdaterState; onLater: () => void }): JSX.Elem
     body = (
       <>
         {/* LG's own pages say an update may clear what the app kept; Samsung installs again from scratch. */}
-        <WindowHeader title={t('update_available', st.versionName)} about={installs ? t('update_may_log_out') : t('update_reinstall')} picture={logo} />
+        <WindowHeader title={t('update_available', st.versionName)} about={t(installs ? says.offered : 'update_reinstall')} picture={logo} />
         {news.length > 0 ? (
           <div className={popup.news}>
             {news.map((n) => (

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { desktop, RELAY, type DesktopBridge } from './desktop'
+import type { DesktopUpdates } from './desktopUpdate'
+import { UpdateRefused } from './Platform'
 
 function withBridge(): DesktopBridge {
   const b: DesktopBridge = { os: 'macOS 15.2', model: 'Mac', keepAwake: vi.fn(), quit: vi.fn(), fullScreen: vi.fn() }
@@ -41,5 +43,40 @@ describe('desktop platform: the window', () => {
 
   it('has no phone setup yet', () => {
     expect(desktop.phoneSetup).toBeNull()
+  })
+})
+
+describe('desktop platform: new versions', () => {
+  const withUpdates = (update: Partial<DesktopUpdates>) => {
+    vi.stubGlobal('window', { boschtvDesktop: { os: 'x', model: 'Mac', update } })
+    return desktop.selfUpdate!
+  }
+
+  it('looks for none in a plain browser, or where the main process does not', () => {
+    vi.stubGlobal('window', {})
+    expect(desktop.selfUpdate).toBeNull()
+    withBridge()
+    expect(desktop.selfUpdate).toBeNull()
+  })
+
+  it('hands on what the main process found', async () => {
+    expect(await withUpdates({ check: async () => ({ version: '2.50.0', notes: 'New' }) }).find!()).toEqual({ versionName: '2.50.0', notes: 'New' })
+    expect(await withUpdates({ check: async () => null }).find!()).toBeNull()
+  })
+
+  it('tells how far it is, and keeps a failed download apart from a computer that refused', async () => {
+    const seen: unknown[] = []
+    const go = (wrong: { stage: 'download' | 'install'; message: string } | null) =>
+      withUpdates({
+        install: async (progress) => {
+          progress(0.5)
+          progress('installing')
+          return wrong
+        },
+      }).install('', '', (p) => seen.push(p), () => seen.push('installing'))
+    await go(null)
+    expect(seen).toEqual([0.5, 'installing'])
+    await expect(go({ stage: 'install', message: 'no' })).rejects.toBeInstanceOf(UpdateRefused)
+    await expect(go({ stage: 'download', message: 'HTTP 500' })).rejects.not.toBeInstanceOf(UpdateRefused)
   })
 })
