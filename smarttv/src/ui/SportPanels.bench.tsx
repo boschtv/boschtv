@@ -4,7 +4,8 @@
  * `window.__alerts`, as in Alerts.bench.tsx.
  *
  *     #bench/line-ups      a match whose line-ups are known
- *     #bench/tournament    an evening of darts (?quarters=1: the last eight, ?night=1: a fight night)
+ *     #bench/tournament    an evening of darts (?quarters=1: the last eight, ?night=1: a fight night of the UFC,
+ *                          ?night=box: a boxing night from the guide)
  *     #bench/weekend       a Grand Prix with its race on
  *     #bench/clubs         the clubs and drivers to follow
  *     #bench/sport-stats   the Stats page with every sport on it (?follow=1: following PSV and Verstappen)
@@ -14,9 +15,14 @@
 import type { ReactNode } from 'react'
 import type { AppContainer } from '../App'
 import type { LiveChannel } from '../data/LiveChannels'
+import { asObj } from '../core/Json'
+import { BoxingParser } from '../data/sport/BoxingParser'
 import { DartsParser } from '../data/sport/DartsParser'
 import { EspnParser } from '../data/sport/EspnParser'
+import { type Fight, UfcParser } from '../data/sport/Fight'
 import { fixture } from '../data/sport/Fixtures'
+import boxing from '../data/sport/fixtures/boxing_fury_usyk.json'
+import ufcFight from '../data/sport/fixtures/ufc_fight.json'
 import { Game } from '../data/sport/Game'
 import quarters from '../data/sport/fixtures/quarters.txt?raw'
 import worlds from '../data/sport/fixtures/worlds.txt?raw'
@@ -158,9 +164,22 @@ export const benches: Benches = {
   tournament: async (params, c) => {
     const chs = (await c.live.snapshot()).all
     let e: SportEvent
-    if (params.get('night') === '1') {
+    let sport: object = {}
+    if (params.get('night') === 'box') {
+      const at = Date.parse('2024-05-18T18:00:00Z')
+      const tour = new Tournament('fight.fury usyk', 'Boxing: Fury vs. Usyk', SportKind.FIGHTING, null, ['fury usyk'], [new Session(at, at + 4 * HOUR, [])])
+      e = tour.event(at + HOUR)!
+      const known = BoxingParser.night(asObj(boxing)!, tour)!
+      const last = known.tour.sessions[0]!.bouts.slice(-1)[0]!
+      sport = { night: async () => known.tour, fight: async (_: Tournament, b: Bout) => (b.id === last.id ? known.main : null) }
+    } else if (params.get('night') === '1') {
       const night = EspnParser.ufc(fixture('ufc.json'))[0]
       e = night.event(night.sessions[0].start + HOUR)!
+      const one = { nickname: 'Do Bronxs', record: null, age: 37, height: 178, reach: 188, weight: 70.5, stance: 'ORTHODOX', photo: 'https://a.espncdn.com/i/headshots/mma/players/full/2504169.png' }
+      const two = { nickname: null, record: null, age: 31, height: 180, reach: 184, weight: 70.3, stance: 'SOUTHPAW', photo: 'https://a.espncdn.com/i/headshots/mma/players/full/4881999.png' }
+      const numbers = UfcParser.numbers(asObj(ufcFight.statistics)!)!
+      const fight = { one, two, end: UfcParser.end(asObj(ufcFight.status)!), numbers: [numbers, { ...numbers, strikes: [71, 190], head: 30, control: 192, takedowns: [2, 5] }], titles: [] } as unknown as Fight
+      sport = { night: async (t: Tournament) => t, fight: async () => fight }
     } else if (params.get('quarters') === '1') {
       const now = Date.parse('2027-01-01T15:50:00Z')
       e = DartsParser.worlds(2027, quarters, now, now - 5 * 60_000)!.event(now)!
@@ -170,7 +189,7 @@ export const benches: Benches = {
     }
     const m = new LiveSport.Match(e, versions(chs, e, 2))
     if (params.get('phone') === '1') return onPhone(withSport(c, {}), m)
-    return over(withSport(c, {}), right(<TournamentPanel m={m} channels onPick={(v) => log('watch ' + v.channel.name)} />))
+    return over(withSport(c, sport), right(<TournamentPanel m={m} channels onPick={(v) => log('watch ' + v.channel.name)} />))
   },
 
   weekend: async (params, c) => {

@@ -1,5 +1,6 @@
 import { KEnum } from '../../core/Kt'
 import { groupBy, mapNotNull, sortedByDescending, sortedWith, sumOf } from '../../kit/collections'
+import type { OnCard } from './Fight'
 import { EventState, Sport, SportEvent, SportKind } from './Model'
 
 export type StageName = 'QUALIFYING' | 'ROUND' | 'QUARTER_FINAL' | 'SEMI_FINAL' | 'FINAL' | 'CARD'
@@ -47,13 +48,16 @@ export class Side {
       const c = w[i]!.charAt(0)
       if (c !== c.toUpperCase()) at = i
     }
-    return w.slice(at > 0 ? at : w.length - 1).join(' ')
+    // "Mayweather Jr." keeps the name it belongs to.
+    const end = w.length > 2 && /^(jr|sr|ii|iii)\.?$/i.test(w[w.length - 1]!) ? 2 : 1
+    return w.slice(at > 0 ? at : w.length - end).join(' ')
   }
 }
 
 /**
  * One match of a tournament or one fight of a night. A side is null as long as nobody knows who it will be.
- * [group] tells two draws apart, or is a fight's weight class ("Women's Singles", "Featherweight"); [court] is where.
+ * [group] tells two draws apart, or is a fight's weight class ("Women's Singles", "Featherweight"); [court] is where,
+ * and [card] what only a fight has.
  */
 export class Bout {
   constructor(
@@ -66,6 +70,7 @@ export class Bout {
     readonly two: Side | null,
     readonly group: string | null = null,
     readonly court: string | null = null,
+    readonly card: OnCard | null = null,
   ) {}
 
   get sides(): Side[] {
@@ -119,6 +124,9 @@ export class Run {
     return [sumOf(this.played, (it) => of(it.own)), sumOf(this.played, (it) => of(it.other))]
   }
 }
+
+/** What Wikipedia calls them, to tell one from another with the same name. */
+export type Trade = 'darts player' | 'boxer'
 
 /** A photo that is free to use, for who names [by] and its [licence] with it. */
 export interface Face { readonly url: string; readonly by: string; readonly licence: string }

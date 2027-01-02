@@ -6,6 +6,7 @@ import type { Airing } from '../db/Entities'
 import type { LiveChannel, LiveChannels } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
 import type { Espn } from './Espn'
+import type { Boxing } from './Boxing'
 import type { Darts } from './Darts'
 import type { F1Api } from './F1Api'
 import { EspnParser } from './EspnParser'
@@ -40,7 +41,7 @@ function make(opts: { guide?: Airing[]; channels?: LiveChannel[]; espn?: Partial
     },
   } as unknown as LiveChannels
   const prefs = { contentNow: async () => new ContentPrefs() } as unknown as Prefs
-  return { sport: new LiveSport(espn, f1, darts, db, live, prefs), espn, airings, channels }
+  return { sport: new LiveSport(espn, f1, darts, {} as Boxing, db, live, prefs), espn, airings, channels }
 }
 
 describe('LiveSport', () => {
@@ -227,7 +228,7 @@ describe('shownBefore', () => {
   const before = (title: string, list: Airing[]) => {
     const db = { channels: () => ({ airingsOf: async () => list }) } as unknown as AppDatabase
     const none = {} as unknown
-    return new LiveSport(none as Espn, none as F1Api, none as Darts, db, none as LiveChannels, none as Prefs)
+    return new LiveSport(none as Espn, none as F1Api, none as Darts, none as Boxing, db, none as LiveChannels, none as Prefs)
       .shownBefore(airing('a', 'A', title, null, '2026-12-09T20:00:00Z', '2026-12-09T22:00:00Z'))
   }
   const on = (title: string, from: string, to: string) => airing('b', 'B', title, null, from, to)

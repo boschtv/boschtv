@@ -1195,7 +1195,10 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         const board = await sc.guard(c.sport.race())
         if (board.weekend.length > 0 || board.standings !== null) ui.race.value = board
       }
-      ui.tournament.value = m?.event.tournament?.known === true ? m : null
+      // A boxing night is from the guide: only once its card is found there is something to show.
+      const tour = m?.event.tournament ?? null
+      const known = tour !== null && (tour.known || (await sc.guard(c.sport.night(tour))).known)
+      ui.tournament.value = known ? m : null
       if (ui.match.value === null && ui.race.value === null && ui.tournament.value === null && ui.panel.value === LivePanel.MATCH) a.close()
       const at = Date.now()
       ui.repeatAt.value = family !== null ? ((await sc.guard(orNull(() => c.sport.repeatOn(family, at, at + 1))))?.start ?? null) : null

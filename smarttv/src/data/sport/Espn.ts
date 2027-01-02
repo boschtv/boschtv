@@ -3,13 +3,16 @@ import { distinctBy, sortedBy } from '../../kit/collections'
 import { Http } from '../../kit/http'
 import { orNull } from '../../kit/scope'
 import { EspnParser } from './EspnParser'
+import { type Fight, UfcParser } from './Fight'
 import { Game, type GameStats } from './Game'
 import { EventState, F1Standings, League, Leagues, MatchStats, Sport, SportEvent, SportKind, TableGroup, Team } from './Model'
-import type { Tournament } from './Tournament'
+import type { Bout, Tournament } from './Tournament'
 
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports'
 // Tables live under /apis/v2: the same path under /apis/site/v2 answers 404.
 const CORE = 'https://site.api.espn.com/apis/v2/sports'
+// What is known about one fight: how it ended, the numbers and the fighters themselves.
+const FIGHTS = 'https://sports.core.api.espn.com/v2/sports/mma'
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const LIVE = MINUTE
@@ -138,6 +141,22 @@ export class Espn {
     if (league === null || !Game.has(league.kind)) return null
     const ttl = event.state === EventState.LIVE ? LIVE : 30 * MINUTE
     return this.cached(`${SITE}/${pathOf(league)}/summary?event=${event.id}`, () => ttl, (it) => Game.read(it, league.kind))
+  }
+
+  /** One fight of the UFC night [t]; null for another night or when ESPN has nothing about it. */
+  async fight(t: Tournament, b: Bout): Promise<Fight | null> {
+    const ids = b.card?.fighters ?? null
+    if (ids === null || t.id.indexOf('ufc.') !== 0) return null
+    const at = `${FIGHTS}/leagues/ufc/events/${t.id.slice(4)}/competitions/${b.id}`
+    const ttl = () => (b.state === EventState.LIVE ? LIVE : 30 * MINUTE)
+    const begun = b.state !== EventState.PRE
+    const who = (id: string) => this.cached(`${FIGHTS}/athletes/${id}`, () => 24 * HOUR, (it) => UfcParser.fighter(it))
+    const did = (id: string) => (begun ? this.cached(`${at}/competitors/${id}/statistics`, ttl, (it) => UfcParser.numbers(it)) : Promise.resolve(null))
+    const [one, two, end, a, z] = await Promise.all([
+      who(ids[0]), who(ids[1]), begun ? this.cached(`${at}/status`, ttl, (it) => UfcParser.end(it)) : Promise.resolve(null), did(ids[0]), did(ids[1]),
+    ])
+    if (one === null && two === null && end === null && (a === null || z === null)) return null
+    return { one, two, end, numbers: a !== null && z !== null ? [a, z] : null, titles: [] }
   }
 
   /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */

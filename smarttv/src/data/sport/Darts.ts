@@ -1,9 +1,10 @@
-import { asObj, type JsonObj } from '../../core/Json'
+import { asObj } from '../../core/Json'
 import type { Http } from '../../kit/http'
 import { Mutex, orNull } from '../../kit/scope'
 import { DartsParser } from './DartsParser'
 import { EventState } from './Model'
-import type { Face, Tournament } from './Tournament'
+import type { Face, Tournament, Trade } from './Tournament'
+import { Wikipedia } from './Wikipedia'
 
 const MINUTE = 60_000
 
@@ -14,7 +15,7 @@ interface Page { readonly year: number; readonly text: string; readonly changed:
  * hour after a match, the sets of one being played now and then. Only asked for in the weeks it is played, and nothing waits for it: no answer is no tournament.
  */
 export class Darts {
-  private readonly http: Http
+  private readonly wikipedia: Wikipedia
   private readonly lock = new Mutex()
   private text: Page | null = null
   private again = 0
@@ -23,7 +24,7 @@ export class Darts {
   private readonly looked = new Set<string>()
 
   constructor(http: Http) {
-    this.http = http.withTimeout(10_000)
+    this.wikipedia = new Wikipedia(http)
   }
 
   worlds(now: number = Date.now()): Promise<Tournament | null> {
@@ -47,19 +48,19 @@ export class Darts {
     })
   }
 
-  /** Photos that are free to use, of the darts players among [names] that have one. Empty without an answer. */
-  faces(names: string[]): Promise<Map<string, Face>> {
+  /** Photos that are free to use, of the players or fighters of [trade] among [names] that have one. Empty without an answer. */
+  faces(names: string[], trade: Trade = 'darts player'): Promise<Map<string, Face>> {
     return this.facesLock.withLock(async () => {
       const ask = Array.from(new Set(names.filter((it) => !this.looked.has(it))))
       // Two titles a player, of the fifty that fit in one question.
       for (let i = 0; i < ask.length; i += 25) {
         const some = ask.slice(i, i + 25)
         const titles: string[] = []
-        some.forEach((it) => titles.push(it, `${it} (darts player)`))
+        some.forEach((it) => titles.push(it, `${it} (${trade})`))
         await orNull(async () => {
-          const found = DartsParser.photos(some, await this.query('prop=pageimages|description&piprop=thumbnail|name&pithumbsize=330&pilicense=free&pilimit=50&redirects=1', titles))
+          const found = DartsParser.photos(some, trade, await this.wikipedia.titles('prop=pageimages|description&piprop=thumbnail|name&pithumbsize=330&pilicense=free&pilimit=50&redirects=1', titles))
           const files = Array.from(found.values()).map((it) => 'File:' + it[1])
-          const credits = files.length === 0 ? null : DartsParser.credits(await this.query('prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=Artist|LicenseShortName', files))
+          const credits = files.length === 0 ? null : DartsParser.credits(await this.wikipedia.titles('prop=imageinfo&iiprop=extmetadata&iiextmetadatafilter=Artist|LicenseShortName', files))
           // A photo may only be shown with who made it.
           found.forEach(([url, file], name) => {
             const credit = credits?.get(file.replace(/_/g, ' '))
@@ -75,18 +76,11 @@ export class Darts {
   }
 
   private async get(year: number): Promise<Page | null> {
-    const root = await this.query('prop=revisions&rvprop=content|timestamp&rvslots=main&redirects=1', [`${year}_PDC_World_Darts_Championship`])
+    const root = await this.wikipedia.titles('prop=revisions&rvprop=content|timestamp&rvslots=main&redirects=1', [`${year}_PDC_World_Darts_Championship`])
     const revision = asObj(asObj(root?.obj('query')?.list('pages')[0])?.list('revisions')[0])
     const text = revision?.obj('slots')?.obj('main')?.str('content') ?? null
     if (text === null) return null
     const changed = Date.parse(revision?.str('timestamp') ?? '')
     return { year, text, changed: isNaN(changed) ? null : changed }
-  }
-
-  private async query(what: string, titles: string[]): Promise<JsonObj | null> {
-    // "origin=*" is how Wikipedia lets a page ask it; a page cannot name itself (no User-Agent).
-    const url = `https://en.wikipedia.org/w/api.php?format=json&formatversion=2&action=query&${what}&titles=${encodeURIComponent(titles.join('|'))}&origin=*`
-    const res = await this.http.get(url, { headers: { accept: 'application/json' } })
-    return asObj(await res.json())
   }
 }

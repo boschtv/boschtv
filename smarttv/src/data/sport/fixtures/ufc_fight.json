@@ -1,0 +1,206 @@
+{
+ "status": {
+  "clock": 300.0,
+  "displayClock": "5:00",
+  "period": 5,
+  "type": {
+   "id": "3",
+   "name": "STATUS_FINAL",
+   "state": "post",
+   "completed": true,
+   "description": "Final",
+   "detail": "Final",
+   "shortDetail": "Final"
+  },
+  "result": {
+   "id": 263,
+   "name": "decision---unanimous",
+   "displayName": "Decision - Unanimous",
+   "shortDisplayName": "U Dec"
+  },
+  "featured": false
+ },
+ "statistics": {
+  "splits": {
+   "categories": [
+    {
+     "name": "general",
+     "stats": [
+      {
+       "name": "knockDowns",
+       "displayValue": "0"
+      },
+      {
+       "name": "totalStrikesAttempted",
+       "displayValue": "210"
+      },
+      {
+       "name": "totalStrikesLanded",
+       "displayValue": "120"
+      },
+      {
+       "name": "sigStrikesAttempted",
+       "displayValue": "202"
+      },
+      {
+       "name": "sigStrikesLanded",
+       "displayValue": "114"
+      },
+      {
+       "name": "sigDistanceHeadStrikesAttempted",
+       "displayValue": "107"
+      },
+      {
+       "name": "sigDistanceHeadStrikesLanded",
+       "displayValue": "37"
+      },
+      {
+       "name": "sigDistanceBodyStrikesAttempted",
+       "displayValue": "41"
+      },
+      {
+       "name": "sigDistanceBodyStrikesLanded",
+       "displayValue": "31"
+      },
+      {
+       "name": "sigDistanceLegStrikesAttempted",
+       "displayValue": "51"
+      },
+      {
+       "name": "sigDistanceLegStrikesLanded",
+       "displayValue": "43"
+      },
+      {
+       "name": "sigClinchBodyStrikesAttempted",
+       "displayValue": "0"
+      },
+      {
+       "name": "sigClinchBodyStrikesLanded",
+       "displayValue": "0"
+      },
+      {
+       "name": "sigClinchHeadStrikesAttempted",
+       "displayValue": "3"
+      },
+      {
+       "name": "sigClinchHeadStrikesLanded",
+       "displayValue": "3"
+      },
+      {
+       "name": "sigClinchLegStrikesAttempted",
+       "displayValue": "0"
+      },
+      {
+       "name": "sigClinchLegStrikesLanded",
+       "displayValue": "0"
+      },
+      {
+       "name": "sigGroundHeadStrikesAttempted",
+       "displayValue": "0"
+      },
+      {
+       "name": "sigGroundHeadStrikesLanded",
+       "displayValue": "0"
+      },
+      {
+       "name": "sigGroundBodyStrikesAttempted",
+       "displayValue": "0"
+      },
+      {
+       "name": "sigGroundBodyStrikesLanded",
+       "displayValue": "0"
+      },
+      {
+       "name": "sigGroundLegStrikesAttempted",
+       "displayValue": "0"
+      },
+      {
+       "name": "sigGroundLegStrikesLanded",
+       "displayValue": "0"
+      },
+      {
+       "name": "takedownsAttempted",
+       "displayValue": "0"
+      },
+      {
+       "name": "takedownsLanded",
+       "displayValue": "0"
+      },
+      {
+       "name": "takedownsSlams",
+       "displayValue": "0"
+      },
+      {
+       "name": "takedownAccuracy",
+       "displayValue": "0.00"
+      },
+      {
+       "name": "targetBreakdownHead",
+       "displayValue": "0"
+      },
+      {
+       "name": "targetBreakdownBody",
+       "displayValue": "1"
+      },
+      {
+       "name": "targetBreakdownLeg",
+       "displayValue": "1"
+      },
+      {
+       "name": "posBreakdownDistance",
+       "displayValue": "1"
+      },
+      {
+       "name": "posBreakdownClinch",
+       "displayValue": "1"
+      },
+      {
+       "name": "posBreakdownGround",
+       "displayValue": "0"
+      },
+      {
+       "name": "advances",
+       "displayValue": "0"
+      },
+      {
+       "name": "advanceToHalfGuard",
+       "displayValue": "0"
+      },
+      {
+       "name": "advanceToSide",
+       "displayValue": "0"
+      },
+      {
+       "name": "advanceToMount",
+       "displayValue": "0"
+      },
+      {
+       "name": "advanceToBack",
+       "displayValue": "0"
+      },
+      {
+       "name": "reversals",
+       "displayValue": "0"
+      },
+      {
+       "name": "submissions",
+       "displayValue": "0"
+      },
+      {
+       "name": "slamRate",
+       "displayValue": "0.000"
+      },
+      {
+       "name": "timeInControl",
+       "displayValue": "0:00"
+      },
+      {
+       "name": "wallclock",
+       "displayValue": "2026-12-06T05:44:29Z"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -4,7 +4,7 @@ import { Regex, toDoubleOrNull, trim } from '../../core/Kt'
 import { mapNotNull, sortedBy, sumOf } from '../../kit/collections'
 import { substringAfterLast, substringBefore } from '../../kit/strings'
 import { EventState, SportKind } from './Model'
-import { Bout, Session, Side, Stage, Tournament } from './Tournament'
+import { Bout, Session, Side, Stage, Tournament, type Trade } from './Tournament'
 import { wallMs } from './Zones'
 
 const MIN = 60_000
@@ -284,16 +284,16 @@ export const DartsParser = {
    * The photo of each of [names] in an answer that has both the plain title and the one with "(darts player)": its
    * address and its file. Only from a page about a darts player: others have the same name.
    */
-  photos(names: string[], root: JsonObj | null): Map<string, [string, string]> {
+  photos(names: string[], trade: Trade, root: JsonObj | null): Map<string, [string, string]> {
     const found = new Map<string, [string, string]>()
     const query = root?.obj('query') ?? null
     if (query === null) return found
     const redirects = new Map(mapNotNull(query.list('redirects'), asObj).map((it): [string | null, string | null] => [it.str('from'), it.str('to')]))
     const pages = new Map(mapNotNull(query.list('pages'), asObj).map((it): [string | null, JsonObj] => [it.str('title'), it]))
     names.forEach((name) => {
-      ;[name, `${name} (darts player)`].forEach((title) => {
+      ;[name, `${name} (${trade})`].forEach((title) => {
         const page = pages.get(redirects.get(title) ?? title)
-        if (found.has(name) || page === undefined || (page.str('description') ?? '').toLowerCase().indexOf('darts player') < 0) return
+        if (found.has(name) || page === undefined || (page.str('description') ?? '').toLowerCase().indexOf(trade === 'boxer' ? 'box' : trade) < 0) return
         const url = page.obj('thumbnail')?.str('source') ?? null
         const file = page.str('pageimage')
         if (url !== null && file !== null) found.set(name, [url, file])
