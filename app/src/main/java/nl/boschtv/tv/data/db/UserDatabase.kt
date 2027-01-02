@@ -240,9 +240,9 @@ interface ProfileDao {
 @Database(
     entities = [
         ProfileEntity::class, ProgressEntity::class, MyListEntity::class, RatingEntity::class, FavoriteEntity::class, HiddenEntity::class, RemovedEntity::class,
-        ChannelSettingEntity::class, LiveHistoryEntity::class, ReminderEntity::class, LiveSavedEntity::class, WatchedEntity::class,
+        ChannelSettingEntity::class, LiveHistoryEntity::class, ReminderEntity::class, LiveSavedEntity::class, WatchedEntity::class, CopyFactEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -305,6 +305,11 @@ abstract class UserDatabase : RoomDatabase() {
                         db.execSQL("ALTER TABLE `profiles` ADD COLUMN `place` INTEGER NOT NULL DEFAULT 0")
                         db.execSQL("ALTER TABLE `profiles` ADD COLUMN `placedAt` INTEGER NOT NULL DEFAULT 0")
                         db.execSQL("CREATE TABLE IF NOT EXISTS `watched` (`profileId` INTEGER NOT NULL, `titleKey` TEXT NOT NULL, `start` INTEGER NOT NULL, `ms` INTEGER NOT NULL, `done` INTEGER NOT NULL, `here` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `titleKey`, `start`))")
+                    }
+                }, object : androidx.room.migration.Migration(7, 8) {
+                    // What each version of a channel turned out to be: its real picture and its language.
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("CREATE TABLE IF NOT EXISTS `copy_facts` (`id` TEXT NOT NULL, `lines` INTEGER NOT NULL, `heard` TEXT NOT NULL, `spoken` TEXT, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
                     }
                 })
                 .build()

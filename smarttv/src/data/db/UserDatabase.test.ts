@@ -34,6 +34,14 @@ const progress = (profileId: number, contentId: string, titleKey: string, update
 })
 
 describe('UserDatabase', () => {
+  it('keeps what the versions of a channel turned out to be', async () => {
+    newFactory()
+    const live = (await UserDatabase.create()).live()
+    await live.saveFact({ id: '0/zs2|Ziggo Sport 2 8K', lines: 1080, heard: '', spoken: null, updatedAt: 1 })
+    await live.saveFact({ id: '0/zs2|Ziggo Sport 2 8K', lines: 1080, heard: '', spoken: 'en', updatedAt: 2 })
+    expect((await live.facts()).map((it) => [it.id, it.lines, it.spoken])).toEqual([['0/zs2|Ziggo Sport 2 8K', 1080, 'en']])
+  })
+
   it('keeps history per profile, newest first, and replaces a row of the same film', async () => {
     newFactory()
     const db = await UserDatabase.create()

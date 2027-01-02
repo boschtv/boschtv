@@ -11,7 +11,7 @@ import { compareBy, compareByDescending, sortedWith } from '../../kit/collection
 import type { StateFlow } from '../../kit/flow'
 import { openIdb, type Idb } from '../../kit/idb'
 import type { EpisodeEntity } from './Entities'
-import { LiveUserDao, type ChannelSettingEntity, type LiveHistoryEntity, type LiveSavedEntity, type ReminderEntity } from './LiveUser'
+import { LiveUserDao, type ChannelSettingEntity, type CopyFactEntity, type LiveHistoryEntity, type LiveSavedEntity, type ReminderEntity } from './LiveUser'
 import { RowStore, type StoreOptions } from './Store'
 import { Table, observe } from './Table'
 
@@ -474,9 +474,9 @@ export class UserDatabase {
   static readonly NAME = 'boschtv-user'
   /**
    * The layout of the IndexedDB database. 1: Android's UserDatabase version 4. 2: its version 5 (the `removed`
-   * store; the new fields of older rows are filled in by [upgrade]). 3: its version 7 (the `watched` store).
+   * store; the new fields of older rows are filled in by [upgrade]). 3: its version 7 (the `watched` store). 4: its version 8 (`copy_facts`).
    */
-  static readonly IDB_VERSION = 3
+  static readonly IDB_VERSION = 4
 
   readonly profileTable = new Table<ProfileEntity>('profiles', (p) => String(p.id), { idbKey: (p) => p.id })
   readonly progressTable = new Table<ProgressEntity>('progress', (p) => p.profileId + NUL + p.contentId, { idbKey: (p) => [p.profileId, p.contentId] })
@@ -487,6 +487,7 @@ export class UserDatabase {
   readonly removedTable = new Table<RemovedEntity>('removed', (r) => r.profileId + NUL + r.kind + NUL + r.what, { idbKey: (r) => [r.profileId, r.kind, r.what] })
   readonly watchedTable = new Table<WatchedEntity>('watched', (w) => w.profileId + NUL + w.titleKey + NUL + w.start, { idbKey: (w) => [w.profileId, w.titleKey, w.start] })
   readonly channelSettingTable = new Table<ChannelSettingEntity>('channel_settings', (s) => s.family, { idbKey: (s) => s.family })
+  readonly copyFactTable = new Table<CopyFactEntity>('copy_facts', (f) => f.id, { idbKey: (f) => f.id })
   readonly liveHistoryTable = new Table<LiveHistoryEntity>('live_history', (h) => h.profileId + NUL + h.family + NUL + h.start, { idbKey: (h) => [h.profileId, h.family, h.start] })
   readonly reminderTable = new Table<ReminderEntity>('reminders', (r) => r.profileId + NUL + r.family + NUL + r.start, { idbKey: (r) => [r.profileId, r.family, r.start] })
   readonly liveSavedTable = new Table<LiveSavedEntity>('live_saved', (s) => s.profileId + NUL + s.family + NUL + s.start + NUL + s.title, { idbKey: (s) => [s.profileId, s.family, s.start, s.title] })
@@ -571,7 +572,7 @@ export class UserDatabase {
     holder.db = db
     const tables = [
       db.profileTable, db.progressTable, db.myListTable, db.ratingTable, db.favoriteTable, db.hiddenTable, db.removedTable,
-      db.channelSettingTable, db.liveHistoryTable, db.reminderTable, db.liveSavedTable, db.watchedTable,
+      db.channelSettingTable, db.liveHistoryTable, db.reminderTable, db.liveSavedTable, db.watchedTable, db.copyFactTable,
     ]
     ;(store as unknown as { tables: unknown }).tables = tables
     await store.load()
@@ -627,6 +628,7 @@ export const USER_STORES = [
   { name: 'removed', keyPath: ['profileId', 'kind', 'what'] },
   { name: 'watched', keyPath: ['profileId', 'titleKey', 'start'] },
   { name: 'channel_settings', keyPath: 'family' },
+  { name: 'copy_facts', keyPath: 'id' },
   { name: 'live_history', keyPath: ['profileId', 'family', 'start'] },
   { name: 'reminders', keyPath: ['profileId', 'family', 'start'] },
   { name: 'live_saved', keyPath: ['profileId', 'family', 'start', 'title'] },

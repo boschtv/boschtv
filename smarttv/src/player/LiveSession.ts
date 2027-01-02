@@ -12,7 +12,7 @@
  *  - [close] is new: the app keeps one session for good, as Android does; a test or a bench ends its own.
  */
 import type { AppContainer } from '../App'
-import { ChannelCopies } from '../core/ChannelCopies'
+import { ChannelCopies, CopyFact } from '../core/ChannelCopies'
 import { Containers } from '../core/Containers'
 import { ISO3, LOCALES } from '../core/LocaleData'
 import { defaultLocale } from '../core/Language'
@@ -74,6 +74,10 @@ export class StreamStats {
 
 /** A picture that plays this long has really started; one that freezes sooner counts as a failed attempt. */
 const STEADY_S = 10
+
+/** An empty guide is looked at again this often (seconds). */
+const EMPTY_GUIDE_S = 20
+
 /** With no version left to try, the screen says the channel is down after this many attempts (and goes on trying). */
 const GIVE_UP = 6
 /** The wait between attempts from then on: a provider that is asked too often shuts the whole line. */
@@ -482,8 +486,61 @@ export class LiveSession {
   chooseVersion(v: ChannelVersion): void {
     const ch = this.state.current.value
     if (ch === null) return
-    this.launch(() => this.c.live.saveSetting(ch.family, (it) => ({ ...it, version: v.label })))
+    this.launch(() => this.c.live.choose(ch, v))
     this.tune(ch, true, v)
+  }
+
+  /** The viewer says what is spoken on the version that plays; the same again takes it back. */
+  setSpoken(language: string): void {
+    const ch = this.state.current.value
+    const v = this.state.version.value
+    if (ch === null || v === null) return
+    this.launch(async (s) => {
+      if (await s.guard(this.c.live.speaks(ch, v, v.fact.spoken === language ? null : language))) this.renew(ch)
+    })
+  }
+
+  /** What is known of the versions changed: their names and languages on the screen follow, what plays stays. */
+  private renew(ch: LiveChannel): void {
+    const state = this.state
+    if (state.current.value?.family !== ch.family) return
+    const now = state.version.value
+    state.versions.value = this.c.live.offered(ch)
+    state.version.value = firstOrNull(state.versions.value, (it) => it.copy.id === now?.copy.id) ?? now
+  }
+
+  private learning = ''
+
+  /** Keeps what the version that plays turns out to be. Only of live TV itself: a replay can come from another copy. */
+  private learn(): void {
+    const p = this.made
+    const state = this.state
+    const ch = state.current.value
+    const v = state.version.value
+    if (p === null || ch === null || v === null) return
+    if (!state.started.value || state.buffering.value || !p.isPlaying.value || state.behind.value || state.replay.value !== null || state.elsewhere.value !== null) return
+    const f = p.videoFormat.value
+    const lines = CopyFact.lines(f?.width ?? 0, f?.height ?? 0)
+    if (lines <= 0) return
+    const spoken = distinct(p.tracks.value.audio.map((it) => TrackList.spoken(it.language)).filter((it): it is string => it !== null))
+    const heard = spoken.length > 1 ? spoken : []
+    // Once for what was seen: a stream in several qualities goes up and down while it plays.
+    const copy = `${ch.family}|${v.copy.id}|`
+    const seen = copy + lines + '|' + heard.join(',')
+    if (seen === this.learning) return
+    const more = this.learning.indexOf(copy) === 0 && lines < v.fact.lines
+    this.learning = seen
+    if (more) return
+    this.launch(async (s) => {
+      if (await s.guard(this.c.live.learned(ch, v, lines, heard))) this.renew(ch)
+    })
+  }
+
+  /** The next versions to try, those in the language that was playing first. */
+  private left(cur: ChannelVersion | null): ChannelVersion[] {
+    const open = this.state.versions.value.filter((it) => !this.tried.has(it.copy.id))
+    const same = cur === null ? open : open.filter((it) => !it.foreignTo(cur))
+    return same.length > 0 ? same : open
   }
 
   setSize(size: PictureSize): void {
@@ -533,7 +590,7 @@ export class LiveSession {
     if (cur === null) return
     if (!this.shown || state.replay.value !== null || this.tried.has(cur.copy.id)) return
     this.tried.add(cur.copy.id)
-    const next = firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id))
+    const next = firstOrNull(this.left(cur))
     if (next === null) return this.retry()
     // eslint-disable-next-line no-console
     console.info(`live: ${cur.label} is beyond this box, ${next.label} instead`)
@@ -558,7 +615,7 @@ export class LiveSession {
       this.ext = this.containers.first(Date.now())
       const v = state.version.value
       if (v !== null) this.tried.add(v.copy.id)
-      const next = this.refusals < REFUSALS ? firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id)) : null
+      const next = this.refusals < REFUSALS ? firstOrNull(this.left(v)) : null
       if (next === null) {
         this.retryJob?.cancel()
         state.hint.value = null
@@ -611,7 +668,7 @@ export class LiveSession {
       this.ext = this.containers.first(Date.now()) // the other container was no better
       const v = state.version.value
       if (v !== null) this.tried.add(v.copy.id)
-      const next = firstOrNull(state.versions.value, (it) => !this.tried.has(it.copy.id))
+      const next = firstOrNull(this.left(v))
       if (next !== null) {
         this.attempt = 0
         this.movedAt = Date.now()
@@ -638,11 +695,8 @@ export class LiveSession {
     const cur = state.version.value
     if (cur === null) return
     if (this.stalls.length < 3 || state.behind.value || state.replay.value !== null) return
-    const lighter =
-      maxByOrNull(
-        state.versions.value.filter((it) => it.tier < cur.tier && !this.tried.has(it.copy.id)),
-        (it) => it.tier,
-      ) ?? firstOrNull(state.versions.value, (it) => it.tier === cur.tier && it.copy.id !== cur.copy.id && !this.tried.has(it.copy.id))
+    const open = this.left(cur)
+    const lighter = maxByOrNull(open.filter((it) => it.tier < cur.tier), (it) => it.tier) ?? firstOrNull(open, (it) => it.tier === cur.tier && it.copy.id !== cur.copy.id)
     if (lighter === null) return
     this.stalls = []
     this.tried.add(cur.copy.id)
@@ -742,8 +796,8 @@ export class LiveSession {
     this.tuneJob = this.launch(async (s) => {
       const v = state.version.value
       if (state.versions.value.length === 0 || v === null || !ch.has(v.copy.id)) {
-        state.versions.value = c.live.offered(ch)
         const versions = await s.guard(c.live.versions(ch))
+        state.versions.value = c.live.offered(ch)
         state.version.value = firstOrNull(versions, (it) => it.copy.archive) ?? firstOrNull(versions)
       }
       const playing = state.version.value?.copy
@@ -1131,18 +1185,33 @@ export class LiveSession {
       return
     }
     this.readStats()
+    this.learn()
     this.unstick()
     this.steady()
-    // What is on changed (the next programme began): the banner and the page follow.
-    const now = state.programmes.value[0]
-    const ch = state.current.value
-    if (now !== undefined && now.stop < Date.now() && ch !== null) {
-      this.launch(async (s) => {
-        state.programmes.value = await s.guard(this.schedule(ch, 2))
-      })
-    }
+    this.followGuide()
     this.remember()
   }
+
+  /**
+   * Once a second. What is on changed (the next programme began): the banner and the page follow. The guide
+   * is also read when that did not happen yet (the page closed before it was), and now and then while it has
+   * nothing for this channel: it may still be loading.
+   */
+  private followGuide(): void {
+    const state = this.state
+    const ch = state.current.value
+    if (ch === null || this.tuneJob?.isActive === true) return
+    const on = state.programmes.value[0]
+    const due = state.guideOf !== ch.family || (on !== undefined ? on.stop < Date.now() : ++this.emptyFor % EMPTY_GUIDE_S === 0)
+    if (!due) return
+    this.launch(async (s) => {
+      const found = await s.guard(this.schedule(ch, 2))
+      if (state.current.value?.family !== ch.family) return
+      state.programmes.value = found
+      state.guideOf = ch.family
+    })
+  }
+  private emptyFor = 0
 
   /**
    * Keeps what this profile watches, in full screen only (the page's picture is a preview). A channel is in

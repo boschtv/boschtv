@@ -662,7 +662,7 @@ class LiveActivity : ComponentActivity() {
                 ui.cameras = s.current?.let { ch -> runCatching { c.live.cameras(ch, race = racing != null, broadcast = s.broadcast, showing = racing?.versions.orEmpty().map { it.channel },
                     other = nl.boschtv.tv.data.sport.SportTile.otherSport(on?.event, (s.passed ?: s.programmes.firstOrNull()).takeIf { s.guideOf == family })) }.getOrNull() }
                 if (ui.cameras == null && ui.panel == LivePanel.CAMERAS) close()
-                if (ui.panel == LivePanel.OTHERS && !s.refused && others().isEmpty()) close()
+                if (ui.panel == LivePanel.OTHERS && !s.refused && others().isEmpty() && commentary().isEmpty()) close()
                 // Said once, the first time there are any: OK opens them.
                 if (ui.cameras != null && !camerasSaid && s.broadcast == null && ui.panel == LivePanel.NONE && ui.note == null) {
                     camerasSaid = true
@@ -922,7 +922,7 @@ class LiveActivity : ComponentActivity() {
                     if (ui.match == null && ui.race != null) IconAction(Sym.Leaderboard, stringResource(R.string.race_standings), { open(LivePanel.MATCH) }, plain = true)
                     if (ui.match == null && ui.race == null && ui.tournament != null) IconAction(Sym.Leaderboard, stringResource(R.string.tournament_panel), { open(LivePanel.MATCH) }, plain = true)
                     if (ui.cameras != null) IconAction(Sym.Videocam, stringResource(R.string.cameras), { open(LivePanel.CAMERAS) }, plain = true)
-                    if (others().isNotEmpty()) IconAction(Sym.SwapHoriz, stringResource(R.string.others_button), { open(LivePanel.OTHERS) }, plain = true)
+                    if (others().isNotEmpty() || commentary().isNotEmpty()) IconAction(Sym.SwapHoriz, stringResource(R.string.others_button), { open(LivePanel.OTHERS) }, plain = true)
                     if (ui.moments.isNotEmpty() && ui.begun?.event?.sport == nl.boschtv.tv.data.sport.Sport.SOCCER) IconAction(Sym.History, stringResource(R.string.moments), { open(LivePanel.MOMENTS) }, plain = true)
                     ui.match?.let { m -> nl.boschtv.tv.ui.AlertBell(nl.boschtv.tv.data.sport.MatchAlerts.key(m.event), nl.boschtv.tv.data.sport.MatchAlerts.until(m.event), m.event, plain = true) }
                     if (ch.archive && p != null && s.replay?.start != p.start) IconAction(Sym.Replay, stringResource(R.string.from_start), { session.replay(ch, p); showBar() }, plain = true)
@@ -939,6 +939,14 @@ class LiveActivity : ComponentActivity() {
     private fun others(): List<LiveSport.Version> =
         if (ui.cameras != null) emptyList() else s.current?.family.let { f -> ui.event?.channelsNow(f).orEmpty().filter { it.channel.family != f } }
 
+    /** The versions of this channel with another commentary: the same picture, in another language. */
+    private fun commentary(): List<nl.boschtv.tv.data.ChannelVersion> =
+        if (ui.cameras != null || s.versions.size < 2) emptyList() else nl.boschtv.tv.data.ChannelVersion.otherLanguages(s.versions, s.version)
+
+    @Composable
+    private fun CommentaryRow(v: nl.boschtv.tv.data.ChannelVersion, modifier: Modifier) = ChoiceRow(s.current?.name.orEmpty(), false, { close(); session.chooseVersion(v); showBanner() },
+        modifier, detail = listOf(nl.boschtv.tv.ui.languageNames(v), v.label).joinToString(" · "))
+
     /** Asks the provider once more for the channel it refused. */
     private fun again() { close(); ui.bar = false; session.tryAgain() }
 
@@ -952,7 +960,8 @@ class LiveActivity : ComponentActivity() {
         val first = remember { FocusRequester() }
         LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
         val (maybe, sure) = others().partition { it.guess }
-        val start = (sure + maybe).firstOrNull()
+        val spoken = commentary()
+        val start: Any? = spoken.firstOrNull() ?: (sure + maybe).firstOrNull()
         fun at(v: LiveSport.Version) = if (v === start) Modifier.focusRequester(first) else Modifier
         val race = ui.event?.event?.sport == nl.boschtv.tv.data.sport.Sport.F1
         LazyColumn(
@@ -961,8 +970,10 @@ class LiveActivity : ComponentActivity() {
         ) {
             item {
                 if (start == null) PanelHeader(s.current?.name.orEmpty(), s.programmes.getOrNull(0)?.title)
+                else if (sure.isEmpty() && maybe.isEmpty()) PanelHeader(Texts.get(R.string.others_button), s.programmes.getOrNull(0)?.title)
                 else PanelHeader(Texts.get(if (race) R.string.other_channels else R.string.others_title), ui.event?.event?.title)
             }
+            items(spoken) { v -> CommentaryRow(v, if (v === start) Modifier.focusRequester(first) else Modifier) }
             items(sure) { v -> ChannelRow(v, at(v)) }
             if (maybe.isNotEmpty()) {
                 item { PanelSection(Texts.get(R.string.channel_unsure)) }
@@ -978,6 +989,7 @@ class LiveActivity : ComponentActivity() {
     @Composable
     private fun SettingsPanel() {
         val first = remember(ui.page) { FocusRequester() }
+        val spokenChoices by produceState(emptyList<String>()) { value = c.live.spoken() }
         LaunchedEffect(ui.page) { delay(80); runCatching { first.requestFocus() } }
         val alertLine = remember { FocusRequester() }
         val ch = s.current
@@ -1020,9 +1032,14 @@ class LiveActivity : ComponentActivity() {
                 SettingsPage.VERSION -> {
                     title(Texts.get(R.string.version), Sym.Hd)
                     itemsIndexed(s.versions) { i, v ->
-                        val detail = listOfNotNull(v.copy.name.takeIf { it != ch?.name }, Texts.get(R.string.version_best).takeIf { i == 0 }).joinToString(" · ")
                         ChoiceRow(v.label, v.copy.id == s.version?.copy?.id, { close(); session.chooseVersion(v); showBanner() },
-                            if (v.copy.id == s.version?.copy?.id || (i == 0 && s.version == null)) Modifier.focusRequester(first) else Modifier, detail = detail.ifBlank { null })
+                            if (v.copy.id == s.version?.copy?.id || (i == 0 && s.version == null)) Modifier.focusRequester(first) else Modifier,
+                            detail = v.copy.name.takeIf { it != ch?.name }, badges = v.languages.map { nl.boschtv.tv.ui.languageOnly(it) }, tickRoom = true)
+                    }
+                    // One sound track: only the viewer knows what it speaks. With more of them the tracks say so.
+                    if (s.audio.size < 2 && s.version != null) {
+                        item { PanelSection(Texts.get(R.string.version_language)) }
+                        items(spokenChoices) { l -> ChoiceRow(nl.boschtv.tv.ui.languageOnly(l), s.version?.fact?.spoken == l, { session.setSpoken(l) }, Modifier) }
                     }
                 }
                 SettingsPage.SOUND -> {

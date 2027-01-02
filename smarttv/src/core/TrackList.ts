@@ -134,6 +134,13 @@ export const TrackList = {
     return unmarked >= 0 ? unmarked : null
   },
 
+  /** "nl" for "nl-BE"; null for a tag that names no language ("und", "qaa"). */
+  spoken(tag: string | null | undefined): string | null {
+    const c = (tag ?? '').toLowerCase().split(/[-_]/)[0] as string
+    if (c.length < 2 || c.length > 3 || ['und', 'unk', 'zxx', 'mis', 'mul'].indexOf(c) >= 0) return null
+    return c.length === 3 && c.charAt(0) === 'q' ? null : c
+  },
+
   /** Labels that would read the same get a number: "English", "English 2". */
   distinct(labels: readonly string[]): string[] {
     const seen = new Map<string, number>()

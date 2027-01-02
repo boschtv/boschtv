@@ -85,6 +85,8 @@ test('2001 plays with the banner at the bottom, Up and Down zap, Back leaves', a
   // Back: the banner goes first, then the player.
   await page.keyboard.press('Escape')
   await expect(banner).toHaveCount(0)
+  // A second press counts once the first is on the screen (kit/BackGuard.ts): no thumb is faster than that.
+  await page.waitForTimeout(200)
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('live-screen')).toHaveCount(0)
   expect(real(errors)).toEqual([])

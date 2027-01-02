@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { GuideGenre } from '../core/GuideGenre'
 import type { Airing, ProgrammeEntity } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
+import { languageNames, languageOnly } from '../ui/LiveHome'
 import { useFlow } from '../kit/hooks'
 import { LiveSport } from '../data/sport/LiveSport'
 import { EventState, Sport, SportKind } from '../data/sport/Model'
@@ -72,7 +73,7 @@ export function LiveMenu(p: { activity: LiveActivity; show: (panel: LivePanelNam
     <SheetView title={t('settings')} onClose={p.onClose} testId="phone-options-sheet">
       {sport.label !== null ? <SheetLine icon="Leaderboard" label={sport.label} on={null} onTap={() => p.show('sport')} testId="menu-sport" /> : null}
       {sport.cameras !== null ? <SheetLine icon="Videocam" label={t('cameras')} on={null} onTap={() => p.show('cameras')} testId="menu-cameras" /> : null}
-      {sport.others.length > 0 ? <SheetLine icon="SwapHoriz" label={t('others_button')} on={null} onTap={() => p.show('others')} testId="menu-others" /> : null}
+      {sport.others.length > 0 || sport.commentary.length > 0 ? <SheetLine icon="SwapHoriz" label={t('others_button')} on={null} onTap={() => p.show('others')} testId="menu-others" /> : null}
       {sport.moments.length > 0 ? <SheetLine icon="History" label={t('moments')} on={null} onTap={() => p.show('moments')} testId="menu-moments" /> : null}
       <SheetLine icon="Calendar" label={t('tv_guide')} on={null} onTap={() => p.show('guide')} testId="menu-guide" />
       <SheetLine icon="List" label={t('all_channels')} on={null} onTap={() => p.show('channels')} testId="menu-channels" />
@@ -210,6 +211,13 @@ export function LiveVersionsPanel(p: { big: boolean; onClose: () => void }): JSX
   const session = c.liveSession
   const versions = useFlow(session.state.versions)
   const version = useFlow(session.state.version)
+  const audio = useFlow(session.state.audio)
+  const [choices, setChoices] = useState<string[]>([])
+  useEffect(() => {
+    let on = true
+    void c.live.spoken().then((l) => { if (on) setChoices(l) })
+    return () => { on = false }
+  }, [c])
   return (
     <PanelFrame big={p.big} title={t('version')} onClose={p.onClose} testId="phone-versions">
       <div className={p.big ? css.list : undefined}>
@@ -218,7 +226,8 @@ export function LiveVersionsPanel(p: { big: boolean; onClose: () => void }): JSX
             key={i + '/' + v.label}
             big={p.big}
             label={v.label}
-            on={v === version}
+            detail={languageNames(v) || null}
+            on={v.copy.id === version?.copy.id}
             testId="option-version"
             onTap={() => {
               session.chooseVersion(v)
@@ -226,6 +235,10 @@ export function LiveVersionsPanel(p: { big: boolean; onClose: () => void }): JSX
             }}
           />
         ))}
+        {audio.length < 2 && version !== null ? <Section big={p.big} title={t('version_language')} /> : null}
+        {audio.length < 2 && version !== null
+          ? choices.map((l) => <Line key={l} big={p.big} label={languageOnly(l)} on={version.fact.spoken === l} testId="option-spoken" onTap={() => session.setSpoken(l)} />)
+          : null}
       </div>
     </PanelFrame>
   )
@@ -280,9 +293,12 @@ export function useSport(a: LiveActivity) {
   const moments = match !== null && match.event.sport === Sport.SOCCER && match.event.state !== EventState.PRE ? all : NO_MOMENTS
   const event = useFlow(a.ui.event)
   useFlow(a.session.state.current)
+  useFlow(a.session.state.versions)
+  useFlow(a.session.state.version)
   const others = a.others()
+  const commentary = a.commentary()
   const label = match !== null ? t('match_stats') : race !== null ? t('race_standings') : tournament !== null ? t('tournament_panel') : null
-  return { match, race, tournament, cameras, moments, event, others, label }
+  return { match, race, tournament, cameras, moments, event, others, commentary, label }
 }
 
 /** The match, the race or the tournament on this channel. */
@@ -342,7 +358,7 @@ export function LiveCamerasPanel(p: { activity: LiveActivity; big: boolean; onCl
 /** Where else the match can be seen: another country, another commentary. Also what a refused channel opens with. */
 export function LiveOthersPanel(p: { activity: LiveActivity; big: boolean; onClose: () => void }): JSX.Element {
   const a = p.activity
-  const { event, others } = useSport(a)
+  const { event, others, commentary } = useSport(a)
   const current = useFlow(a.session.state.current)
   const refused = useFlow(a.session.state.refused)
   const maybe = others.filter((it) => it.guess)
@@ -360,16 +376,30 @@ export function LiveOthersPanel(p: { activity: LiveActivity; big: boolean; onClo
       }}
     />
   )
-  const title = others.length === 0 ? (current?.name ?? '') : t(event?.event.sport === Sport.F1 ? 'other_channels' : 'others_title')
+  const title = others.length === 0 ? (commentary.length > 0 ? t('others_button') : (current?.name ?? '')) : t(event?.event.sport === Sport.F1 ? 'other_channels' : 'others_title')
   return (
     <PanelFrame big={p.big} title={title} onClose={p.onClose} testId="phone-others">
       <div className={p.big ? css.list : undefined}>
         {refused ? <p className={css.refused}>{t('channel_refused')}</p> : null}
+        {commentary.map((v) => (
+          <Line
+            key={'v' + v.copy.id}
+            big={p.big}
+            label={current?.name ?? ''}
+            detail={languageNames(v) + ' · ' + v.label}
+            on={false}
+            testId="option-commentary"
+            onTap={() => {
+              p.onClose()
+              a.session.chooseVersion(v)
+            }}
+          />
+        ))}
         {others.filter((it) => !it.guess).map(line)}
         {maybe.length > 0 ? <Section big={p.big} title={t('channel_unsure')} /> : null}
         {maybe.map(line)}
         {refused ? (
-          <div className={others.length > 0 ? css.again : undefined}>
+          <div className={others.length + commentary.length > 0 ? css.again : undefined}>
             <SheetLine icon="Replay" label={t('download_again')} on={false} testId="option-again" onTap={() => a.again()} />
           </div>
         ) : null}

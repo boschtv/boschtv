@@ -21,7 +21,7 @@ import { KEnum } from '../core/Kt'
 import { hms, liveBar } from './LiveBar'
 import type { ProgrammeEntity, Airing } from '../data/db/Entities'
 import { on as airingOn } from '../data/LiveLibrary'
-import type { LiveChannel } from '../data/LiveChannels'
+import { ChannelVersion, type LiveChannel } from '../data/LiveChannels'
 import { CameraKind, Cameras, type CameraSet } from '../core/Cameras'
 import { Reminders } from '../data/Reminders'
 import { SleepTimer } from '../data/SleepTimer'
@@ -59,7 +59,7 @@ import { cameraIcon, cameraTitle, CamerasPanel, DriverPhoto, spotLine } from '..
 import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, Tile, floatingPanel, floatingPanelFocus, useContainer } from '../ui/Components'
 import { useFinished } from '../ui/Finished'
 import { GuideImage } from '../ui/GuideImage'
-import { languageName, scoreLine, useScoreShown } from '../ui/LiveHome'
+import { languageName, languageNames, languageOnly, scoreLine, useScoreShown } from '../ui/LiveHome'
 import { MatchPanel, momentText } from '../ui/MatchStats'
 import { RacePanel } from '../ui/RacePanel'
 import { TournamentPanel } from '../ui/TournamentPanel'
@@ -623,6 +623,12 @@ export class LiveActivity extends Activity<LiveIntent> {
     if (this.ui.cameras.value !== null) return []
     const family = this.session.state.current.value?.family ?? null
     return (this.ui.event.value?.channelsNow(family) ?? []).filter((it) => it.channel.family !== family)
+  }
+
+  /** The versions of this channel with another commentary: the same picture, in another language. */
+  commentary(): ChannelVersion[] {
+    const s = this.session.state
+    return this.ui.cameras.value !== null || s.versions.value.length < 2 ? [] : ChannelVersion.otherLanguages(s.versions.value, s.version.value)
   }
 
   /** Asks the provider once more for the channel it refused. */
@@ -1196,7 +1202,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       const racing = m !== null && m.event.sport === Sport.F1 ? m : null
       ui.cameras.value = ch !== null ? await sc.guard(orNull(() => c.live.cameras(ch, racing !== null, s.broadcast.value, racing !== null ? racing.versions.map((it) => it.channel) : [], SportTile.otherSport(m?.event ?? null, s.guideOf === family ? (s.passed.value ?? s.programmes.value[0] ?? null) : null)))) : null
       if (ui.cameras.value === null && ui.panel.value === LivePanel.CAMERAS) a.close()
-      if (ui.panel.value === LivePanel.OTHERS && !s.refused.value && a.others().length === 0) a.close()
+      if (ui.panel.value === LivePanel.OTHERS && !s.refused.value && a.others().length === 0 && a.commentary().length === 0) a.close()
       // Said once, the first time there are any: OK opens them.
       if (ui.cameras.value !== null && !a.camerasSaid && s.broadcast.value === null && ui.panel.value === LivePanel.NONE && ui.note.value === null) {
         a.camerasSaid = true
@@ -1636,7 +1642,7 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
           {match === null && race !== null ? <IconAction icon="Leaderboard" label={t('race_standings')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
           {match === null && race === null && tournament !== null ? <IconAction icon="Leaderboard" label={t('tournament_panel')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
           {cameras !== null ? <IconAction icon="Videocam" label={t('cameras')} onClick={() => a.open(LivePanel.CAMERAS)} plain /> : null}
-          {others.length > 0 ? <IconAction icon="SwapHoriz" label={t('others_button')} onClick={() => a.open(LivePanel.OTHERS)} plain /> : null}
+          {others.length > 0 || a.commentary().length > 0 ? <IconAction icon="SwapHoriz" label={t('others_button')} onClick={() => a.open(LivePanel.OTHERS)} plain /> : null}
           {moments.length > 0 && begun(match)?.event.sport === Sport.SOCCER ? <IconAction icon="History" label={t('moments')} onClick={() => a.open(LivePanel.MOMENTS)} plain /> : null}
           {match !== null ? <AlertBell key_={MatchAlerts.key(match.event)} until={MatchAlerts.until(match.event)} event={match.event} plain /> : null}
           {ch.archive && pr !== null && replay?.start !== pr.start ? (
@@ -1722,17 +1728,36 @@ function OthersPanel(p: { a: LiveActivity }): JSX.Element {
   const all = a.others()
   const sure = all.filter((it) => !it.guess)
   const maybe = all.filter((it) => it.guess)
-  const start = sure[0] ?? maybe[0] ?? null
-  const row = (v: LiveSport.Version) => <OtherChannel key={v.channel.family} a={a} v={v} requester={v === start ? first : undefined} />
+  useFlow(s.versions)
+  useFlow(s.version)
+  const spoken = a.commentary()
+  const start = (spoken[0] ?? sure[0] ?? maybe[0] ?? null) as unknown
+  const row = (v: LiveSport.Version) => <OtherChannel key={v.channel.family} a={a} v={v} requester={start === v ? first : undefined} />
   return (
     <FocusGroup className={floatingPanel + ' ' + css.settingsPanel} focus={floatingPanelFocus} data-testid="live-others">
       <VerticalScroll className={css.panelScroll} margin={18}>
         <div className={css.settingsLines}>
         {start === null ? (
           <PanelHeader title={current?.name ?? ''} subtitle={programmes[0]?.title} />
+        ) : all.length === 0 ? (
+          <PanelHeader title={t('others_button')} subtitle={programmes[0]?.title} />
         ) : (
           <PanelHeader title={t(event?.event.sport === Sport.F1 ? 'other_channels' : 'others_title')} subtitle={event?.event.title} />
         )}
+        {spoken.map((v) => (
+          <ChoiceRow
+            key={'v' + v.copy.id}
+            text={current?.name ?? ''}
+            selected={false}
+            onClick={() => {
+              a.close()
+              a.session.chooseVersion(v)
+              a.showBanner()
+            }}
+            focus={start === v ? { requester: first } : undefined}
+            detail={languageNames(v) + ' · ' + v.label}
+          />
+        ))}
         {sure.map(row)}
         {maybe.length > 0 ? <PanelSection text={t('channel_unsure')} /> : null}
         {maybe.map(row)}
@@ -1758,6 +1783,8 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
     await sc.delay(80)
     first.requestFocus()
   }, [page])
+  const [spokenChoices, setSpokenChoices] = useState<string[]>([])
+  useLaunched(async (sc) => setSpokenChoices(await sc.guard(c.live.spoken())), [])
   const ch = useFlow(s.current)
   const alertsOn = useFlow(c.alerts.on)
   const alertLine = useFocusRequester()
@@ -1811,7 +1838,6 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
     case SettingsPage.VERSION:
       title(t('version'))
       versions.forEach((v, i) => {
-        const detail = [v.copy.name !== ch?.name ? v.copy.name : null, i === 0 ? t('version_best') : null].filter((it) => it !== null).join(' · ')
         const on = v.copy.id === version?.copy.id
         rows.push(
           <ChoiceRow
@@ -1824,10 +1850,17 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
               a.showBanner()
             }}
             focus={req(on || (i === 0 && version === null))}
-            detail={detail.trim() !== '' ? detail : null}
+            detail={v.copy.name !== ch?.name ? v.copy.name : null}
+            badges={v.languages.map(languageOnly)}
+            tickRoom
           />,
         )
       })
+      // One sound track: only the viewer knows what it speaks. With more of them the tracks say so.
+      if (audio.length < 2 && version !== null) {
+        rows.push(<PanelSection key="spoken" text={t('version_language')} />)
+        spokenChoices.forEach((l) => rows.push(<ChoiceRow key={'s' + l} text={languageOnly(l)} selected={version.fact.spoken === l} onClick={() => session.setSpoken(l)} />))
+      }
       break
     case SettingsPage.SOUND:
       title(t('sound'))

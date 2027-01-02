@@ -15,6 +15,39 @@ export class CopyQuality {
   }
 }
 
+/**
+ * What is known of a copy beyond its name: the height of the picture it really sends ([lines], 0 until it has
+ * played), the languages of its sound when it has several tracks ([heard]; the tag of a single track is often
+ * the channel's country) and the language the viewer says is spoken ([spoken]).
+ */
+export class CopyFact {
+  constructor(readonly lines: number = 0, readonly heard: readonly string[] = [], readonly spoken: string | null = null) {}
+
+  get languages(): readonly string[] {
+    return this.spoken !== null ? [this.spoken] : this.heard
+  }
+
+  /** The picture class as [CopyQuality.tier] has it, 0 when not known. */
+  get tier(): number {
+    const l = this.lines
+    return l <= 0 ? 0 : l >= 2900 ? 5 : l >= 1800 ? 4 : l >= 900 ? 3 : l >= 650 ? 2 : 1
+  }
+
+  /** How it comes in line for a viewer who speaks [home]: theirs by their own word first, one in another language last. */
+  rank(home: string | null): number {
+    if (home === null) return 1
+    if (this.spoken === home) return 0
+    return this.languages.length === 0 || this.languages.indexOf(home) >= 0 ? 1 : 2
+  }
+
+  /** The height of a picture as a 16:9 one: 3840x1600 is 4K. */
+  static lines(width: number, height: number): number {
+    return Math.max(height, Math.floor((width * 9) / 16))
+  }
+}
+
+const NO_FACT = new CopyFact()
+
 /** A channel as the viewer sees it: one name, with every copy the provider lists of it. */
 export class MergedChannel<T> {
   constructor(readonly key: string, readonly name: string, readonly copies: T[]) {}
@@ -90,6 +123,15 @@ function otherLetter(s: string): boolean {
 
 function isQualityWord(w: string): boolean {
   return uhd.has(w) || fhd.has(w) || hd.has(w) || sd.has(w) || extraWords.has(w)
+}
+
+function numbered(list: readonly string[], next: (s: string, n: number) => string): string[] {
+  const seen = new Map<string, number>()
+  return list.map((it) => {
+    const n = (seen.get(it) ?? 0) + 1
+    seen.set(it, n)
+    return n === 1 ? it : next(it, n)
+  })
 }
 
 export const ChannelCopies = {
@@ -176,19 +218,35 @@ export const ChannelCopies = {
    * The copies in the order to try them: [preferredTier] (what the viewer last chose) or else the best the
    * screen shows ([maxTier]: Full HD on a Full HD screen, where a 4K copy only costs bandwidth); then the
    * sharper ones that remain, best first. A copy that failed goes to the back of the line, not out of it.
+   * Names promise more than they send ("8K" that is 1080p): the copies that have played ([fact]) are put among
+   * themselves by what they sent, the others keep their place. The language of the viewer ([home]) goes before it all.
    */
-  order<T>(copies: readonly T[], name: (item: T) => string, maxTier: number, preferredTier: number | null = null): T[] {
+  order<T>(copies: readonly T[], name: (item: T) => string, maxTier: number, preferredTier: number | null = null, fact: (item: T) => CopyFact = () => NO_FACT, home: string | null = null): T[] {
     const cap = preferredTier ?? maxTier
     const tagged = copies.map((item) => ({ item, q: ChannelCopies.quality(name(item)) }))
     const within = sortedByDescending(tagged.filter((t) => t.q.tier <= cap), (t) => t.q.score)
     const above = sortedBy(tagged.filter((t) => t.q.tier > cap), (t) => t.q.score)
-    return within.concat(above).map((t) => t.item)
+    const line = within.concat(above).map((t) => t.item)
+    const played = sortedBy(line.filter((it) => fact(it).tier > 0), (it) => (fact(it).tier <= cap ? -fact(it).tier : fact(it).tier))
+    let next = 0
+    return sortedBy(line.map((it) => (fact(it).tier > 0 ? (played[next++] as T) : it)), (it) => fact(it).rank(home))
   },
 
-  /** What to call a copy in the choice of versions: "Full HD · HEVC", "4K", "HD · backup". [standard] for a plain name. */
-  label(q: CopyQuality, standard: string, backupWord: string): string {
+  /** What tells copies apart, for the same names again with the next catalog: the name, and which of them with that name. */
+  marks(names: readonly string[]): string[] {
+    return numbered(names, (n, i) => `${n}#${i}`)
+  },
+
+  /** "8K", "8K (2)": two versions that are called the same. */
+  apart(labels: readonly string[]): string[] {
+    return numbered(labels, (l, i) => `${l} (${i})`)
+  },
+
+  /** What to call a copy in the choice of versions: "Full HD · HEVC", "4K", "HD · backup". [standard] for a plain name; [real]: what it sent when it played. */
+  label(q: CopyQuality, standard: string, backupWord: string, real: number = 0): string {
+    const shown = real > 0 ? real : q.tier
     let tier: string | null = null
-    if (q.labelled) tier = q.tier === 5 ? '8K' : q.tier === 4 ? '4K' : q.tier === 3 ? 'Full HD' : q.tier === 2 ? 'HD' : 'SD'
+    if (real > 0 || q.labelled) tier = shown === 5 ? '8K' : shown === 4 ? '4K' : shown === 3 ? 'Full HD' : shown === 2 ? 'HD' : 'SD'
     const parts: string[] = []
     if (tier !== null) parts.push(tier)
     for (const e of q.extras) parts.push(e)

@@ -403,7 +403,7 @@
     <string name="remove_favorite">Remove from favorites</string>
     <string name="add_favorite">Add to favorites</string>
     <string name="programme_info">Show and stream info</string>
-    <string name="version_best">best for this screen</string>
+    <string name="version_language">Which language do you hear?</string>
     <string name="no_choice">Nothing to choose on this channel</string>
     <string name="minutes_n">%1$d minutes</string>
     <string name="live_badge">LIVE</string>

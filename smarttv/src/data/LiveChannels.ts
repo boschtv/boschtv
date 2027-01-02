@@ -7,7 +7,7 @@
  * better, e.g. from `platform.device().uhd`, passes its own). `Dispatchers.Default` is just the body.
  */
 import { CameraKind, CameraSet, Cameras } from '../core/Cameras'
-import { ChannelCopies } from '../core/ChannelCopies'
+import { ChannelCopies, CopyFact } from '../core/ChannelCopies'
 import { ChannelKind, ChannelKinds } from '../core/ChannelKind'
 import type { Country } from '../core/Country'
 import { ContentPrefs } from '../core/Taxonomy'
@@ -18,7 +18,7 @@ import { Texts, countryTitle } from '../ui/Texts'
 import type { StringKey } from '../ui/Texts'
 import type { AppDatabase } from './db/AppDatabase'
 import type { ChannelEntity } from './db/Entities'
-import type { ChannelSettingEntity } from './db/LiveUser'
+import type { ChannelSettingEntity, CopyFactEntity } from './db/LiveUser'
 import type { UserDatabase } from './db/UserDatabase'
 import type { Prefs } from './Prefs'
 
@@ -66,7 +66,33 @@ export class LiveGroup {
 
 /** One version of a channel in the choice of versions: the copy and what to call it. */
 export class ChannelVersion {
-  constructor(readonly copy: ChannelEntity, readonly label: string, readonly tier: number) {}
+  constructor(
+    readonly copy: ChannelEntity,
+    readonly label: string,
+    readonly tier: number,
+    readonly mark: string = copy.name,
+    readonly fact: CopyFact = new CopyFact(),
+  ) {}
+
+  /** What is spoken, as far as known. */
+  get languages(): readonly string[] {
+    return this.fact.languages
+  }
+
+  /** Known to be in another language than [v]. */
+  foreignTo(v: ChannelVersion): boolean {
+    return this.languages.length > 0 && v.languages.length > 0 && !this.languages.some((it) => v.languages.indexOf(it) >= 0)
+  }
+
+  /** The versions in another language than [now], the best of each language: the same programme with other commentary. */
+  static otherLanguages(versions: readonly ChannelVersion[], now: ChannelVersion | null): ChannelVersion[] {
+    const seen = new Set<string>(now?.languages ?? [])
+    return versions.filter((v) => {
+      if (v.copy.id === now?.copy.id || v.languages.length === 0 || v.languages.some((it) => seen.has(it))) return false
+      v.languages.forEach((it) => seen.add(it))
+      return true
+    })
+  }
 }
 
 /** What a channel mostly shows, in the order shown and numbered. Without a [label]: shown under its country. */
@@ -401,33 +427,94 @@ export class LiveChannels {
     this.settings.set(family, next)
   }
 
+  /** What is known of the copies, by family and mark. All of it at once: a line for each version ever played. */
+  private facts: Map<string, CopyFactEntity> | null = null
+  /** The viewer's own language, as read by the last [versions]. */
+  private home: string | null = null
+
+  private async known(): Promise<Map<string, CopyFactEntity>> {
+    if (this.facts !== null) return this.facts
+    const all = new Map<string, CopyFactEntity>()
+    for (const f of await this.user.live().facts()) all.set(f.id, f)
+    this.facts = all
+    return all
+  }
+
+  private async saveFact(ch: LiveChannel, v: ChannelVersion, change: Partial<CopyFactEntity>): Promise<boolean> {
+    const facts = await this.known()
+    const id = ch.family + '|' + v.mark
+    const now = facts.get(id) ?? { id, lines: 0, heard: '', spoken: null, updatedAt: 0 }
+    const next = { ...now, ...change }
+    if (next.lines === now.lines && next.heard === now.heard && next.spoken === now.spoken) return false
+    next.updatedAt = Date.now()
+    facts.set(id, next)
+    await this.user.live().saveFact(next)
+    return true
+  }
+
+  /** What [v] sends, seen while it plays: the height of its picture and the languages of its sound tracks. True when that is new. */
+  learned(ch: LiveChannel, v: ChannelVersion, lines: number, heard: readonly string[]): Promise<boolean> {
+    return this.saveFact(ch, v, { lines, heard: heard.join(',') })
+  }
+
+  /** The viewer says which language [v] speaks; null takes it back. */
+  speaks(ch: LiveChannel, v: ChannelVersion, language: string | null): Promise<boolean> {
+    return this.saveFact(ch, v, { spoken: language })
+  }
+
+  /** The viewer picked [v]: it plays first on this channel from now on. */
+  choose(ch: LiveChannel, v: ChannelVersion): Promise<void> {
+    return this.saveSetting(ch.family, (it) => ({ ...it, version: this.label(v.copy) + '\n' + v.mark }))
+  }
+
+  /** The languages to choose from for a version: the viewer's own, and English. */
+  async spoken(): Promise<string[]> {
+    return distinctBy(this.prefs.content.value.steps.map((it) => it.iso).concat('en'), (it) => it)
+  }
+
+  private all(ch: LiveChannel): ChannelVersion[] {
+    const marks = ChannelCopies.marks(ch.copies.map((it) => it.name))
+    return ch.copies.map((it, i) => {
+      const mark = marks[i] as string
+      const f = this.facts?.get(ch.family + '|' + mark)
+      const fact = f ? new CopyFact(f.lines, f.heard.split(',').filter((l) => l !== ''), f.spoken) : new CopyFact()
+      return new ChannelVersion(it, this.label(it, fact.tier), ChannelCopies.quality(it.name).tier, mark, fact)
+    })
+  }
+
   /**
-   * The versions of a channel in the order to try them: the one chosen before (by its label, so it is
-   * still found after another provider), else the best this screen shows, then the rest. When one fails
-   * the player moves on to the next.
+   * The versions of a channel in the order to try them: the one chosen before (that very copy, or after
+   * another provider one that is called the same), else the viewer's language and then the best this screen
+   * shows, then the rest. When one fails the player moves on to the next.
    */
   async versions(ch: LiveChannel): Promise<ChannelVersion[]> {
+    await this.known()
+    this.home = this.prefs.content.value.home.spoken.iso
+    // Put in order as the provider lists them (as [playsFirst] does), then named as they are offered.
+    const named = new Map(this.offered(ch).map((it): [number, ChannelVersion] => [it.copy.id, it]))
+    const ordered = ChannelCopies.order(this.all(ch), (it) => it.copy.name, this.screenTier, null, (it) => it.fact, this.home).map((it) => named.get(it.copy.id) ?? it)
     const chosen = (await this.setting(ch.family))?.version ?? null
-    const labelled = ch.copies.map((it) => new ChannelVersion(it, this.label(it), ChannelCopies.quality(it.name).tier))
-    const ordered = ChannelCopies.order(labelled, (it) => it.copy.name, this.screenTier)
-    const first = chosen === null ? null : (ordered.find((it) => it.label === chosen) ?? null)
-    return first === null ? ordered : [first].concat(ordered.filter((it) => it !== first))
+    if (chosen === null) return ordered
+    const [label, mark] = chosen.split('\n')
+    const first = ordered.find((it) => it.mark === mark) ?? ordered.find((it) => this.label(it.copy) === label)
+    return first === undefined ? ordered : [first].concat(ordered.filter((it) => it !== first))
   }
 
   /** The version that plays when nothing was chosen: the best this screen shows (what the channel list tags it with). */
   playsFirst(ch: LiveChannel): ChannelVersion {
-    return ChannelCopies.order(ch.copies.map((it) => new ChannelVersion(it, this.label(it), ChannelCopies.quality(it.name).tier)), (it) => it.copy.name, this.screenTier)[0] as ChannelVersion
+    return ChannelCopies.order(this.all(ch), (it) => it.copy.name, this.screenTier, null, (it) => it.fact, this.home)[0] as ChannelVersion
   }
 
-  /** The versions as they are offered to choose from: best first. */
+  /** The versions as they are offered to choose from: best first, each with a name of its own. */
   offered(ch: LiveChannel): ChannelVersion[] {
-    return sortedByDescending(
-      ch.copies.map((it) => new ChannelVersion(it, this.label(it), ChannelCopies.quality(it.name).tier)),
-      (it) => ChannelCopies.quality(it.copy.name).score,
-    )
+    const list = ChannelCopies.order(this.all(ch), (it) => it.copy.name, 5, null, (it) => it.fact)
+    return ChannelCopies.apart(list.map((it) => it.label)).map((l, i) => {
+      const v = list[i] as ChannelVersion
+      return new ChannelVersion(v.copy, l, v.tier, v.mark, v.fact)
+    })
   }
 
-  label(copy: ChannelEntity): string {
-    return ChannelCopies.label(ChannelCopies.quality(copy.name), Texts.get('version_standard'), Texts.get('version_backup'))
+  label(copy: ChannelEntity, real: number = 0): string {
+    return ChannelCopies.label(ChannelCopies.quality(copy.name), Texts.get('version_standard'), Texts.get('version_backup'), real)
   }
 }
