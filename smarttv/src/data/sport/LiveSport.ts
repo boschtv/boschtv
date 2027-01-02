@@ -10,8 +10,10 @@ import type { Airing } from '../db/Entities'
 import { Latest } from '../Latest'
 import type { LiveChannel, LiveChannels, Snapshot } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
+import type { Boxing } from './Boxing'
 import type { Darts } from './Darts'
-import type { Face, Tournament } from './Tournament'
+import type { Fight } from './Fight'
+import type { Bout, Face, Tournament, Trade } from './Tournament'
 import type { Espn } from './Espn'
 import { EventChannels } from './EventChannels'
 import type { F1Api } from './F1Api'
@@ -52,6 +54,7 @@ export class LiveSport {
     private readonly espn: Espn,
     private readonly f1: F1Api,
     private readonly darts: Darts,
+    private readonly boxing: Boxing,
     private readonly db: AppDatabase,
     private readonly live: LiveChannels,
     private readonly prefs: Prefs,
@@ -158,13 +161,13 @@ export class LiveSport {
     return orNull(() => this.espn.summary(m.event))
   }
 
-  /** Whether [e] has a panel with its numbers: football, basketball, American football and ice hockey. */
+  /** Whether [e] has a panel with its numbers: football, basketball, American football, ice hockey and rugby. */
   static hasStats(e: SportEvent): boolean {
     const kind = Leagues.of(e.league)?.kind
     return e.sport === Sport.SOCCER || (kind !== undefined && Game.has(kind))
   }
 
-  /** The numbers of a basketball, American football or ice hockey game; null when ESPN has none (yet) or can't be reached. */
+  /** The numbers of a basketball, American football, ice hockey or rugby game; null when ESPN has none (yet) or can't be reached. */
   game(m: LiveSport.Match): Promise<GameStats | null> {
     return orNull(() => this.espn.game(m.event))
   }
@@ -199,9 +202,21 @@ export class LiveSport {
     return event === undefined ? m : new LiveSport.Match(event, m.versions, m.earlier, m.maybe)
   }
 
-  /** Photos of darts players, by name. */
-  async faces(names: string[]): Promise<Map<string, Face>> {
-    return (await orNull(() => this.darts.faces(names))) ?? new Map<string, Face>()
+  /** A boxing night from the guide with its fights, when Wikipedia has a page about it; any other tournament as it is. */
+  async night(t: Tournament): Promise<Tournament> {
+    return (await orNull(() => this.boxing.night(t)))?.tour ?? t
+  }
+
+  /** What is known about one fight of [t]: of the UFC every one, of a boxing night the main event. */
+  async fight(t: Tournament, b: Bout): Promise<Fight | null> {
+    if (t.id.indexOf('ufc.') === 0) return orNull(() => this.espn.fight(t, b))
+    const night = await orNull(() => this.boxing.night(t))
+    return night !== null && night.tour.sessions[0]!.bouts.slice(-1)[0]?.id === b.id ? night.main : null
+  }
+
+  /** Photos of darts players or boxers, by name. */
+  async faces(names: string[], trade: Trade = 'darts player'): Promise<Map<string, Face>> {
+    return (await orNull(() => this.darts.faces(names, trade))) ?? new Map<string, Face>()
   }
 
   /** The clubs of [league], to follow one. */

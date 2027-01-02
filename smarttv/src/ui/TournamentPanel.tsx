@@ -1,4 +1,4 @@
-/** ui/TournamentPanel.kt: a tournament or fight night, everything about it in one panel. */
+/** ui/TournamentPanel.kt: a tournament, everything about it in one panel; darts and fight nights have their own. */
 import { useState, type ReactNode } from 'react'
 import { Bout, Session, Side, Stage, type Tournament } from '../data/sport/Tournament'
 import { EventState, SportKind } from '../data/sport/Model'
@@ -17,6 +17,7 @@ import { dayTime, hm } from '../player/TimelineClock'
 import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
 import { useContainer } from './Components'
 import { DartsPanel } from './DartsPanel'
+import { endingText, FightPanel } from './FightPanel'
 import { languageName } from './LiveHome'
 import { oneDecimal } from './MatchParts'
 import { t } from './Texts'
@@ -53,6 +54,7 @@ export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; play
   const versions = p.channels ? match.versions : []
   const session = tour.sessions.find((it) => it.start === e.start) ?? tour.session(now)
   if (tour.kind === SportKind.DARTS) return <DartsPanel match={match} tour={tour} session={session} channels={p.channels} players={p.players} onPick={p.onPick} />
+  if (tour.kind === SportKind.FIGHTING) return <FightPanel match={match} tour={tour} session={session} channels={p.channels} onPick={p.onPick} />
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
   const add: Add = (key, size, node) => items.push({ key, size, node })
   const main = session?.bouts[session.bouts.length - 1]
@@ -98,14 +100,11 @@ export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; play
       />,
     )
   }
-  // A fight night leads with its main event, the last to be fought; the rest is in the order it is played.
-  const card = tour.kind === SportKind.FIGHTING
   const order = (b: Bout) => (b.state === EventState.LIVE ? 0 : b.state === EventState.PRE ? 1 : 2)
-  const played = session?.bouts ?? []
-  const bouts = card ? played.slice().reverse() : sortedBy(played, order)
+  const bouts = sortedBy(session?.bouts ?? [], order)
   if (bouts.length > 0) {
-    add('session', 20, <PanelSection text={t(card ? 'fight_card' : 'tournament_session')} />)
-    addBouts(add, 'b', bouts.slice(0, MOST), shown, card, session, tour)
+    add('session', 20, <PanelSection text={t('tournament_session')} />)
+    addBouts(add, 'b', bouts.slice(0, MOST), shown, false, session, tour)
   }
   const ahead: Bout[] = []
   tour.sessions.filter((it) => it.start > (session?.start ?? now)).forEach((it) => ahead.push(...it.bouts.filter((b) => b.sides.length === 2)))
@@ -177,8 +176,9 @@ export function addBouts(
     const main = card && i === 0
     // Only what the headings above do not say yet: a session of one round needs no "Round 3" on every match.
     const about = [main ? t('main_event') : null, b.group ?? (session !== null && mixed && b.stage !== Stage.CARD ? stageName(b) : null), b.court].filter((x) => x !== null)
+    const how = shown ? (b.card?.ending?.how ?? null) : null
     const time =
-      session === null || b.state === EventState.LIVE ? null : b.state === EventState.DONE ? t('race_done') : tour?.kind === SportKind.DARTS ? startText(tour, b) : b.start !== session.start ? hm(b.start) : null
+      session === null || b.state === EventState.LIVE ? null : b.state === EventState.DONE ? (how !== null ? endingText(how) : t('race_done')) : tour?.kind === SportKind.DARTS ? startText(tour, b) : b.start !== session.start ? hm(b.start) : null
     add(key + i, main ? 104 : 80, <BoutCard b={b} shown={shown} big={main} about={about.join(' · ')} time={time} onOpen={b.sides.length === 2 ? onOpen : undefined} />)
   })
 }
@@ -218,8 +218,9 @@ function SideLine(p: { s: Side | null; other: Side | null; result: boolean; big:
         <>
           {s.average !== null ? <span className={'text-bodySmall ' + css.average}>{oneDecimal(s.average)}</span> : null}
           {s.parts.map((n, i) => (
-            <span key={i} className={'text-bodyMedium ' + css.part} style={{ color: n > (other?.parts[i] ?? 0) ? 'var(--ink-soft)' : 'var(--ink-muted)' }}>
+            <span key={i} className={'text-bodyMedium ' + css.part + ((s.tiebreaks[i] ?? null) !== null ? ' ' + css.broken : '')} style={{ color: n > (other?.parts[i] ?? 0) ? 'var(--ink-soft)' : 'var(--ink-muted)' }}>
               {n}
+              {(s.tiebreaks[i] ?? null) !== null ? <span className={css.tiebreak}>{s.tiebreaks[i]}</span> : null}
             </span>
           ))}
           {s.score !== null ? (

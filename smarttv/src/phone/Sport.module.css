@@ -494,3 +494,9 @@
   text-align: center;
 }
 
+.tiebreak {
+  margin-left: 1px;
+  font-size: 10px;
+  line-height: 0;
+}
+

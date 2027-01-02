@@ -140,22 +140,32 @@ object EspnParser {
     private fun bout(c: JsonObj, stage: Stage, round: Int, group: String?): Bout? {
         val status = c.obj("status")
         val state = state(status?.obj("type")) ?: return null
-        val sides = c.list("competitors").mapNotNull { it.asObj() }.sortedBy { it.int("order") ?: 9 }.map { side(it, state) }
+        val sides = c.list("competitors").mapNotNull { it.asObj() }.sortedBy { it.int("order") ?: 9 }.map { side(it, state, stage == Stage.CARD) }
         return Bout(c.str("id") ?: return null, stage, round, time(c.str("date")) ?: return null, state, sides.getOrNull(0), sides.getOrNull(1),
-            group, c.obj("venue")?.str("court"))
+            group, c.obj("venue")?.str("court"), if (stage == Stage.CARD) card(c) else null)
+    }
+
+    /** How long a fight of the UFC is, and what the judges made of it when it went that far. */
+    private fun card(c: JsonObj): OnCard {
+        val two = c.list("competitors").mapNotNull { it.asObj() }.sortedBy { it.int("order") ?: 9 }
+        val (a, b) = (0..1).map { i -> two.getOrNull(i)?.list("linescores")?.firstOrNull().asObj()?.list("linescores").orEmpty().mapNotNull { it.asObj()?.double("value")?.toInt() } }
+        return OnCard(c.obj("format")?.obj("regulation")?.int("periods"), if (a.size == b.size) a.zip(b) else emptyList(),
+            two.mapNotNull { it.str("id") }.takeIf { it.size == 2 }?.let { it[0] to it[1] })
     }
 
     /** Null as long as the draw only has a place for them ("TBD"). */
-    private fun side(p: JsonObj, state: EventState): Side? {
+    private fun side(p: JsonObj, state: EventState, fight: Boolean): Side? {
         val a = p.obj("athlete") ?: return null
         val name = a.str("displayName")?.takeIf { it != "TBD" } ?: return null
-        val sets = p.list("linescores").mapNotNull { it.asObj() }.filter { it.double("value") != null }
+        // A fight has no sets: these are the judges' there ([card]).
+        val sets = if (fight) emptyList() else p.list("linescores").mapNotNull { it.asObj() }.filter { it.double("value") != null }
         val played = state != EventState.PRE && sets.isNotEmpty()
         return Side(name, a.str("shortName") ?: name, a.obj("flag")?.str("alt"), a.obj("flag")?.str("href"),
             record = p.list("records").firstOrNull().asObj()?.str("summary"),
             score = if (played) sets.count { it.bool("winner") } else null,
             parts = if (played) sets.map { it.double("value")!!.toInt() } else emptyList(),
-            winner = p.bool("winner"))
+            winner = p.bool("winner"),
+            tiebreaks = if (played) sets.map { it.int("tiebreak") } else emptyList())
     }
 
     /** A match summary: the numbers per side, the goals and the red cards so far. */
@@ -301,8 +311,23 @@ object EspnParser {
     private fun stats(e: JsonObj): Map<String?, Int?> =
         e.list("stats").mapNotNull { it.asObj() }.associate { it.str("name") to (it.double("value")?.toInt() ?: it.int("displayValue")) }
 
-    /** The American clubs have a logo for a dark ground too; the usual one of some is dark itself. */
-    internal fun onDark(logo: String): String = logo.replace(Regex("(/teamlogos/(?:nba|nfl|nhl))/500/"), "$1/500-dark/")
+    /** Rugby's countries by ESPN's number for them, as their flags are called. */
+    private val RUGBY_FLAGS = mapOf(
+        "1" to "eng", "2" to "sco", "3" to "irl", "4" to "wal", "5" to "rsa", "6" to "aus", "8" to "nzl", "9" to "fra",
+        "10" to "arg", "11" to "usa", "12" to "rou", "14" to "fij", "15" to "sam", "16" to "tga", "20" to "ita", "23" to "jpn",
+        "25" to "can", "27" to "por", "29" to "uru", "33" to "bra", "57" to "rus", "81" to "geo", "82" to "nam", "289243" to "chi",
+    )
+    private val RUGBY_TEAM = Regex("/teamlogos/rugby/teams/500/(\\d+)\\.png")
+
+    /**
+     * The American clubs have a logo for a dark ground too; the usual one of some is dark itself. So are the crests of
+     * many rugby countries, without one for a dark ground: they get their flag, as ESPN gives the countries in football.
+     */
+    internal fun onDark(logo: String): String {
+        val flag = RUGBY_TEAM.find(logo)?.let { RUGBY_FLAGS[it.groupValues[1]] }
+        if (flag != null) return logo.replace(RUGBY_TEAM, "/teamlogos/countries/500/$flag.png")
+        return logo.replace(Regex("(/teamlogos/(?:nba|nfl|nhl))/500/"), "$1/500-dark/")
+    }
 
     private fun team(c: JsonObj, state: EventState, sport: Sport): Team? {
         val t = c.obj("team") ?: return null

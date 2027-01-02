@@ -154,7 +154,7 @@ describe('TournamentTest', () => {
 
   it('photosOfPlayers', () => {
     const json = (s: string) => asObj(JSON.parse(s))
-    const found = DartsParser.photos(['Ross Smith', 'Ann Other', 'Luke Littler'], json(`{"query":{"redirects":[{"from":"Luke Littler","to":"Luke J. Littler"}],"pages":[
+    const found = DartsParser.photos(['Ross Smith', 'Ann Other', 'Luke Littler'], 'darts player', json(`{"query":{"redirects":[{"from":"Luke Littler","to":"Luke J. Littler"}],"pages":[
       {"title":"Ross Smith","description":"Topics referred to by the same term"},
       {"title":"Ross Smith (darts player)","description":"English darts player","pageimage":"Ross_S.jpg","thumbnail":{"source":"r.jpg"}},
       {"title":"Ann Other","description":"Painter","pageimage":"A.jpg","thumbnail":{"source":"a.jpg"}},
@@ -226,6 +226,8 @@ describe('TournamentTest', () => {
     expect(winners.length).toBe(1)
     const won = winners[0]!
     expect(won.score! >= 2 && won.parts.length >= 2 && won.flag !== null).toBe(true)
+    const broken = t.sessions.reduce<Bout[]>((l, it) => l.concat(it.bouts), []).filter((b) => b.sides.some((s) => s.tiebreaks.some((it) => it !== null)))
+    expect(broken.map((b) => [b.one!.tiebreaks, b.two!.tiebreaks])).toContainEqual([[null, 3], [null, 7]])
   })
 
   it('ufc', () => {

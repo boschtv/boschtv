@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,9 +64,9 @@ import nl.boschtv.tv.player.dayTime
 import nl.boschtv.tv.player.hm
 
 /**
- * A tournament or fight night: the channels it is on (from its tile; the player leaves them out), what is played
+ * A tournament: the channels it is on (from its tile; the player leaves them out), what is played
  * now and next, and the results, averages and rounds. What is over stays hidden until you ask for it: you may
- * still want to watch it.
+ * still want to watch it. Darts and fight nights have their own panel.
  */
 @Composable
 fun TournamentPanel(m: LiveSport.Match, channels: Boolean, players: Set<String>? = null, onPick: (LiveSport.Version) -> Unit = {}) {
@@ -77,6 +78,7 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, players: Set<String>?
     val now = System.currentTimeMillis()
     val session = t.sessions.firstOrNull { it.start == e.start } ?: t.session(now)
     if (t.kind == SportKind.DARTS) return DartsPanel(match, t, session, channels, players, onPick)
+    if (t.kind == SportKind.FIGHTING) return FightPanel(match, t, session, channels, onPick)
     var shown by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
@@ -117,12 +119,10 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, players: Set<String>?
                 (if (versions.isEmpty()) Modifier.focusRequester(first) else Modifier).onFocusChanged { onSwitch = it.hasFocus },
                 icon = Sym.Trophy.vector(), toggle = shown, detail = if (shown) null else stringResource(R.string.results_hidden))
         }
-        // A fight night leads with its main event, the last to be fought; the rest is in the order it is played.
-        val card = t.kind == SportKind.FIGHTING
-        val bouts = session?.bouts.orEmpty().let { if (card) it.asReversed() else it.sortedBy { b -> if (b.state == EventState.LIVE) 0 else if (b.state == EventState.PRE) 1 else 2 } }
+        val bouts = session?.bouts.orEmpty().sortedBy { b -> if (b.state == EventState.LIVE) 0 else if (b.state == EventState.PRE) 1 else 2 }
         if (bouts.isNotEmpty()) {
-            item { PanelSection(stringResource(if (card) R.string.fight_card else R.string.tournament_session)) }
-            bouts(bouts.take(MOST), shown, card, session, t)
+            item { PanelSection(stringResource(R.string.tournament_session)) }
+            bouts(bouts.take(MOST), shown, false, session, t)
         }
         val ahead = t.sessions.filter { it.start > (session?.start ?: now) }.flatMap { it.bouts }.filter { it.sides.size == 2 }
         if (ahead.isNotEmpty()) {
@@ -161,7 +161,7 @@ fun LazyListScope.bouts(all: List<Bout>, shown: Boolean, card: Boolean, session:
         val about = listOfNotNull(if (main) stringResource(R.string.main_event) else null, b.group ?: stageName(b).takeIf { session != null && mixed && b.stage != Stage.CARD }, b.court)
         val time = when {
             session == null || b.state == EventState.LIVE -> null
-            b.state == EventState.DONE -> stringResource(R.string.race_done)
+            b.state == EventState.DONE -> b.card?.ending?.how?.takeIf { shown }?.let(::endingText) ?: stringResource(R.string.race_done)
             t?.kind == SportKind.DARTS -> startText(t, b)
             else -> hm(b.start).takeIf { b.start != session.start }
         }
@@ -207,7 +207,13 @@ private fun SideLine(s: Side?, other: Side?, result: Boolean, big: Boolean, focu
             s.average?.let { Text(oneDecimal(it), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, modifier = Modifier.padding(end = 10.dp)) }
             s.parts.forEachIndexed { i, n ->
                 val won = n > (other?.parts?.getOrNull(i) ?: 0)
-                Text("$n", style = MaterialTheme.typography.bodyMedium, color = if (won) soft else muted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(18.dp))
+                val color = if (won) soft else muted
+                // A set that ended in a tiebreak has its points up beside the games; both players have them, so the sets stay in line.
+                val tiebreak = s.tiebreaks.getOrNull(i)
+                Box(Modifier.width(if (tiebreak == null) 18.dp else 30.dp)) {
+                    Text("$n", style = MaterialTheme.typography.bodyMedium, color = color, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(18.dp))
+                    if (tiebreak != null) Text("$tiebreak", style = small(10), color = color, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 14.dp).offset(y = (-2).dp))
+                }
             }
             s.score?.let { Text("$it", style = MaterialTheme.typography.titleMedium, color = if (lost) muted else strong, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(26.dp)) }
         }

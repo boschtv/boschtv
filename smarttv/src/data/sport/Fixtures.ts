@@ -21,6 +21,9 @@ import summaryLineups from './fixtures/summary-lineups.json'
 import summaryNba from './fixtures/summary-nba.json'
 import summaryNfl from './fixtures/summary-nfl.json'
 import summaryNhl from './fixtures/summary-nhl.json'
+import summaryRugbyBefore from './fixtures/summary-rugby-before.json'
+import summaryRugbyClub from './fixtures/summary-rugby-club.json'
+import summaryRugby from './fixtures/summary-rugby.json'
 import summaryShots from './fixtures/summary-shots.json'
 import tennis from './fixtures/tennis.json'
 import ufc from './fixtures/ufc.json'
@@ -47,6 +50,9 @@ const files: { [name: string]: unknown } = {
   'summary-nba.json': summaryNba,
   'summary-nfl.json': summaryNfl,
   'summary-nhl.json': summaryNhl,
+  'summary-rugby-before.json': summaryRugbyBefore,
+  'summary-rugby-club.json': summaryRugbyClub,
+  'summary-rugby.json': summaryRugby,
   'summary-shots.json': summaryShots,
   'tennis.json': tennis,
   'ufc.json': ufc,

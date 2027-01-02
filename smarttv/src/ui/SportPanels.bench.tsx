@@ -4,7 +4,8 @@
  * `window.__alerts`, as in Alerts.bench.tsx.
  *
  *     #bench/line-ups      a match whose line-ups are known
- *     #bench/tournament    an evening of darts (?quarters=1: the last eight, ?night=1: a fight night)
+ *     #bench/tournament    an evening of darts (?quarters=1: the last eight, ?night=1: a fight night of the UFC,
+ *                          ?night=box: a boxing night from the guide, ?night=tennis)
  *     #bench/weekend       a Grand Prix with its race on
  *     #bench/clubs         the clubs and drivers to follow
  *     #bench/sport-stats   the Stats page with every sport on it (?follow=1: following PSV and Verstappen)
@@ -14,9 +15,14 @@
 import type { ReactNode } from 'react'
 import type { AppContainer } from '../App'
 import type { LiveChannel } from '../data/LiveChannels'
+import { asObj } from '../core/Json'
+import { BoxingParser } from '../data/sport/BoxingParser'
 import { DartsParser } from '../data/sport/DartsParser'
-import { EspnParser } from '../data/sport/EspnParser'
+import { EspnParser, onDark } from '../data/sport/EspnParser'
+import { type Fight, UfcParser } from '../data/sport/Fight'
 import { fixture } from '../data/sport/Fixtures'
+import boxing from '../data/sport/fixtures/boxing_fury_usyk.json'
+import ufcFight from '../data/sport/fixtures/ufc_fight.json'
 import { Game } from '../data/sport/Game'
 import quarters from '../data/sport/fixtures/quarters.txt?raw'
 import worlds from '../data/sport/fixtures/worlds.txt?raw'
@@ -71,6 +77,9 @@ const versions = (chs: LiveChannel[], e: SportEvent, n: number) => chs.slice(0, 
 
 const TABLES: { [code: string]: string } = { nba: 'nba', nfl: 'nfl', nhl: 'nhl', 'rugby.prem': 'rugby-prem', 'rugby.top14': 'rugby-top14' }
 
+/** The recorded game of a league: the Six Nations has the numbers, the rugby clubs only what was scored. */
+const recorded = (l: League): string => 'summary-' + (l.code === 'rugby.sixnations' ? 'rugby' : l.kind === SportKind.RUGBY ? 'rugby-club' : l.code) + '.json'
+
 /** The recorded table of [l]; the football leagues all have the Eredivisie's. */
 const tablesOf = (l: League) => EspnParser.tables(fixture((TABLES[l.code] ?? 'eredivisie') + '-table.json'))
 
@@ -96,7 +105,7 @@ export const benches: Benches = {
       round: async (l: League) => roundOf(l),
       matches: async (l: League) => roundOf(l),
       stats: async () => EspnParser.summary(fixture('summary-shots.json')),
-      game: async (m: LiveSport.Match) => Game.read(fixture(`summary-${m.event.league}.json`), Leagues.of(m.event.league)!.kind),
+      game: async (m: LiveSport.Match) => Game.read(fixture(recorded(Leagues.of(m.event.league)!)), Leagues.of(m.event.league)!.kind),
       worlds: async () => DartsParser.worlds(2027, quarters, now, now - 5 * 60_000),
       race: async () => new RaceBoard(all, EspnParser.f1Standings(fixture('f1-standings.json')), Date.now()),
       leaguesOf: async () => new Map(),
@@ -134,7 +143,7 @@ export const benches: Benches = {
     return over(withSport(c, { stats: async () => late(stats), tables: async (l: League) => tablesOf(l) }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} replay={replay} />))
   },
 
-  // ?of=nba, nfl or nhl; ?before=1: it has yet to begin; ?live=1: it is on.
+  // ?of=nba, nfl, nhl, rugby.sixnations or rugby.prem; ?before=1: it has yet to begin; ?live=1: it is on.
   game: async (params, c) => {
     const chs = (await c.live.snapshot()).all
     const league = Leagues.of(params.get('of') ?? 'nba')!
@@ -143,14 +152,18 @@ export const benches: Benches = {
     const start = Date.now() + (before ? 2 : live ? -2 : -26) * HOUR
     const team = (name: string, code: string, color: string, score: number) =>
       new Team(code, name, name, code.toUpperCase(), [], `https://a.espncdn.com/i/teamlogos/${league.code}/500-dark/scoreboard/${code}.png`, before ? null : score, color)
+    const rugby = (id: string, name: string, code: string, color: string, score: number) =>
+      new Team(id, name, name, code, [], onDark(`https://a.espncdn.com/i/teamlogos/rugby/teams/500/${id}.png`), before ? null : score, color || null)
     const sides: { [code: string]: [Team, Team] } = {
       nba: [team('Pistons', 'det', '1d428a', 115), team('Pelicans', 'no', '0a2240', 97)],
       nfl: [team('Falcons', 'atl', 'a71930', 9), team('Buccaneers', 'tb', 'bd1c36', 26)],
+      'rugby.sixnations': [rugby('3', 'Ireland', 'IRE', '009900', 43), rugby('2', 'Scotland', 'SCO', '003366', 21)],
+      'rugby.prem': [rugby('25900', 'Gloucester Rugby', 'GLO', 'ff0000', 34), rugby('25899', 'Bristol Rugby', 'BRI', '', 5)],
       nhl: [team('Islanders', 'nyi', '00529b', 2), team('Capitals', 'wsh', 'd71830', 4)],
     }
     const [home, away] = sides[league.code]!
-    const e = new SportEvent('game', Sport.OTHER, league.code, league.name, start, start + 150 * 60_000, before ? EventState.PRE : live ? EventState.LIVE : EventState.DONE, live ? '4:12 - 3rd' : '', home, away)
-    const all = Game.read(fixture(`summary-${league.code}.json`), league.kind)!
+    const e = new SportEvent('game', Sport.OTHER, league.code, league.name, start, start + 150 * 60_000, before ? EventState.PRE : live ? EventState.LIVE : EventState.DONE, live ? (league.kind === SportKind.RUGBY ? "61'" : '4:12 - 3rd') : '', home, away)
+    const all = Game.read(fixture(before && league.kind === SportKind.RUGBY ? 'summary-rugby-before.json' : recorded(league)), league.kind)!
     const stats = before ? { ...all, home: { ...all.home, numbers: {}, periods: [], tables: [] }, away: { ...all.away, numbers: {}, periods: [], tables: [] }, chance: [], best: [], scores: [] } : all
     return over(withSport(c, { game: async () => stats, fresh: async (m: LiveSport.Match) => m }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} />))
   },
@@ -158,9 +171,26 @@ export const benches: Benches = {
   tournament: async (params, c) => {
     const chs = (await c.live.snapshot()).all
     let e: SportEvent
-    if (params.get('night') === '1') {
+    let sport: object = {}
+    if (params.get('night') === 'box') {
+      const at = Date.parse('2024-05-18T18:00:00Z')
+      const tour = new Tournament('fight.fury usyk', 'Boxing: Fury vs. Usyk', SportKind.FIGHTING, null, ['fury usyk'], [new Session(at, at + 4 * HOUR, [])])
+      e = tour.event(at + HOUR)!
+      const known = BoxingParser.night(asObj(boxing)!, tour)!
+      const last = known.tour.sessions[0]!.bouts.slice(-1)[0]!
+      sport = { night: async () => known.tour, fight: async (_: Tournament, b: Bout) => (b.id === last.id ? known.main : null) }
+    } else if (params.get('night') === 'tennis') {
+      const cup = EspnParser.tennis(fixture('tennis.json'))[0]
+      e = cup.event(cup.sessions.filter((it) => it.bouts.some((b) => b.sides.some((w) => w.tiebreaks.some((n) => n !== null))))[0].start + HOUR)!
+      sport = { night: async () => cup }
+    } else if (params.get('night') === '1') {
       const night = EspnParser.ufc(fixture('ufc.json'))[0]
       e = night.event(night.sessions[0].start + HOUR)!
+      const one = { nickname: 'Do Bronxs', record: null, age: 37, height: 178, reach: 188, weight: 70.5, stance: 'ORTHODOX', photo: 'https://a.espncdn.com/i/headshots/mma/players/full/2504169.png' }
+      const two = { nickname: null, record: null, age: 31, height: 180, reach: 184, weight: 70.3, stance: 'SOUTHPAW', photo: 'https://a.espncdn.com/i/headshots/mma/players/full/4881999.png' }
+      const numbers = UfcParser.numbers(asObj(ufcFight.statistics)!)!
+      const fight = { one, two, end: UfcParser.end(asObj(ufcFight.status)!), numbers: [numbers, { ...numbers, strikes: [71, 190], head: 30, control: 192, takedowns: [2, 5] }], titles: [] } as unknown as Fight
+      sport = { night: async (t: Tournament) => t, fight: async () => fight }
     } else if (params.get('quarters') === '1') {
       const now = Date.parse('2027-01-01T15:50:00Z')
       e = DartsParser.worlds(2027, quarters, now, now - 5 * 60_000)!.event(now)!
@@ -170,7 +200,7 @@ export const benches: Benches = {
     }
     const m = new LiveSport.Match(e, versions(chs, e, 2))
     if (params.get('phone') === '1') return onPhone(withSport(c, {}), m)
-    return over(withSport(c, {}), right(<TournamentPanel m={m} channels onPick={(v) => log('watch ' + v.channel.name)} />))
+    return over(withSport(c, sport), right(<TournamentPanel m={m} channels onPick={(v) => log('watch ' + v.channel.name)} />))
   },
 
   weekend: async (params, c) => {

@@ -19,7 +19,10 @@ data class PlayerRow(val name: String, val number: String?, val photo: String?, 
 data class PlayerTable(val what: String, val columns: List<String>, val rows: List<PlayerRow>)
 
 /** A goal, touchdown or field goal: who made it, and what it made the score. */
-data class GameScore(val period: Int, val clock: String, val home: Boolean, val player: String, val homeScore: Int, val awayScore: Int)
+data class GameScore(val period: Int, val clock: String, val home: Boolean, val player: String, val homeScore: Int, val awayScore: Int,
+                     /** Rugby only: there a side scores in more than one way. */ val what: Scored? = null)
+
+enum class Scored { TRY, CONVERTED_TRY, PENALTY_TRY, CONVERSION, PENALTY, DROP_GOAL }
 
 data class GameSide(
     /** ESPN's own names with what they stand at: "totalRebounds" to "41", "thirdDownEff" to "10-17". */
@@ -29,9 +32,12 @@ data class GameSide(
     /** Won and lost this season: "20-13". */
     val record: String?,
     val tables: List<PlayerTable>,
+    /** Rugby only: the last matches before this one, and who plays. */
+    val form: List<Form> = emptyList(),
+    val lineUp: LineUp? = null,
 )
 
-/** The numbers of a basketball, American football or ice hockey game. */
+/** The numbers of a basketball, American football, ice hockey or rugby game. */
 data class GameStats(
     val kind: SportKind,
     val home: GameSide,
@@ -81,10 +87,11 @@ object Game {
     private val MOST = mapOf("receiving" to 6, "rushing" to 4, "defending" to 6)
 
     /** The sports that have numbers like these. */
-    fun has(kind: SportKind): Boolean = kind in TABLES
+    fun has(kind: SportKind): Boolean = kind == SportKind.RUGBY || kind in TABLES
 
     /** ESPN's summary of a game; null when it has no numbers for it yet. */
     fun read(root: JsonObj, kind: SportKind): GameStats? {
+        if (kind == SportKind.RUGBY) return Rugby.read(root)
         val box = root.obj("boxscore")
         val header = root.obj("header")?.list("competitions")?.firstOrNull()?.asObj()?.list("competitors").objs()
         fun side(where: String): GameSide {

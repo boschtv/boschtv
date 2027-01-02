@@ -55,6 +55,7 @@ import { Espn } from './data/sport/Espn'
 import { F1Api } from './data/sport/F1Api'
 import { LiveSport } from './data/sport/LiveSport'
 import { MatchAlerts } from './data/sport/MatchAlerts'
+import { Boxing } from './data/sport/Boxing'
 import { Darts } from './data/sport/Darts'
 import { Follows } from './data/sport/Follows'
 import { StatsLeagues } from './data/sport/StatsLeagues'
@@ -181,7 +182,7 @@ export class AppContainer {
     this.liveArt = new LiveArt(this.catalog, this.trends)
     this.follows = new Follows(prefs, this.profiles)
     this.statsLeagues = new StatsLeagues(prefs, this.profiles)
-    this.sport = new LiveSport(new Espn(http), new F1Api(http), new Darts(http), db, this.live, prefs, () => this.follows.mine.value)
+    this.sport = new LiveSport(new Espn(http), new F1Api(http), new Darts(http), new Boxing(http), db, this.live, prefs, () => this.follows.mine.value)
     this.alerts = new MatchAlerts(this.sport, prefs, this.scope, this.follows.mine)
     this.alerts.airingName = async (family, start) => {
       const airings = await db.channels().airings(start, start + 1, 0, 0, 4000)

@@ -2,6 +2,7 @@ import { JsonObj, asObj } from '../../core/Json'
 import { Regex, toDoubleOrNull } from '../../core/Kt'
 import { distinct, mapNotNull, sortedBy } from '../../kit/collections'
 import { containsIgnoreCase, isBlank, substringBefore } from '../../kit/strings'
+import type { OnCard } from './Fight'
 import { Formation } from './Formation'
 import {
   Driver, EventState, F1Session, F1Standings, Form, Goal, League, Leagues, LineUp, MatchStats, Moment, MomentKind, Player, RedCard,
@@ -66,9 +67,22 @@ function state(type: JsonObj | null): EventState | null {
   }
 }
 
-/** The American clubs have a logo for a dark ground too; the usual one of some is dark itself. */
+/** Rugby's countries by ESPN's number for them, as their flags are called. */
+const RUGBY_FLAGS: { [id: string]: string } = {
+  '1': 'eng', '2': 'sco', '3': 'irl', '4': 'wal', '5': 'rsa', '6': 'aus', '8': 'nzl', '9': 'fra',
+  '10': 'arg', '11': 'usa', '12': 'rou', '14': 'fij', '15': 'sam', '16': 'tga', '20': 'ita', '23': 'jpn',
+  '25': 'can', '27': 'por', '29': 'uru', '33': 'bra', '57': 'rus', '81': 'geo', '82': 'nam', '289243': 'chi',
+}
+const RUGBY_TEAM = /\/teamlogos\/rugby\/teams\/500\/(\d+)\.png/
+
+/**
+ * The American clubs have a logo for a dark ground too; the usual one of some is dark itself. So are the crests of many
+ * rugby countries, without one for a dark ground: they get their flag, as ESPN gives the countries in football.
+ */
 export function onDark(logo: string | null): string | null {
-  return logo === null ? null : logo.replace(/(\/teamlogos\/(?:nba|nfl|nhl))\/500\//, '$1/500-dark/')
+  if (logo === null) return null
+  const flag = RUGBY_FLAGS[RUGBY_TEAM.exec(logo)?.[1] ?? '']
+  return flag !== undefined ? logo.replace(RUGBY_TEAM, '/teamlogos/countries/500/' + flag + '.png') : logo.replace(/(\/teamlogos\/(?:nba|nfl|nhl))\/500\//, '$1/500-dark/')
 }
 
 function team(c: JsonObj, st: EventState, sport: Sport): Team | null {
@@ -235,21 +249,32 @@ function bout(c: JsonObj, at: Stage, round: number, group: string | null): Bout 
   const status = c.obj('status')
   const st = state(status?.obj('type') ?? null)
   if (st === null) return null
-  const sides = sortedBy(objs(c.list('competitors')), (it) => it.int('order') ?? 9).map((it) => side(it, st))
+  const sides = sortedBy(objs(c.list('competitors')), (it) => it.int('order') ?? 9).map((it) => side(it, st, at === Stage.CARD))
   const id = c.str('id')
   if (id === null) return null
   const start = time(c.str('date'))
   if (start === null) return null
-  return new Bout(id, at, round, start, st, sides[0] ?? null, sides[1] ?? null, group, c.obj('venue')?.str('court') ?? null)
+  return new Bout(id, at, round, start, st, sides[0] ?? null, sides[1] ?? null, group, c.obj('venue')?.str('court') ?? null, at === Stage.CARD ? card(c) : null)
+}
+
+/** How long a fight of the UFC is, and what the judges made of it when it went that far. */
+function card(c: JsonObj): OnCard {
+  const two = sortedBy(objs(c.list('competitors')), (it) => it.int('order') ?? 9)
+  const ids = mapNotNull(two, (it) => it.str('id'))
+  const [a, b] = two.map((it) => mapNotNull(objs(firstObj(it.list('linescores'))?.list('linescores') ?? []), (j) => j.double('value')))
+  const rounds = c.obj('format')?.obj('regulation')?.int('periods') ?? null
+  const judges = a !== undefined && b !== undefined && a.length === b.length ? a.map((it, i): [number, number] => [toInt(it), toInt(b[i]!)]) : []
+  return { rounds, judges, fighters: ids.length === 2 ? [ids[0]!, ids[1]!] : null, ending: null }
 }
 
 /** Null as long as the draw only has a place for them ("TBD"). */
-function side(p: JsonObj, st: EventState): Side | null {
+function side(p: JsonObj, st: EventState, fight: boolean): Side | null {
   const a = p.obj('athlete')
   if (a === null) return null
   const name = a.str('displayName')
   if (name === null || name === 'TBD') return null
-  const sets = objs(p.list('linescores')).filter((it) => it.double('value') !== null)
+  // A fight has no sets: these are the judges' there ([card]).
+  const sets = fight ? [] : objs(p.list('linescores')).filter((it) => it.double('value') !== null)
   const played = st !== EventState.PRE && sets.length > 0
   return new Side(
     name, a.str('shortName') ?? name, a.obj('flag')?.str('alt') ?? null, a.obj('flag')?.str('href') ?? null, null,
@@ -257,6 +282,8 @@ function side(p: JsonObj, st: EventState): Side | null {
     played ? sets.filter((it) => it.bool('winner')).length : null,
     played ? sets.map((it) => toInt(it.double('value')!)) : [],
     p.bool('winner'),
+    null,
+    played ? sets.map((it) => it.int('tiebreak')) : [],
   )
 }
 

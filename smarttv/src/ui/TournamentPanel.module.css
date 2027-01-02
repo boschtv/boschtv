@@ -147,6 +147,21 @@
   white-space: nowrap;
 }
 
+/* A set that ended in a tiebreak has its points up beside the games; both players have them, so the sets stay in line. */
+.broken {
+  position: relative;
+  width: 30dp;
+  padding-right: 12dp;
+}
+
+.tiebreak {
+  position: absolute;
+  top: -2dp;
+  left: 14dp;
+  font-size: 10sp;
+  line-height: 14sp;
+}
+
 .total {
   flex-shrink: 0;
   width: 26dp;

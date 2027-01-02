@@ -41,13 +41,15 @@ import nl.boschtv.tv.data.sport.GameSide
 import nl.boschtv.tv.data.sport.GameStats
 import nl.boschtv.tv.data.sport.PlayerRow
 import nl.boschtv.tv.data.sport.PlayerTable
+import nl.boschtv.tv.data.sport.Scored
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.Team
+import kotlin.math.roundToInt
 
 /*
- * What the panel of a basketball, American football or ice hockey game shows: who was likely to win when, the best
- * players, the score by period, all the numbers and every player.
+ * What the panel of a basketball, American football, ice hockey or rugby game shows: who was likely to win when, the
+ * best players, the score by period, all the numbers and every player.
  */
 
 private val PAIR = Regex("(\\d+)[-/](\\d+)")
@@ -86,8 +88,31 @@ internal fun gameGroups(g: GameStats, labels: (Int) -> String): List<StatGroup> 
         val a = pair(g.away.numbers["totalPenaltiesYards"]) ?: return null
         return line(labels(R.string.game_penalty_yards), "${h.second}", "${a.second}", h.second.toDouble(), a.second.toDouble())
     }
+    /** "0.440" is 44 per cent. */
+    fun percent(label: Int, name: String): StatLine? {
+        val h = (amount(g.home.numbers[name] ?: return null) * 100).roundToInt()
+        val a = (amount(g.away.numbers[name] ?: return null) * 100).roundToInt()
+        return line(labels(label), "$h%", "$a%", h.toDouble(), a.toDouble(), 100.0)
+    }
     fun group(title: Int, vararg lines: StatLine?, note: Int? = null) = StatGroup(labels(title), lines.filterNotNull(), note?.let(labels))
     return when (g.kind) {
+        SportKind.RUGBY -> listOf(
+            group(R.string.rugby_scores, plain(R.string.game_tries, "tries"), plain(R.string.game_conversions, "conversionGoals"), plain(R.string.game_penalty_goals, "penaltyGoals")),
+            group(R.string.group_attack,
+                percent(R.string.stat_possession, "possession"),
+                percent(R.string.game_territory, "territory"),
+                plain(R.string.game_metres, "metres"),
+                plain(R.string.game_carries, "runs"),
+                plain(R.string.game_clean_breaks, "cleanBreaks"),
+                plain(R.string.game_defenders_beaten, "defendersBeaten"),
+                plain(R.string.stat_passes, "passes"),
+                plain(R.string.game_offloads, "offload")),
+            group(R.string.group_defence, plain(R.string.stat_tackles, "tackles"), plain(R.string.game_missed_tackles, "missedTackles"), plain(R.string.game_turnovers, "turnoversConceded")),
+            group(R.string.game_set_pieces,
+                of(R.string.game_scrums, both(g.home, "scrumsWon", "scrumsTotal"), both(g.away, "scrumsWon", "scrumsTotal")),
+                of(R.string.game_lineouts, both(g.home, "lineoutsWon", "totalLineouts"), both(g.away, "lineoutsWon", "totalLineouts")), note = R.string.game_won_of),
+            group(R.string.group_discipline, plain(R.string.game_penalties_conceded, "penaltiesConceded"), plain(R.string.stat_yellow, "yellowCards"), plain(R.string.alerts_red_cards, "redCards")),
+        )
         SportKind.BASKETBALL -> listOf(
             group(R.string.game_shooting,
                 tried(R.string.game_field_goals, "fieldGoalsMade-fieldGoalsAttempted"),
@@ -133,6 +158,7 @@ internal fun gameGroups(g: GameStats, labels: (Int) -> String): List<StatGroup> 
 
 /** "Q3" or "2", and what comes after the normal periods: "OT", "2OT" and the shoot-out of ice hockey. */
 internal fun periodName(kind: SportKind, n: Int, quarter: (Int) -> String = { Texts.get(R.string.game_quarter, it) }): String {
+    if (kind == SportKind.RUGBY) return "$n"
     val normal = if (kind == SportKind.ICE_HOCKEY) 3 else 4
     return when {
         n <= normal -> if (normal == 3) "$n" else quarter(n)
@@ -143,7 +169,7 @@ internal fun periodName(kind: SportKind, n: Int, quarter: (Int) -> String = { Te
 }
 
 /** How many periods the drawing and the table have room for: the normal ones, and overtime once it is there. */
-private fun periodsOf(g: GameStats): Int = maxOf(if (g.kind == SportKind.ICE_HOCKEY) 3 else 4, g.home.periods.size, g.away.periods.size)
+private fun periodsOf(g: GameStats): Int = maxOf(when (g.kind) { SportKind.RUGBY -> 2; SportKind.ICE_HOCKEY -> 3; else -> 4 }, g.home.periods.size, g.away.periods.size)
 
 private val BEST = mapOf(
     "points" to R.string.game_points,
@@ -164,6 +190,15 @@ private val TABLE = mapOf(
     "goalies" to R.string.game_goalies,
 )
 
+private val SCORED = mapOf(
+    Scored.TRY to R.string.rugby_try,
+    Scored.CONVERTED_TRY to R.string.rugby_converted,
+    Scored.PENALTY_TRY to R.string.rugby_penalty_try,
+    Scored.CONVERSION to R.string.rugby_conversion,
+    Scored.PENALTY to R.string.rugby_penalty,
+    Scored.DROP_GOAL to R.string.rugby_drop_goal,
+)
+
 private fun nameOf(team: Team?): String = team?.shortName ?: team?.name.orEmpty()
 
 /** What the first tab shows under the switch for results. Only called with the score in sight. */
@@ -175,7 +210,7 @@ internal fun LazyListScope.game(e: SportEvent, g: GameStats) {
     if (g.best.isNotEmpty()) item(key = "best") { MatchSection(stringResource(R.string.game_best)) }
     for (b in g.best) item(key = "best-${b.what}") { BestLine(b) }
     if (g.home.periods.isNotEmpty()) item(key = "periods") { Periods(e, g) }
-    if (g.scores.isNotEmpty()) item(key = "scores") { MatchSection(stringResource(if (g.kind == SportKind.ICE_HOCKEY) R.string.game_goals else R.string.game_scores)) }
+    if (g.scores.isNotEmpty()) item(key = "scores") { MatchSection(stringResource(when (g.kind) { SportKind.RUGBY -> R.string.rugby_scores; SportKind.ICE_HOCKEY -> R.string.game_goals; else -> R.string.game_scores })) }
     g.scores.forEachIndexed { i, s -> item(key = "score$i") { ScoreLine(e, g, s) } }
 }
 
@@ -268,7 +303,7 @@ internal fun Records(kind: SportKind, home: String?, away: String?) {
 private fun Periods(e: SportEvent, g: GameStats) {
     val count = periodsOf(g)
     Row(Modifier.fillMaxWidth().height(30.dp).padding(start = MatchSide, end = MatchSide, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(if (g.kind == SportKind.ICE_HOCKEY) R.string.game_by_period else R.string.game_by_quarter).uppercase(), style = small(10, FontWeight.SemiBold).copy(letterSpacing = 1.2.sp),
+        Text(stringResource(when (g.kind) { SportKind.RUGBY -> R.string.game_by_half; SportKind.ICE_HOCKEY -> R.string.game_by_period; else -> R.string.game_by_quarter }).uppercase(), style = small(10, FontWeight.SemiBold).copy(letterSpacing = 1.2.sp),
             color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(132.dp))
         for (n in 1..count) Text(periodName(g.kind, n), style = small(10), color = Ink.Muted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
     }
@@ -287,9 +322,9 @@ private fun Periods(e: SportEvent, g: GameStats) {
 @Composable
 private fun ScoreLine(e: SportEvent, g: GameStats, s: GameScore) {
     Row(Modifier.fillMaxWidth().height(22.dp).padding(horizontal = MatchSide), verticalAlignment = Alignment.CenterVertically) {
-        Text("${periodName(g.kind, s.period)} · ${s.clock}", style = small(12), color = Ink.Muted, maxLines = 1, modifier = Modifier.width(70.dp))
+        Text(if (s.what == null) "${periodName(g.kind, s.period)} · ${s.clock}" else s.clock, style = small(12), color = Ink.Muted, maxLines = 1, modifier = Modifier.width(70.dp))
         Text((if (s.home) e.home else e.away)?.abbreviation.orEmpty(), style = small(12, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, modifier = Modifier.width(36.dp))
-        Text(s.player, style = small(12), color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(listOfNotNull(s.player.ifEmpty { null }, s.what?.let { stringResource(SCORED.getValue(it)) }).joinToString(" · "), style = small(12), color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text("${s.homeScore} – ${s.awayScore}", style = small(12, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
     }
 }

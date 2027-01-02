@@ -19,7 +19,7 @@ import nl.boschtv.tv.data.db.AppDatabase
  * versions, the viewer's own language first. What the Live TV page's sport row and the score in the
  * channel banner come from.
  */
-class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts: Darts, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs, private val follows: () -> List<Follow> = { emptyList() }) {
+class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts: Darts, private val boxing: Boxing, private val db: AppDatabase, private val live: LiveChannels, private val prefs: Prefs, private val follows: () -> List<Follow> = { emptyList() }) {
     /** [guess]: the guide names only the league; the match may be on this channel or another of the round's. */
     data class Version(val channel: LiveChannel, val language: String?, val start: Long, val stop: Long, val guess: Boolean = false, val switching: Boolean = false,
                        /** Until when it is taken to be on this channel: later than the guide's [stop] when the match runs late. */
@@ -137,7 +137,7 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     /** Goals, cards and the numbers of a soccer match; null when ESPN has none (yet) or can't be reached. */
     suspend fun stats(m: Match): MatchStats? = runCatching { espn.summary(m.event) }.getOrNull()
 
-    /** The numbers of a basketball, American football or ice hockey game; null when ESPN has none (yet) or can't be reached. */
+    /** The numbers of a basketball, American football, ice hockey or rugby game; null when ESPN has none (yet) or can't be reached. */
     suspend fun game(m: Match): GameStats? = runCatching { espn.game(m.event) }.getOrNull()
 
     /** A goal or a card of a match on one of the viewer's channels with catch-up: one line of the Moments list. */
@@ -158,8 +158,15 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     suspend fun timeOf(mm: MatchMoment): Long? = mm.moment.at ?: stats(mm.match)?.moments
         ?.firstOrNull { it.kind == mm.moment.kind && it.minute == mm.moment.minute && (mm.moment.player.isBlank() || it.player == mm.moment.player) }?.at
 
-    /** Photos of darts players, by name. */
-    suspend fun faces(names: Collection<String>): Map<String, Face> = runCatching { darts.faces(names) }.getOrDefault(emptyMap())
+    /** A boxing night from the guide with its fights, when Wikipedia has a page about it; any other tournament as it is. */
+    suspend fun night(t: Tournament): Tournament = boxing.night(t)?.tour ?: t
+
+    /** What is known about one fight of [t]: of the UFC every one, of a boxing night the main event. */
+    suspend fun fight(t: Tournament, b: Bout): Fight? =
+        if (t.id.startsWith("ufc.")) espn.fight(t, b) else boxing.night(t)?.takeIf { it.tour.sessions.first().bouts.last().id == b.id }?.main
+
+    /** Photos of darts players or boxers, by name. */
+    suspend fun faces(names: Collection<String>, trade: Trade = Trade.DARTS): Map<String, Face> = runCatching { darts.faces(names, trade) }.getOrDefault(emptyMap())
 
     /** The match again with its latest score and clock (today's list is refreshed once a minute). */
     suspend fun fresh(m: Match): Match {
@@ -256,7 +263,7 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         /** A channel this close to its start is as good as on. */
         private const val SOON = 10 * 60_000L
 
-        /** Whether [e] has a panel with its numbers: football, basketball, American football and ice hockey. */
+        /** Whether [e] has a panel with its numbers: football, basketball, American football, ice hockey and rugby. */
         fun hasStats(e: SportEvent): Boolean = e.sport == Sport.SOCCER || Leagues.of(e.league)?.let { Game.has(it.kind) } == true
 
         /** The channels that show it at [now] before those that start later or are done with it; further as they were. */

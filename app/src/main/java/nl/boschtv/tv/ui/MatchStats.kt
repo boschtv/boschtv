@@ -210,14 +210,14 @@ private fun FootballPanel(match: LiveSport.Match, solid: Boolean, replay: ((Mome
                     for (p in most) item { ShooterLine(p) }
                 }
             }
-            MatchTab.LINE_UPS -> if (s != null) lineUps(e, s, shown)
+            MatchTab.LINE_UPS -> if (s != null) lineUps(e, s.homeLineUp, s.awayLineUp, shown)
         }
     }
 }
 
-private enum class GameTab { OVERVIEW, NUMBERS, PLAYERS }
+private enum class GameTab { OVERVIEW, NUMBERS, PLAYERS, LINE_UPS }
 
-/** A basketball, American football or ice hockey game: who was likely to win when, all the numbers, every player. */
+/** A basketball, American football, ice hockey or rugby game: who was likely to win when, all the numbers, every player. */
 @Composable
 private fun GamePanel(match: LiveSport.Match, kind: SportKind, solid: Boolean) {
     val c = rememberContainer()
@@ -243,19 +243,23 @@ private fun GamePanel(match: LiveSport.Match, kind: SportKind, solid: Boolean) {
         add(GameTab.OVERVIEW to stringResource(R.string.match_overview))
         if (told != null && groups.isNotEmpty()) add(GameTab.NUMBERS to stringResource(R.string.match_numbers))
         if (told != null && (told.home.tables + told.away.tables).isNotEmpty()) add(GameTab.PLAYERS to stringResource(R.string.game_players))
+        if ((s?.home?.lineUp ?: s?.away?.lineUp) != null) add(GameTab.LINE_UPS to stringResource(R.string.lineups))
     }
     var wanted by remember(match.event.id) { mutableStateOf(GameTab.OVERVIEW) }
     val tab = tabs.firstOrNull { it.first == wanted }?.first ?: GameTab.OVERVIEW
-    MatchFrame(m, shown, solid, tabs, tab, { wanted = it }, arrived = listOf(s != null, told != null && told.chance.size > 1), ownKeys = false,
+    MatchFrame(m, shown, solid, tabs, tab, { wanted = it }, arrived = listOf(s != null, told != null && told.chance.size > 1), ownKeys = tab == GameTab.LINE_UPS,
         foot = if (e.state == EventState.LIVE) R.string.stats_source else R.string.numbers_espn) {
         when (tab) {
             GameTab.NUMBERS -> numbers(groups)
             GameTab.PLAYERS -> if (told != null) players(e, told)
+            GameTab.LINE_UPS -> lineUps(e, s?.home?.lineUp, s?.away?.lineUp, shown, rugby = true)
             GameTab.OVERVIEW -> {
                 if (told != null) game(e, told)
+                val form = s != null && (s.home.form + s.away.form).isNotEmpty()
+                if (form) item(key = "form") { FormLine(s?.home?.form.orEmpty(), s?.away?.form.orEmpty(), null to null) }
                 // How many they won and lost says who won this one too.
                 if (shown && (s?.home?.record ?: s?.away?.record) != null) item(key = "record") { Records(kind, s?.home?.record, s?.away?.record) }
-                else if (shown && told == null) item(key = "none") { NoStats(loaded) }
+                else if (shown && told == null && !form) item(key = "none") { NoStats(loaded) }
             }
         }
     }
@@ -334,16 +338,7 @@ private fun LazyListScope.overview(e: SportEvent, s: MatchStats?, shown: Boolean
         }
     }
     val placed = places.first != null || places.second != null
-    if (form || placed) item(key = "form") {
-        MatchSection(stringResource(if (placed) R.string.match_place_form else R.string.match_last_five))
-        Row(Modifier.fillMaxWidth().height(26.dp).padding(horizontal = MatchSide), verticalAlignment = Alignment.CenterVertically) {
-            Place(places.first, Modifier.padding(end = 9.dp))
-            FormChips(s?.homeForm.orEmpty())
-            Spacer(Modifier.weight(1f))
-            FormChips(s?.awayForm.orEmpty())
-            Place(places.second, Modifier.padding(start = 9.dp))
-        }
-    }
+    if (form || placed) item(key = "form") { FormLine(s?.homeForm.orEmpty(), s?.awayForm.orEmpty(), places) }
     if (shown && lines.isEmpty()) item(key = "none") { NoStats(loaded) }
 }
 
@@ -354,6 +349,22 @@ private fun NumberLine(l: StatLine) = DuelLine(l.label, l.home, l.away, l.left, 
 @Composable
 private fun Place(rank: Int?, modifier: Modifier) {
     if (rank != null) Text(ordinal(rank), style = small(13, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, modifier = modifier)
+}
+
+/** Both sides' last matches, and their [places] in the table where those are known. */
+@Composable
+private fun FormLine(home: List<Form>, away: List<Form>, places: Pair<Int?, Int?>) {
+    val placed = places.first != null || places.second != null
+    Column {
+        MatchSection(stringResource(if (placed) R.string.match_place_form else R.string.match_last_five))
+        Row(Modifier.fillMaxWidth().height(26.dp).padding(horizontal = MatchSide), verticalAlignment = Alignment.CenterVertically) {
+            Place(places.first, Modifier.padding(end = 9.dp))
+            FormChips(home)
+            Spacer(Modifier.weight(1f))
+            FormChips(away)
+            Place(places.second, Modifier.padding(start = 9.dp))
+        }
+    }
 }
 
 /** The matches before this one, the last one at the right. */

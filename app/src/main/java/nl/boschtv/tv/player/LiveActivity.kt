@@ -666,7 +666,8 @@ class LiveActivity : ComponentActivity() {
                 c.alerts.watching(ui.match?.event.takeIf { s.replay == null }, s.current)
                 // The last answer stays when the scoreboard doesn't give one now.
                 ui.race = if (ui.cameras == null && racing == null) null else c.sport.race().takeIf { it.weekend.isNotEmpty() || it.standings != null } ?: ui.race
-                ui.tournament = on?.takeIf { it.event.tournament?.known == true }
+                // A boxing night is from the guide: only once its card is found there is something to show.
+                ui.tournament = on?.takeIf { it.event.tournament?.let { t -> t.known || c.sport.night(t).known } == true }
                 if (ui.match == null && ui.race == null && ui.tournament == null && ui.panel == LivePanel.MATCH) close()
                 val at = System.currentTimeMillis()
                 ui.repeatAt = family?.let { f -> runCatching { c.sport.repeatOn(f, at, at + 1) }.getOrNull() }?.start
