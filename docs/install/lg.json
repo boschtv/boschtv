@@ -7,16 +7,16 @@
       "shortDescription": "A player for your own IPTV subscription (Xtream Codes login). It contains no channels, films or series. Guide: https://github.com/boschtv/boschtv/blob/main/docs/install/lg.md",
       "manifest": {
         "id": "nl.boschtv.tv",
-        "version": "2.48.0",
+        "version": "2.48.1",
         "type": "web",
         "title": "BoschTV",
         "appDescription": "Your own IPTV subscription as a streaming service",
         "iconUri": "https://raw.githubusercontent.com/boschtv/boschtv/main/smarttv/platforms/webos/icons/largeIcon.png",
         "sourceUrl": "https://github.com/boschtv/boschtv",
         "rootRequired": false,
-        "ipkUrl": "https://github.com/boschtv/boschtv/releases/download/v2.48.0/boschtv-lg.ipk",
+        "ipkUrl": "https://github.com/boschtv/boschtv/releases/download/v2.48.1/boschtv-lg.ipk",
         "ipkHash": {
-          "sha256": "3ec905361e5e02ecf1ebc18e0edd09ce97d841ca8359e627a0578feb863f0b44"
+          "sha256": "502f4c163b4f08544fbc4a6cd1133979705ceb2381e61d7882ea7e8d280b6c78"
         }
       }
     }
