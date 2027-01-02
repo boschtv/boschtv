@@ -1,0 +1,41 @@
+/* Notifications.tsx. CSS pixels. */
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 var(--phone-edge) 12px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  margin: 20px 4px 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.clear {
+  padding: 10px 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-accent-soft);
+}
+
+.panel {
+  padding: 4px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+
+.panel > button {
+  min-height: 58px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-radius: 14px;
+}

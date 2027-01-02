@@ -26,7 +26,12 @@ export function CalendarPage(): JSX.Element {
   // Only when it opens: a date that comes in later must not move the page under the finger.
   const start = useRef<HTMLDivElement | null>(null)
   const loaded = days !== null
-  useEffect(() => start.current?.scrollIntoView({ block: 'start' }), [loaded])
+  useEffect(() => {
+    const el = start.current
+    const scroller = el?.closest<HTMLElement>('[data-scroller]')
+    // Not scrollIntoView: in Safari that moves the whole app sideways while the page slides in.
+    if (el && scroller) scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - parseFloat(getComputedStyle(el).scrollMarginTop)
+  }, [loaded])
   const from = days?.findIndex((d) => d[0] >= today) ?? -1
   return (
     <Scroller>

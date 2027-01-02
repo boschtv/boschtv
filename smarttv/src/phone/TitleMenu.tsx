@@ -5,10 +5,12 @@ import { useFlow, useLaunched, useScope } from '../kit/hooks'
 import { haptic } from '../platform/phone'
 import { Playback } from '../player/Playback'
 import { useContainer } from '../ui/Components'
+import { useTint } from '../ui/HeroArt'
+import { Ink } from '../ui/Theme'
 import { t } from '../ui/Texts'
 import type { Card } from '../data/Catalog'
 import { useNav } from './nav'
-import { Sheet, SheetLine } from './parts'
+import { firstPicture, Sheet, SheetButtons, SheetLine, type SheetButton } from './parts'
 import { titleMenu } from './heldTitle'
 import { WatchedLines } from './WatchedLines'
 
@@ -33,6 +35,8 @@ function TitleSheet(p: { card: Card; row?: string }): JSX.Element {
     },
     [card.key],
   )
+  const picture = firstPicture(card.backdrop, card.wideImage, card.poster)
+  const colour = useTint(picture, Ink.Bg)
   const close = () => (titleMenu.shown.value = null)
   // The sheet's place in the phone's Back goes first, then a page or the player takes its own.
   const then = (what: () => void) => () => {
@@ -41,7 +45,6 @@ function TitleSheet(p: { card: Card; row?: string }): JSX.Element {
   }
   const rate = (to: boolean) => () => {
     const next = liked === to ? null : to
-    haptic('tick')
     setLiked(next)
     scope.launch(() => c.library.rate(card.key, next))
   }
@@ -54,26 +57,23 @@ function TitleSheet(p: { card: Card; row?: string }): JSX.Element {
       </Sheet>
     )
   }
+  const buttons: SheetButton[] = series ? [] : [
+    { icon: 'PlayArrow', label: t('play'), onTap: then(() => Playback.title(card.key)) },
+    { icon: 'BookmarkAdd', label: t('tab_my_list'), on: inList, onTap: () => void scope.launch(async () => setInList(await c.library.toggleList(card.key))) },
+    { icon: 'ThumbUp', label: t('like'), on: liked === true, onTap: rate(true) },
+    { icon: 'ThumbDown', label: t('dislike'), on: liked === false, onTap: rate(false) },
+  ]
   return (
-    <Sheet title={card.title} subtitle={[t(card.kind === KIND_SERIES ? 'kind_series' : 'kind_movie'), card.year?.toString(), card.label].filter((x) => !!x).join(' · ')} onClose={close}>
-      {series ? null : <SheetLine icon="PlayArrow" label={t('play')} onTap={then(() => Playback.title(card.key))} />}
+    <Sheet
+      title={card.title}
+      subtitle={[t(card.kind === KIND_SERIES ? 'kind_series' : 'kind_movie'), card.year?.toString(), card.label].filter((x) => !!x).join(' · ')}
+      picture={picture !== null ? <img src={picture} alt="" /> : null}
+      tone={colour === Ink.Bg ? null : colour}
+      onClose={close}
+    >
+      {series ? null : <SheetButtons buttons={buttons} />}
       <SheetLine icon="Info" label={t('more_info')} onTap={then(() => nav.openTitle(card.key))} />
-      {series ? null : (
-        <>
-          <SheetLine
-            icon="BookmarkAdd"
-            label={t('tab_my_list')}
-            on={inList}
-            onTap={() => {
-              haptic('tick')
-              scope.launch(async () => setInList(await c.library.toggleList(card.key)))
-            }}
-          />
-          <SheetLine icon="ThumbUp" label={t('like')} on={liked === true} onTap={rate(true)} />
-          <SheetLine icon="ThumbDown" label={t('dislike')} on={liked === false} onTap={rate(false)} />
-          {card.kind === KIND_SERIES ? <SheetLine icon="Check" label={t('mark_watched')} testId="mark-watched" onTap={() => setMarking(true)} /> : null}
-        </>
-      )}
+      {!series && card.kind === KIND_SERIES ? <SheetLine icon="Check" label={t('mark_watched')} testId="mark-watched" onTap={() => setMarking(true)} /> : null}
       {p.row === 'continue' || (!series && card.progress != null) ? (
         <SheetLine
           icon="Delete"

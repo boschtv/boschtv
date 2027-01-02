@@ -316,3 +316,22 @@
   height: 133dp;
   transform-origin: 0 0;
 }
+
+/* What comes after it on the same channel, in the sheet of a tile. */
+.after {
+  display: flex;
+  gap: 12px;
+  padding: 8px 12px 12px;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.after > strong {
+  flex: 1 1 0;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--ink-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

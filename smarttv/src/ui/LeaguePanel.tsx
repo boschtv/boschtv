@@ -20,14 +20,14 @@ import { MatchSection, PanelTabs, readsOn } from './MatchParts'
 import { MatchPanel } from './MatchStats'
 import { LeagueLogo } from './Moments'
 import { PanelOver } from './Notifications'
-import { colourOf, type LeagueFacts } from './SportStatsPage'
+import { colourOf, type LeagueFacts } from './useSportStats'
 import { t } from './Texts'
 import css from './LeaguePanel.module.css'
 
 type LeagueTab = 'TABLE' | 'RESULTS' | 'COMING'
 
 /** A column of figures: what stands above it, how wide it is, and the figure of a club. */
-interface TableFigure {
+export interface TableFigure {
   readonly head: string
   readonly width: number
   readonly strong?: boolean
@@ -37,7 +37,7 @@ interface TableFigure {
 const signed = (n: number): string => (n > 0 ? '+' + n : String(n).replace('-', '−'))
 
 /** What counts in a table differs by sport. */
-function figures(k: SportKind): TableFigure[] {
+export function figures(k: SportKind): TableFigure[] {
   const played: TableFigure = { head: t('sport_stats_played'), width: 62, of: (r) => String(r.played) }
   const points: TableFigure = { head: t('sport_stats_points'), width: 52, strong: true, of: (r) => String(r.points) }
   const won = (width: number, strong: boolean): TableFigure => ({ head: t('sport_stats_won'), width, strong, of: (r) => String(r.won) })

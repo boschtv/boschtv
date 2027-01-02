@@ -4,16 +4,19 @@ import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { Follows, type Follow } from '../data/sport/Follows'
 import { Leagues, type League, type SportKind } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
+import { SportTile } from '../data/sport/SportTile'
 import { useFlow, useProduce } from '../kit/hooks'
 import { StatsLeagues } from '../data/sport/StatsLeagues'
 import { FOLLOWED_IN, nameOf, SPORTS } from '../ui/ClubsPanel'
 import { useContainer } from '../ui/Components'
 import { LeagueLogo } from '../ui/Moments'
+import { SportPicture } from '../ui/Popup'
 import { signOf } from '../ui/SportArt'
 import { t } from '../ui/Texts'
+import { colourOf } from '../ui/useSportStats'
 import css from './Choices.module.css'
 import { AlertLines } from './AlertSheet'
-import { Chip, Loading, PageBar, Scroller, Sheet, SheetLine, SheetSection } from './parts'
+import { Chip, FromTv, Loading, PageBar, Scroller, Sheet, SheetLine, SheetSection, toneOf } from './parts'
 
 /** Your sports, clubs and drivers: the TV's panel (ui/ClubsPanel.tsx) as a page. */
 export function ClubsPage(): JSX.Element {
@@ -33,25 +36,29 @@ export function ClubsPage(): JSX.Element {
   return (
     <Scroller>
       <PageBar title={t('clubs')} />
-      <SheetSection title={t('clubs_sports')} />
+      <div className={css.section}><SheetSection title={t('clubs_sports')} /></div>
       <div className={css.chips}>
         {SPORTS.map((k) => (
           <Chip key={k.name} label={t(nameOf(k))} on={sports.has(k)} onTap={() => void c.follows.toggle(Follows.sportKey(k), k.name, null)} />
         ))}
       </div>
+      {mine.some((it) => !Follows.isSport(it)) ? <div className={css.panel}>
       {mine
         .filter((it) => !Follows.isSport(it))
         .map((it) => (
           <SheetLine key={it.key} icon="Star" leading={Follows.isLeague(it) ? <LeagueLogo league={Follows.leagueOf(it)} size={22} /> : undefined} label={it.name} detail={it.alerts ? t('clubs_alerts_on') : null} onTap={() => setOne(it.key)} />
         ))}
-      <SheetSection title={t('clubs_choose')} />
+      </div> : null}
+      <div className={css.section}><SheetSection title={t('clubs_choose')} /></div>
+      <div className={css.panel}>
       {FOLLOWED_IN.map((it) => {
         const leagues = StatsLeagues.of(it)
         const only = leagues.length === 1 ? leagues[0]! : null
         return <SheetLine key={it.name} icon={signOf(it)} label={t(nameOf(it))} detail={only?.name ?? null} onTap={() => (only !== null ? setLeague(only) : setKind(it))} />
       })}
+      </div>
       {kind !== null && league === null ? (
-        <Sheet title={t(nameOf(kind))} onClose={() => setKind(null)}>
+        <Sheet title={t(nameOf(kind))} picture={<FromTv><SportPicture kind={kind} /></FromTv>} tone={toneOf(SportTile.look(kind)[0])} onClose={() => setKind(null)}>
           {StatsLeagues.of(kind).map((it) => (
             <SheetLine key={it.code} leading={<LeagueLogo league={it} size={22} />} label={it.name} onTap={() => setLeague(it)} />
           ))}
@@ -117,7 +124,7 @@ function LeagueSheet(p: { league: League; onClose: () => void; onWhole: () => vo
     p.onWhole()
   }
   return (
-    <Sheet title={league.name} onClose={p.onClose}>
+    <Sheet title={league.name} tone={toneOf(colourOf(league))} onClose={p.onClose}>
       <SheetLine leading={<LeagueLogo league={league} size={22} />} label={t('clubs_whole')} onTap={() => void whole()} />
       {list === null ? <Loading /> : null}
       {list?.length === 0 ? <SheetLine label={t('clubs_none')} on={false} onTap={p.onClose} /> : null}

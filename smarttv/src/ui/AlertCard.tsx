@@ -63,7 +63,7 @@ function about(e: SportEvent): string {
 }
 
 /** What stands between the two sides: their score, or "vs" before the start and when it was asked for without the score. */
-function scoreOf(a: MatchAlerts.Alert): [string, string] | null {
+export function scoreOf(a: MatchAlerts.Alert): [string, string] | null {
   const e = a.event
   if (!a.score || a.change === Change.Soon || a.change === Change.KickOff || !Scores.visible(e)) return null
   const b = boutOf(e)
@@ -73,7 +73,7 @@ function scoreOf(a: MatchAlerts.Alert): [string, string] | null {
 }
 
 /** True: it happened to the home side; null when it is about both. */
-const sideOf = (a: MatchAlerts.Alert): boolean | null => MatchAlerts.momentOf(a.change)?.home ?? null
+export const sideOf = (a: MatchAlerts.Alert): boolean | null => MatchAlerts.momentOf(a.change)?.home ?? null
 
 const winnerPhoto = (a: MatchAlerts.Alert): string | null => (a.change instanceof Change.Finished && a.change.winner !== null ? RaceBoard.photo(a.change.winner.name) : null)
 

@@ -8,7 +8,7 @@
  *                          ?night=box: a boxing night from the guide, ?night=tennis)
  *     #bench/weekend       a Grand Prix with its race on
  *     #bench/clubs         the clubs and drivers to follow
- *     #bench/sport-stats   the Stats page with every sport on it (?follow=1: following PSV and Verstappen)
+ *     #bench/sport-stats   the Stats page with every sport on it (?follow=1: following PSV and Verstappen; ?phone=1: on the phone)
  *     #bench/sport-art     every sport's own design: as a tile, as a small sign and (?wide=darts) as the big picture;
  *                          ?fan=1: the tile of all sports
  */
@@ -114,6 +114,17 @@ export const benches: Benches = {
       const psv = tablesOf({ code: 'ned.1' } as League)[0]!.rows.find((it) => it.team.indexOf('PSV') >= 0)!
       const mine = [follow(1, Follows.key(SportKind.FOOTBALL, new Team(psv.teamId, psv.team, psv.shortName, psv.abbreviation, [], psv.logo, null)), psv.team, psv.logo)]
       Object.defineProperty(fake, 'follows', { value: { mine: new MutableStateFlow(mine) } })
+    }
+    // The phone's page, or what it leads to: ?phone=1&page=ned.1 (a league), season or darts.
+    if (params.get('phone') === '1' && __PLATFORM__ === 'phone') {
+      const phone = await import('../phone/SportStats')
+      const to = params.get('page')
+      const league = to !== null ? Leagues.of(to) : null
+      if (league !== null) return phoneFrame(fake, <phone.LeaguePage league={league} group={params.get('half') !== null ? Number(params.get('half')) : null} facts={{ tables: tablesOf(league), round: roundOf(league) }} />)
+      if (to === 'season') return phoneFrame(fake, <phone.SeasonPage board={await fake.sport.race()} part="DRIVERS" />)
+      const tour = (await fake.sport.worlds())!
+      if (to === 'darts') return phoneFrame(fake, <phone.DartsPage tour={tour} players={tour.sessions[0]!.bouts.find((it) => it.sides.length === 2)!.sides.map((it) => it.name)} />)
+      return phoneFrame(fake, <phone.SportStatsPage />)
     }
     return over(fake, <SportStatsPage onBack={() => log('back')} />)
   },

@@ -183,11 +183,17 @@ export function noticeTime(at: number, now: number = Date.now()): string {
   return name.charAt(0).toUpperCase() + name.slice(1) + ' ' + hm(at)
 }
 
-/**
- * Every notification in one place: what is switched on (match alerts and reminders, each switched off
- * with OK, and on again), and what came in over the last days (OK plays a goal again, or goes to the channel).
- */
-export function NotificationsPanel(p: { onDone: () => void; onOpen: (notice: Notice, channel: LiveChannel) => void }): JSX.Element {
+/** A line of what is switched on: a match ("Ziggo Sport 2 · 21:00" below it) or a reminder. */
+export interface SwitchedOn {
+  readonly key: string
+  readonly text: string
+  readonly detail: string | null
+  readonly on: boolean
+  readonly toggle: () => void
+}
+
+/** Every notification in one place, whatever it is drawn on: what is switched on, and what came in ([channel]: where it leads). Seen from now on. */
+export function useNotifications(): { ready: boolean; alerts: SwitchedOn[]; reminders: SwitchedOn[]; came: Array<{ notice: Notice; channel: LiveChannel | null }> } {
   const c = useContainer()
   const scope = useScope()
   useLaunched(() => {
@@ -216,8 +222,6 @@ export function NotificationsPanel(p: { onDone: () => void; onOpen: (notice: Not
   const remindersAtOpen = useProduce<ReminderEntity[] | null>(null, async () => sortedBy(await c.liveLibrary.reminded(), (it) => it.start), [])
   const reminders = useProduce<ReminderEntity[]>([], () => c.liveLibrary.reminded(), [version])
   const snap = useProduce<Snapshot | null>(null, () => c.live.snapshot(), [])
-  const first = useFocusRequester()
-
   // One line per match: a match switched on from its tile and from its airing has two keys.
   const alertLines = Array.from(
     groupBy(
@@ -225,79 +229,71 @@ export function NotificationsPanel(p: { onDone: () => void; onOpen: (notice: Not
       (it) => matchOf.get(it[0]) ?? it[0],
     ).values(),
   )
-  const reminderLines = remindersAtOpen ?? []
+  const alerts = alertLines.map((group): SwitchedOn => {
+    const keys = group.map((it) => it[0])
+    const on = keys.some((k) => alertsOn.has(k))
+    // "Elche - Sevilla" with "Ziggo Sport 2 · 21:00" below it.
+    const name = keys.map((k) => shownNames.get(k)).find((n) => n !== undefined && n.trim() !== '') ?? null
+    const detail = name !== null ? substringAfter(name, ' · ', '') : ''
+    return {
+      key: 'a/' + keys[0],
+      text: name !== null ? substringBefore(name, ' · ') : t('alerts_for_match'),
+      detail: detail.trim() === '' ? null : detail,
+      on,
+      toggle: () => {
+        scope.launch(async () => {
+          for (const [k, until] of group) {
+            if (c.alerts.on.value.has(k) === on) await c.alerts.toggle(k, until, null, shownNames.get(k) ?? null)
+          }
+        })
+      },
+    }
+  })
+  const reminded = (remindersAtOpen ?? []).map((r): SwitchedOn => {
+    const on = reminders.some((it) => it.family === r.family && it.start === r.start)
+    return {
+      key: 'r/' + r.family + '/' + r.start,
+      text: r.title,
+      detail: [t('reminder'), r.channelName, noticeTime(r.start)].join(' · '),
+      on,
+      toggle: () => {
+        scope.launch(async () => {
+          if (on) await c.liveLibrary.dismissReminder(r)
+          else await c.liveLibrary.restoreReminder(r)
+        })
+      },
+    }
+  })
+  return { ready: remindersAtOpen !== null, alerts, reminders: reminded, came: notices.map((notice) => ({ notice, channel: notice.family !== null ? (snap?.byFamily.get(notice.family) ?? null) : null })) }
+}
+
+/**
+ * Every notification in one place: what is switched on (match alerts and reminders, each switched off
+ * with OK, and on again), and what came in over the last days (OK plays a goal again, or goes to the channel).
+ */
+export function NotificationsPanel(p: { onDone: () => void; onOpen: (notice: Notice, channel: LiveChannel) => void }): JSX.Element {
+  const c = useContainer()
+  const { ready, alerts, reminders, came } = useNotifications()
+  const first = useFocusRequester()
   const lines: ReactNode[] = []
   lines.push(panelHeading(t('notifications_on')))
-  if (alertLines.length === 0 && reminderLines.length === 0) lines.push(panelNote(t('notifications_none_on')))
-  if (alertLines.length > 0) lines.push(panelNote(t('alerts_what')))
+  if (alerts.length === 0 && reminders.length === 0) lines.push(panelNote(t('notifications_none_on')))
+  if (alerts.length > 0) lines.push(panelNote(t('alerts_what')))
   let firstDone = false
   const takeFirst = (): boolean => {
     const was = firstDone
     firstDone = true
     return !was
   }
-  alertLines.forEach((group) => {
-    const isFirst = takeFirst()
-    const keys = group.map((it) => it[0])
-    const on = keys.some((k) => alertsOn.has(k))
-    // "Elche - Sevilla" with "Ziggo Sport 2 · 21:00" below it.
-    let name: string | null = null
-    for (const k of keys) {
-      const n = shownNames.get(k)
-      if (n !== undefined && n.trim() !== '') {
-        name = n
-        break
-      }
-    }
-    const detail = name !== null ? substringAfter(name, ' · ', '') : ''
-    lines.push(
-      <ChoiceRow
-        key={'a/' + keys[0]}
-        text={name !== null ? substringBefore(name, ' · ') : t('alerts_for_match')}
-        selected={on}
-        onClick={() => {
-          scope.launch(async () => {
-            for (const [k, until] of group) {
-              if (c.alerts.on.value.has(k) === on) await c.alerts.toggle(k, until, null, shownNames.get(k) ?? null)
-            }
-          })
-        }}
-        focus={isFirst ? { requester: first } : undefined}
-        icon="Notifications"
-        iconOn={on}
-        toggle={on}
-        detail={detail.trim() === '' ? null : detail}
-      />,
-    )
-  })
-  reminderLines.forEach((r) => {
-    const isFirst = takeFirst()
-    const on = reminders.some((it) => it.family === r.family && it.start === r.start)
-    lines.push(
-      <ChoiceRow
-        key={'r/' + r.family + '/' + r.start}
-        text={r.title}
-        selected={on}
-        onClick={() => {
-          scope.launch(async () => {
-            if (on) await c.liveLibrary.dismissReminder(r)
-            else await c.liveLibrary.restoreReminder(r)
-          })
-        }}
-        focus={isFirst ? { requester: first } : undefined}
-        icon="Bedtime"
-        iconOn={on}
-        toggle={on}
-        detail={[t('reminder'), r.channelName, noticeTime(r.start)].join(' · ')}
-      />,
-    )
-  })
+  const switched = (it: SwitchedOn, icon: Sym) =>
+    lines.push(<ChoiceRow key={it.key} text={it.text} selected={it.on} onClick={it.toggle} focus={takeFirst() ? { requester: first } : undefined} icon={icon} iconOn={it.on} toggle={it.on} detail={it.detail} />)
+  alerts.forEach((it) => switched(it, 'Notifications'))
+  reminders.forEach((it) => switched(it, 'Bedtime'))
 
   lines.push(panelHeading(t('notifications_recent')))
-  if (notices.length === 0) lines.push(panelNote(t('notifications_none')))
-  notices.forEach((n, i) => {
+  if (came.length === 0) lines.push(panelNote(t('notifications_none')))
+  came.forEach(({ notice: n, channel: ch }, i) => {
     const isFirst = takeFirst()
-    const ch = n.family !== null ? (snap?.byFamily.get(n.family) ?? null) : null
     lines.push(
       // A goal or card: OK plays it again; anything else: its channel.
       <ChoiceRow
@@ -317,7 +313,7 @@ export function NotificationsPanel(p: { onDone: () => void; onOpen: (notice: Not
       />,
     )
   })
-  if (notices.length > 0) {
+  if (came.length > 0) {
     lines.push(
       <div key="clear" className={css.clear}>
         <ChoiceRow
@@ -333,7 +329,7 @@ export function NotificationsPanel(p: { onDone: () => void; onOpen: (notice: Not
   }
 
   return (
-    <SidePanel title={t('notifications')} onDone={p.onDone} first={first} ready={remindersAtOpen !== null} icon="Notifications">
+    <SidePanel title={t('notifications')} onDone={p.onDone} first={first} ready={ready} icon="Notifications">
       {lines}
     </SidePanel>
   )

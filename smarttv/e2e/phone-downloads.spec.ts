@@ -57,7 +57,7 @@ test.describe('phone downloads', () => {
     await expect(page.locator('nav')).toBeVisible({ timeout: 60_000 })
     const search = page.locator('[data-tab="search"]')
     const open = async (name: string) => {
-      await page.getByRole('button', { name: 'Search' }).tap()
+      await page.getByRole('button', { name: 'Search', exact: true }).tap()
       await search.locator('input').fill(name)
       await search.getByRole('button', { name }).first().tap()
       await expect(page.locator('[data-page="detail"]')).toBeVisible()

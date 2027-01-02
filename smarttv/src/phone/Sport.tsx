@@ -6,6 +6,7 @@ import { Circuits } from '../data/sport/Circuits'
 import type { LiveSport } from '../data/sport/LiveSport'
 import { EventState, SportKind, type Moment, type SportEvent } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
+import { SportTile } from '../data/sport/SportTile'
 import { type Bout, type Side, Stage } from '../data/sport/Tournament'
 import { distinctBy, sortedBy } from '../kit/collections'
 import { useLaunched, useProduce } from '../kit/hooks'
@@ -23,7 +24,7 @@ import { behind } from '../ui/RacePanel'
 import { stageName, startText } from '../ui/TournamentPanel'
 import { plural, t } from '../ui/Texts'
 import { useNav } from './nav'
-import { Chip, PageBar, Scroller, SheetLine, SheetSection } from './parts'
+import { Chip, clubsTone, PageBar, PageTone, Scroller, SheetLine, SheetSection, toneOf } from './parts'
 import { OnPhone } from './SportPanel'
 import css from './Sport.module.css'
 
@@ -48,6 +49,7 @@ export function SportPage(p: { m: LiveSport.Match }): JSX.Element {
   }
   return (
     <Scroller>
+      <PageTone colour={e.teams ? clubsTone(e.home, e.away) : toneOf(SportTile.look(SportTile.kindOfEvent(e))[0])} />
       <PageBar title={e.f1 !== null || e.tournament !== null ? '' : e.leagueName} />
       <div className={css.page} data-testid="sport-page">
         {e.tournament !== null ? (
@@ -179,7 +181,7 @@ function RaceHead(p: { e: SportEvent }): JSX.Element {
 const surname = (name: string): string => substringAfterLast(name, ' ')
 
 /** The podium and the order behind it, what stood out, the weekend's sessions and both championships. */
-export function RaceBody(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn<LiveChannel>>; head?: boolean }): JSX.Element {
+export function RaceBody(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn<LiveChannel>>; head?: boolean; /** False: both championships are on a page of their own. */ standings?: boolean }): JSX.Element {
   const c = useContainer()
   const [board, setBoard] = useState(p.first)
   useLaunched(async (s) => {
@@ -251,17 +253,42 @@ export function RaceBody(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn<
             )
           })
         : null}
-      {drivers.length > 0 ? <SheetSection title={t('championship_drivers')} /> : null}
-      {drivers.map((d) => {
-        const wins = board.wins(d.name)
-        return <Place key={d.name} place={d.rank} name={d.name} team={colour(d.name)} driver said={wins > 0 ? plural('n_wins', wins) : null} points={d.points} top={drivers[0]!.points} />
-      })}
-      {constructors.length > 0 ? <SheetSection title={t('championship_teams')} /> : null}
-      {constructors.map((d) => (
-        <Place key={d.name} place={d.rank} name={d.name} team={teamColour(RaceTeams.of(d.name))} points={d.points} top={constructors[0]!.points} />
-      ))}
+      {p.standings !== false ? (
+        <>
+          {drivers.length > 0 ? <SheetSection title={t('championship_drivers')} /> : null}
+          <DriverTable board={board} colour={colour} />
+          {constructors.length > 0 ? <SheetSection title={t('championship_teams')} /> : null}
+          <TeamTable board={board} />
+        </>
+      ) : null}
       <p className={css.source}>{t('stats_source') + (board.fastest !== null ? ' · f1api.dev' : '')}</p>
     </div>
+  )
+}
+
+/** The championship of the drivers; [colour]: that of a driver's team. */
+export function DriverTable(p: { board: RaceBoard; colour?: (name: string) => string }): JSX.Element {
+  const { board } = p
+  const list = board.standings?.drivers ?? []
+  return (
+    <>
+      {list.map((d) => {
+        const wins = board.wins(d.name)
+        return <Place key={d.name} place={d.rank} name={d.name} team={p.colour?.(d.name) ?? teamColour(board.team(d.name))} driver said={wins > 0 ? plural('n_wins', wins) : null} points={d.points} top={list[0]!.points} />
+      })}
+    </>
+  )
+}
+
+/** The championship of the teams. */
+export function TeamTable(p: { board: RaceBoard }): JSX.Element {
+  const list = p.board.standings?.constructors ?? []
+  return (
+    <>
+      {list.map((d) => (
+        <Place key={d.name} place={d.rank} name={d.name} team={teamColour(RaceTeams.of(d.name))} points={d.points} top={list[0]!.points} />
+      ))}
+    </>
   )
 }
 

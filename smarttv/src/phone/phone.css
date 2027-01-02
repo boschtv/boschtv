@@ -204,7 +204,11 @@ body {
 .phone-player-small [data-testid='vod-next-card'],
 .phone-player-small [data-testid='vod-notice'],
 .phone-player-small [data-testid='watching-elsewhere'],
-.phone-player-small [data-testid='live-note'] {
+.phone-player-small [data-testid='live-note'],
+.phone-player-small [data-testid='alert-toast'],
+.phone-player-small [data-testid='alert-line'],
+.phone-player-small [data-testid='reminder-card'],
+.phone-player-small [data-testid='replay-card'] {
   visibility: hidden;
 }
 

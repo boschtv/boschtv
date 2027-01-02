@@ -8,19 +8,25 @@ import type { FilmArt } from '../data/Trends'
 import { take } from '../kit/collections'
 import { useFlow } from '../kit/hooks'
 import { dp } from '../kit/stage'
+import { SportTile } from '../data/sport/SportTile'
 import { Playback } from '../player/Playback'
 import { dayTime, hm } from '../player/TimelineClock'
 import { GuideImages } from '../ui/GuideImage'
 import {
-  allSports, ChannelTile, languageName, liveTap, LocalMatches, MatchTile, matchOfIn, ProgrammeTile, repeatOfIn, scoreLine, shortcutOf, ShortcutTile, SportsFan, sportAiring, tileText, useLiveRows, useScoreShown, useTileFinished, useTileMenu,
+  allSports, ChannelTile, languageName, liveTap, LocalMatches, MatchTile, matchOfIn, ProgrammeTile, repeatOfIn, scoreLine, shortcutOf, ShortcutTile, SportsFan, sportAiring, tileButtons, tileText, useAfter, useLiveRows, useScoreShown, useTileFinished, useTileMenu,
   type LiveItem, type LiveRowData, type LiveRows,
 } from '../ui/LiveHome'
+import { startOrScore } from '../ui/AlertCard'
 import { nextLine, useFinished } from '../ui/Finished'
+import { duration } from '../ui/Format'
+import { useTint } from '../ui/HeroArt'
+import { LogoPicture, SportPicture as SportDesign } from '../ui/Popup'
+import { Ink } from '../ui/Theme'
 import { KindArt, SportArt, sportLabel, sportOf, SportScore } from '../ui/SportArt'
 import { format, t, Texts } from '../ui/Texts'
 import { Hero, HeroButton, HeroSlide, type HeroPicture } from './Hero'
 import { useNav } from './nav'
-import { Button, Edge, Empty, Icon, Loading, PageBar, Progress, Row, Scroller, Sheet, SheetLine, TabTop, useHold } from './parts'
+import { Button, clubsTone, ClubsTop, Edge, Empty, FromTv, Icon, Loading, PageBar, Progress, Row, Scroller, Sheet, SheetButtons, SheetLine, SheetSection, TabTop, toneOf, useHold } from './parts'
 import css from './Live.module.css'
 
 /**
@@ -40,7 +46,7 @@ export function LiveTab(p: { toTop: number }): JSX.Element {
   return (
     <Scroller tabs toTop={p.toTop} onScroll={(top) => setScrolled(top > 8)}>
       <LocalMatches.Provider value={sport}>
-        <TabTop title={t('tab_live')} scrolled={scrolled} />
+        <TabTop title={t('tab_live')} scrolled={scrolled} bell />
         {rows == null ? (
           <Loading />
         ) : (
@@ -110,7 +116,7 @@ function useLiveTaps(live: LiveRows): {
     // The phone's own search looks through live TV too.
     else if (tap.kind === 'search') nav.setTab('search')
     // The guide and the channel list are pages: nothing plays (the line has one stream) until a tap there.
-    else if (tap.kind !== 'stats') nav.open({ kind: tap.kind })
+    else nav.open({ kind: tap.kind })
   }
   const sheets = (
       <>
@@ -262,8 +268,7 @@ export function LiveRow(p: {
   return (
     <div className={css.row + (row.id === 'browse' ? ' ' + css.slimRow : '')} data-testid={'live-row-' + row.id}>
       <Row title={row.title}>
-        {/* The Stats page is only on the TV so far. */}
-        {row.items.filter((it) => !(it instanceof ShortcutTile && it.stats)).map((it) =>
+        {row.items.map((it) =>
           row.posters && it instanceof ProgrammeTile ? (
             <FilmPoster key={it.key} item={it} onTap={p.onTap} onHold={p.onHold} />
           ) : it instanceof ShortcutTile ? (
@@ -477,12 +482,47 @@ function TileSheet(p: {
   useEffect(() => {
     if (missing) close()
   }, [missing, close])
+  const a = menu?.airing ?? null
+  const next = useAfter(a)
+  const e = menu?.match?.event ?? null
+  const visible = useScoreShown(e)
+  const item = p.item
+  const image = item instanceof ChannelTile ? item.now?.image : item instanceof ProgrammeTile ? item.art?.backdrop ?? item.a.image : null
+  const colour = useTint(image, Ink.Bg)
   if (menu == null) return null
+  const { ch } = menu
+  const now = Date.now()
+  const { buttons, rest } = tileButtons(menu.acts)
+  const clubs = e !== null && e.home !== null && e.away !== null
   return (
-    <Sheet title={menu.title} subtitle={menu.subtitle} onClose={p.onClose}>
-      {menu.acts.map((act, i) => (
+    <Sheet
+      title={menu.title}
+      subtitle={menu.subtitle}
+      head={clubs ? <ClubsTop one={e.home!} two={e.away!} large={startOrScore(e, visible)} line={ch.name} /> : undefined}
+      picture={
+        image ? <GuidePicture url={image} wide width={780} />
+        : e !== null ? <FromTv><SportDesign kind={SportTile.kindOfEvent(e)} /></FromTv>
+        : ch.logo ? <FromTv><LogoPicture url={ch.logo} /></FromTv>
+        : null
+      }
+      progress={a !== null && a.start <= now && a.stop > now ? { value: done(a, now), label: t('min_left_short', duration(Math.ceil((a.stop - now) / 60_000) * 60)) } : null}
+      tone={clubs ? clubsTone(e.home, e.away) : image && colour !== Ink.Bg ? colour : e !== null ? toneOf(SportTile.look(SportTile.kindOfEvent(e))[0]) : null}
+      onClose={p.onClose}
+    >
+      <SheetButtons testId="menu-line" buttons={buttons.map((b) => ({ icon: b.icon, label: b.label, on: b.icon === 'Star' || b.icon === 'Notifications' || b.icon === 'Bedtime' ? b.on === true : undefined, onTap: b.onClick }))} />
+      {rest.map((act, i) => (
         <SheetLine key={act.label + '/' + i} icon={act.icon} label={act.label} detail={act.opens && act.on ? t('on') : null} on={act.switches ? act.on : null} onTap={act.run} testId="menu-line" />
       ))}
+      {next !== null ? (
+        <>
+          <SheetSection title={t('popup_after')} />
+          <div className={css.after} data-testid="after-line">
+            <span>{hm(next.start)}</span>
+            <strong>{next.title}</strong>
+            <span>{duration(Math.trunc((next.stop - next.start) / 1000))}</span>
+          </div>
+        </>
+      ) : null}
     </Sheet>
   )
 }
@@ -491,8 +531,17 @@ function TileSheet(p: {
 function VersionsSheet(p: { m: LiveSport.Match; onClose: () => void; onPick: (v: LiveSport.Version) => void }): JSX.Element {
   const { m } = p
   const now = Date.now()
+  const e = m.event
+  const visible = useScoreShown(e)
   return (
-    <Sheet title={m.event.title} subtitle={m.unsure ? t('channel_unsure_long') : m.event.leagueName} onClose={p.onClose}>
+    <Sheet
+      title={e.title}
+      subtitle={m.unsure ? t('channel_unsure_long') : e.leagueName}
+      head={e.home !== null && e.away !== null ? <ClubsTop one={e.home} two={e.away} large={startOrScore(e, visible)} line={m.unsure ? t('channel_unsure_long') : e.leagueName} /> : undefined}
+      picture={<FromTv><SportDesign kind={SportTile.kindOfEvent(e)} /></FromTv>}
+      tone={e.teams ? clubsTone(e.home, e.away) : toneOf(SportTile.look(SportTile.kindOfEvent(e))[0])}
+      onClose={p.onClose}
+    >
       {m.versions.map((v, i) => (
         <SheetLine
           key={v.channel.family + '/' + i}
