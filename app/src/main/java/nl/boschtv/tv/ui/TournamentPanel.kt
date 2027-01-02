@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -206,7 +207,13 @@ private fun SideLine(s: Side?, other: Side?, result: Boolean, big: Boolean, focu
             s.average?.let { Text(oneDecimal(it), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, modifier = Modifier.padding(end = 10.dp)) }
             s.parts.forEachIndexed { i, n ->
                 val won = n > (other?.parts?.getOrNull(i) ?: 0)
-                Text("$n", style = MaterialTheme.typography.bodyMedium, color = if (won) soft else muted, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(18.dp))
+                val color = if (won) soft else muted
+                // A set that ended in a tiebreak has its points up beside the games; both players have them, so the sets stay in line.
+                val tiebreak = s.tiebreaks.getOrNull(i)
+                Box(Modifier.width(if (tiebreak == null) 18.dp else 30.dp)) {
+                    Text("$n", style = MaterialTheme.typography.bodyMedium, color = color, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(18.dp))
+                    if (tiebreak != null) Text("$tiebreak", style = small(10), color = color, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 14.dp).offset(y = (-2).dp))
+                }
             }
             s.score?.let { Text("$it", style = MaterialTheme.typography.titleMedium, color = if (lost) muted else strong, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(26.dp)) }
         }

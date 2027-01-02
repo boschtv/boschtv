@@ -226,6 +226,8 @@ describe('TournamentTest', () => {
     expect(winners.length).toBe(1)
     const won = winners[0]!
     expect(won.score! >= 2 && won.parts.length >= 2 && won.flag !== null).toBe(true)
+    const broken = t.sessions.reduce<Bout[]>((l, it) => l.concat(it.bouts), []).filter((b) => b.sides.some((s) => s.tiebreaks.some((it) => it !== null)))
+    expect(broken.map((b) => [b.one!.tiebreaks, b.two!.tiebreaks])).toContainEqual([[null, 3], [null, 7]])
   })
 
   it('ufc', () => {

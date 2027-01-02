@@ -24,7 +24,8 @@ export class Stage extends KEnum<StageName> {
  * One of the two in a [Bout]: a darts or tennis player, a fighter. [country] is a name ("Netherlands") and [flag]
  * its picture, both null for darts. [average] is a darts player's three-dart average in this match, [record] a
  * fighter's wins, losses and draws ("19-6-0"). [score] is in sets; [parts] the legs or games in each of them.
- * [seed] is a darts player's place in the seeding, null for who has none.
+ * [seed] is a darts player's place in the seeding, null for who has none. [tiebreaks] has the points a tennis player
+ * made in the tiebreak of each of [parts], null for a set without one.
  */
 export class Side {
   constructor(
@@ -38,6 +39,7 @@ export class Side {
     readonly parts: number[] = [],
     readonly winner: boolean = false,
     readonly seed: number | null = null,
+    readonly tiebreaks: Array<number | null> = [],
   ) {}
 
   /** The surname, for where there is little room: "van Gerwen", "Oliveira". */

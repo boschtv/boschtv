@@ -223,6 +223,7 @@ class TournamentTest {
         assertEquals(Stage.FINAL, final.first.first)
         val won = final.second.single().sides.single { it.winner }
         assertTrue(won.score!! >= 2 && won.parts.size >= 2 && won.flag != null)
+        assertTrue(t.sessions.flatMap { it.bouts }.any { b -> b.one?.tiebreaks == listOf(null, 3) && b.two?.tiebreaks == listOf(null, 7) })
     }
 
     @Test fun ufc() {

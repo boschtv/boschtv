@@ -282,6 +282,8 @@ function side(p: JsonObj, st: EventState, fight: boolean): Side | null {
     played ? sets.filter((it) => it.bool('winner')).length : null,
     played ? sets.map((it) => toInt(it.double('value')!)) : [],
     p.bool('winner'),
+    null,
+    played ? sets.map((it) => it.int('tiebreak')) : [],
   )
 }
 

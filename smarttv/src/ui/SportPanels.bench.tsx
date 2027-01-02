@@ -5,7 +5,7 @@
  *
  *     #bench/line-ups      a match whose line-ups are known
  *     #bench/tournament    an evening of darts (?quarters=1: the last eight, ?night=1: a fight night of the UFC,
- *                          ?night=box: a boxing night from the guide)
+ *                          ?night=box: a boxing night from the guide, ?night=tennis)
  *     #bench/weekend       a Grand Prix with its race on
  *     #bench/clubs         the clubs and drivers to follow
  *     #bench/sport-stats   the Stats page with every sport on it (?follow=1: following PSV and Verstappen)
@@ -18,7 +18,7 @@ import type { LiveChannel } from '../data/LiveChannels'
 import { asObj } from '../core/Json'
 import { BoxingParser } from '../data/sport/BoxingParser'
 import { DartsParser } from '../data/sport/DartsParser'
-import { EspnParser } from '../data/sport/EspnParser'
+import { EspnParser, onDark } from '../data/sport/EspnParser'
 import { type Fight, UfcParser } from '../data/sport/Fight'
 import { fixture } from '../data/sport/Fixtures'
 import boxing from '../data/sport/fixtures/boxing_fury_usyk.json'
@@ -153,7 +153,7 @@ export const benches: Benches = {
     const team = (name: string, code: string, color: string, score: number) =>
       new Team(code, name, name, code.toUpperCase(), [], `https://a.espncdn.com/i/teamlogos/${league.code}/500-dark/scoreboard/${code}.png`, before ? null : score, color)
     const rugby = (id: string, name: string, code: string, color: string, score: number) =>
-      new Team(id, name, name, code, [], `https://a.espncdn.com/i/teamlogos/rugby/teams/500/${id}.png`, before ? null : score, color || null)
+      new Team(id, name, name, code, [], onDark(`https://a.espncdn.com/i/teamlogos/rugby/teams/500/${id}.png`), before ? null : score, color || null)
     const sides: { [code: string]: [Team, Team] } = {
       nba: [team('Pistons', 'det', '1d428a', 115), team('Pelicans', 'no', '0a2240', 97)],
       nfl: [team('Falcons', 'atl', 'a71930', 9), team('Buccaneers', 'tb', 'bd1c36', 26)],
@@ -179,6 +179,10 @@ export const benches: Benches = {
       const known = BoxingParser.night(asObj(boxing)!, tour)!
       const last = known.tour.sessions[0]!.bouts.slice(-1)[0]!
       sport = { night: async () => known.tour, fight: async (_: Tournament, b: Bout) => (b.id === last.id ? known.main : null) }
+    } else if (params.get('night') === 'tennis') {
+      const cup = EspnParser.tennis(fixture('tennis.json'))[0]
+      e = cup.event(cup.sessions.filter((it) => it.bouts.some((b) => b.sides.some((w) => w.tiebreaks.some((n) => n !== null))))[0].start + HOUR)!
+      sport = { night: async () => cup }
     } else if (params.get('night') === '1') {
       const night = EspnParser.ufc(fixture('ufc.json'))[0]
       e = night.event(night.sessions[0].start + HOUR)!

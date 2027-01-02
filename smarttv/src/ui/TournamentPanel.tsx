@@ -218,8 +218,9 @@ function SideLine(p: { s: Side | null; other: Side | null; result: boolean; big:
         <>
           {s.average !== null ? <span className={'text-bodySmall ' + css.average}>{oneDecimal(s.average)}</span> : null}
           {s.parts.map((n, i) => (
-            <span key={i} className={'text-bodyMedium ' + css.part} style={{ color: n > (other?.parts[i] ?? 0) ? 'var(--ink-soft)' : 'var(--ink-muted)' }}>
+            <span key={i} className={'text-bodyMedium ' + css.part + ((s.tiebreaks[i] ?? null) !== null ? ' ' + css.broken : '')} style={{ color: n > (other?.parts[i] ?? 0) ? 'var(--ink-soft)' : 'var(--ink-muted)' }}>
               {n}
+              {(s.tiebreaks[i] ?? null) !== null ? <span className={css.tiebreak}>{s.tiebreaks[i]}</span> : null}
             </span>
           ))}
           {s.score !== null ? (

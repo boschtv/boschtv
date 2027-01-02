@@ -661,7 +661,7 @@ function SideLine(p: { s: Side | null; other: Side | null; result: boolean }): J
         <>
           {s.average !== null ? <span className={css.muted}>{s.average.toFixed(1)}</span> : null}
           {s.parts.map((n, i) => (
-            <span key={i} className={css.part} style={{ opacity: n > (other?.parts[i] ?? 0) ? 1 : 0.55 }}>{n}</span>
+            <span key={i} className={css.part} style={{ opacity: n > (other?.parts[i] ?? 0) ? 1 : 0.55 }}>{n}{(s.tiebreaks[i] ?? null) !== null ? <sup className={css.tiebreak}>{s.tiebreaks[i]}</sup> : null}</span>
           ))}
           {s.score !== null ? <strong className={css.part}>{s.score}</strong> : null}
         </>

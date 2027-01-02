@@ -164,7 +164,8 @@ object EspnParser {
             record = p.list("records").firstOrNull().asObj()?.str("summary"),
             score = if (played) sets.count { it.bool("winner") } else null,
             parts = if (played) sets.map { it.double("value")!!.toInt() } else emptyList(),
-            winner = p.bool("winner"))
+            winner = p.bool("winner"),
+            tiebreaks = if (played) sets.map { it.int("tiebreak") } else emptyList())
     }
 
     /** A match summary: the numbers per side, the goals and the red cards so far. */
