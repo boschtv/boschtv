@@ -76,6 +76,55 @@ test('football: numbers that come in after the place in the league leave the ove
   expect(errors).toEqual([])
 })
 
+for (const [of, name, chance, overview, numbers, players] of [
+  ['nba', 'basketball', true, ['CHANCE TO WIN', 'Mathurin', 'BY QUARTER'], ['SHOOTING', 'Rebounds'], ['I. Joe', '1-5', '+20']],
+  ['nfl', 'American football', true, ['CHANCE TO WIN', 'Q4 · 3:27', '9 – 26'], ['YARDS', '106', '3/11', '39:10'], ['PASSING', 'RUSHING', 'RECEIVING']],
+  ['nhl', 'ice hockey', false, ['Emil Heineman', 'BY PERIOD', '2 – 4'], ['ATTACK', '0/1', '1/3'], ['SKATERS', 'GOALKEEPERS']],
+] as const)
+  test(`${name}: the overview, every number and every player`, async ({ page }) => {
+    const errors = await open(page, 'game?of=' + of, 'match-panel')
+    const panel = page.getByTestId('match-panel')
+    // The list only draws what is near: read on until it has been there.
+    const reads = async (texts: readonly string[]) => {
+      let seen = ''
+      for (let i = 0; i < 24; i++) {
+        seen += await panel.innerText()
+        if (texts.every((it) => seen.includes(it))) break
+        await press(page, 'ArrowDown')
+      }
+      for (const it of texts) expect(seen).toContain(it)
+      await press(page, 'ArrowUp', 24)
+      await page.waitForTimeout(450)
+      expect(await trackY(page)).toBe(0)
+    }
+    expect(await focusedText(page)).toBe('Overview')
+    expect((await panel.innerText()).includes('CHANCE TO WIN')).toBe(chance)
+    await page.screenshot({ path: SHOTS + `game-${of}.png` })
+    await reads(overview)
+    await press(page, 'ArrowRight')
+    expect(await focusedText(page)).toBe('Numbers')
+    await page.waitForTimeout(450)
+    await page.screenshot({ path: SHOTS + `game-${of}-numbers.png` })
+    await reads(numbers)
+    await press(page, 'ArrowRight')
+    expect(await focusedText(page)).toBe('Players')
+    await page.waitForTimeout(450)
+    await page.screenshot({ path: SHOTS + `game-${of}-players.png` })
+    await reads(players)
+    expect(errors).toEqual([])
+  })
+
+test('basketball: a game that still has to begin tells no more than the season so far', async ({ page }) => {
+  const errors = await open(page, 'game?of=nba&before=1', 'match-panel')
+  const panel = page.getByTestId('match-panel')
+  await expect(panel).toContainText('20 – 13')
+  await expect(panel).not.toContainText('CHANCE TO WIN')
+  await expect(panel.getByText('Numbers', { exact: true })).toHaveCount(0)
+  await expect(panel.getByText('Players', { exact: true })).toHaveCount(0)
+  await page.screenshot({ path: SHOTS + 'game-before.png' })
+  expect(errors).toEqual([])
+})
+
 test('line-ups: one side at a time, Left and Right change sides, Down reads on', async ({ page }) => {
   const errors = await open(page, 'line-ups', 'match-panel')
   await press(page, 'ArrowRight')
@@ -206,10 +255,30 @@ test('clubs: a club is followed, and its alerts stay off until they are switched
   await page.screenshot({ path: SHOTS + 'clubs-sports.png' })
   await press(page, 'Escape')
   expect(await focusedText(page)).toContain('Football, Darts')
-  // Then Formula 1, with its drivers; the football competitions follow.
+  // Then the sports, each with its own competitions; the only one a sport has is named, and opens at once.
+  await press(page, 'ArrowDown')
+  expect(await focusedText(page)).toContain('Football')
+  await expect(panel).not.toContainText('Eredivisie')
   await press(page, 'ArrowDown')
   expect(await focusedText(page)).toContain('Formula 1')
-  await press(page, 'ArrowDown')
+  await press(page, 'Enter')
+  await expect(page.getByText('The whole competition')).toBeVisible()
+  await press(page, 'Escape')
+  expect(await focusedText(page)).toContain('Formula 1')
+  await press(page, 'ArrowUp')
+  await press(page, 'Enter')
+  await expect(page.getByTestId('clubs-in')).toBeVisible()
+  await expect(page.getByTestId('clubs-in')).not.toContainText('NBA')
+  expect(await focusedText(page)).toContain('Eredivisie')
+  await page.screenshot({ path: SHOTS + 'clubs-football.png' })
+  // Back from a competition returns to its line.
+  await press(page, 'ArrowDown', 2)
+  const cup = await focusedText(page)
+  await press(page, 'Enter')
+  await expect(page.getByText('The whole competition')).toBeVisible()
+  await press(page, 'Escape')
+  expect(await focusedText(page)).toBe(cup)
+  await press(page, 'ArrowUp', 2)
   await press(page, 'Enter')
   await expect(page.getByText('FC Den Bosch')).toBeVisible()
   // The whole competition comes before its clubs.
@@ -219,6 +288,8 @@ test('clubs: a club is followed, and its alerts stay off until they are switched
   await press(page, 'Enter')
   await page.waitForTimeout(300)
   await page.screenshot({ path: SHOTS + 'clubs-pick.png' })
+  await press(page, 'Escape')
+  expect(await focusedText(page)).toContain('Eredivisie')
   await press(page, 'Escape')
   await expect(panel).toContainText('FC Den Bosch')
   await expect(panel).not.toContainText('Alerts on')

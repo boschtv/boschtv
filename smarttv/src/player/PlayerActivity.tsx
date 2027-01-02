@@ -50,7 +50,7 @@ import { DP } from '../kit/stage'
 import { AlertToast, ReminderCard, ReplayCard, alertKey, reminderKey } from '../ui/Alerts'
 import { ChoiceRow, IconAction, MainButton, PanelHeader, PanelSection, PanelTabs, Pill, TabFocus, floatingPanel, floatingPanelFocus, sized, Art } from '../ui/components/Basics'
 import { TitleOrLogo } from '../ui/HeroArt'
-import { SymIcon } from '../ui/Sym'
+import { SymIcon, type Sym } from '../ui/Sym'
 import { t, Texts, versionLabel, versionNames, type StringKey } from '../ui/Texts'
 import { TIME_UNSET, language as trackLanguage, maybeRefused, type Cue, type Engine, type PlaybackState, type PlayerError, type Tracks, type VideoFormat } from './engine/Engine'
 import { VideoSurface } from './engine/VideoSurface'
@@ -2968,7 +2968,7 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element | null {
   lines.forEach((l) => (longest = Math.max(longest, l.reduce((sum, it) => sum + lineHeight(it), 0))))
   return (
     <FocusGroup className={css.panelHolder} focus={floatingPanelFocus} data-testid="vod-tracks">
-      <div className={floatingPanel + ' ' + css.panel + ' ' + css.panelColumn} style={{ width: 360 * DP + 'px', minHeight: Math.min(36 + 54 + longest, PANEL_MAX) * DP + 'px' }}>
+      <div className={floatingPanel + ' ' + css.panel + ' ' + css.panelColumn} style={{ width: 360 * DP + 'px', minHeight: Math.min(36 + 60 + longest, PANEL_MAX) * DP + 'px' }}>
         {online ? (
           <OnlineLines ui={ui} />
         ) : (
@@ -2989,6 +2989,8 @@ function TrackPanel(p: { ui: VodUi }): JSX.Element | null {
   )
 }
 
+const TAB_ICONS: { readonly [k in TrackTab]: Sym } = { audio: 'Audio', subtitles: 'Subtitles', version: 'Hd' }
+
 function TrackTabs(p: { ui: VodUi; tabs: Array<{ id: TrackTab; value: string }>; tab: TrackTab; rows: PanelLine[]; back: boolean; onTab: (it: TrackTab) => void }): JSX.Element {
   const { tabs, tab, rows } = p
   const focus = useConst(() => new TabFocus(3))
@@ -3004,7 +3006,7 @@ function TrackTabs(p: { ui: VodUi; tabs: Array<{ id: TrackTab; value: string }>;
     <>
       {tabs.length > 1 ? (
         <PanelTabs
-          tabs={tabs.map((it) => ({ title: t(it.id), value: it.value }))}
+          tabs={tabs.map((it) => ({ title: t(it.id), value: it.value, icon: TAB_ICONS[it.id] }))}
           open={open}
           onClick={() => lead.requestFocus()}
           focus={focus}
@@ -3039,6 +3041,7 @@ function TrackTabs(p: { ui: VodUi; tabs: Array<{ id: TrackTab; value: string }>;
 function PanelLines(p: { ui: VodUi; rows: PanelLine[]; at: number; lead: FocusRequester; below: boolean; side: (step: number) => void }): JSX.Element {
   const { lead, at } = p
   const box = useRef<HTMLDivElement | null>(null)
+  const tickRoom = p.rows.some((o) => o.on === true) && p.rows.some((o) => (o.badges ?? []).length > 0)
   // A long list starts with the one that is on in sight.
   useLayoutEffect(() => {
     const lines = box.current
@@ -3078,6 +3081,7 @@ function PanelLines(p: { ui: VodUi; rows: PanelLine[]; at: number; lead: FocusRe
                 detail={o.detail}
                 badges={o.badges}
                 opens={o.opens}
+                tickRoom={tickRoom}
               />
             ),
           )}

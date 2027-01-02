@@ -78,6 +78,13 @@ class Espn(http: OkHttpClient) {
         cached("$SITE/soccer/${event.league}/summary?event=${event.id}", { ttl }) { EspnParser.summary(it) }
     }
 
+    /** The numbers of a basketball, American football or ice hockey game; null for another sport or when ESPN has none. */
+    suspend fun game(event: SportEvent): GameStats? = withContext(Dispatchers.IO) {
+        val league = Leagues.of(event.league)?.takeIf { Game.has(it.kind) } ?: return@withContext null
+        val ttl = if (event.state == EventState.LIVE) LIVE else 30 * MINUTE
+        cached("$SITE/${path(league)}/summary?event=${event.id}", { ttl }) { Game.read(it, league.kind) }
+    }
+
     /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */
     suspend fun teams(league: League): List<Team> = withContext(Dispatchers.IO) {
         cached("$SITE/${path(league)}/teams?limit=200", { 24 * HOUR }) { EspnParser.teams(it).ifEmpty { null } }.orEmpty()

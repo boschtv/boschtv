@@ -35,12 +35,12 @@ const names = (b: Bout): string[] => b.sides.map((it) => it.name)
  * averages. Another match, from the draw or a list, takes its place there. From the tile ([channels]) the first tab
  * has the channels it is on. Results always show here, also with the scores hidden: who opens it wants to see them.
  */
-export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; session: Session | null; channels: boolean; onPick?: (version: LiveSport.Version) => void }): JSX.Element {
+export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; session: Session | null; channels: boolean; players?: string[]; onPick?: (version: LiveSport.Version) => void }): JSX.Element {
   const c = useContainer()
   const { match, tour, session } = p
   const versions = p.channels ? match.versions : []
   // The match picked by who play it: read again every minute, it is another object each time.
-  const [picked, setPicked] = useState<string[] | null>(null)
+  const [picked, setPicked] = useState<string[] | null>(p.players ?? null)
   const all = tour.bracket.slice()
   tour.sessions.forEach((it) => all.push(...it.bouts))
   const bout = (picked !== null ? all.find((b) => sameTwo(names(b), picked)) : undefined) ?? tour.opening(session)
@@ -213,7 +213,7 @@ function MatchHeader(p: { tour: Tournament; b: Bout; result: boolean; faces: Rea
   } else if (b.state === EventState.PRE && b.start > 0) below.push(b.id.indexOf('draw.') === 0 ? dayOf(b.start) : startText(tour, b, true))
   else if (b.state === EventState.DONE && !result) below.push(t('race_done'))
   return (
-    <div className={css.header}>
+    <div data-testid="darts-match-header" className={css.header}>
       <HeaderSide s={one} face={faces.get(one.name)} right={false} lost={result && two.winner} tour={tour} />
       <HeaderSide s={two} face={faces.get(two.name)} right lost={result && one.winner} tour={tour} />
       <VersusMiddle

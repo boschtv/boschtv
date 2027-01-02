@@ -378,7 +378,7 @@ export class LiveActivity extends Activity<LiveIntent> {
         ? null
         : new BreakQueue(
             list,
-            q?.halfTime ?? match !== null,
+            q?.halfTime ?? match?.event.sport === Sport.SOCCER,
             q?.until ?? now?.stop ?? Date.now() + 45 * 60_000,
             false,
             q?.show ?? now?.title ?? '',
@@ -1187,7 +1187,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         a.camerasSaid = true
         a.note(new LiveNote(t('cameras'), t('cameras_note'), () => a.open(LivePanel.CAMERAS)))
       }
-      ui.match.value = m !== null && m.event.sport === Sport.SOCCER && m.event.state !== EventState.PRE ? m : null
+      ui.match.value = m !== null && LiveSport.hasStats(m.event) && m.event.state !== EventState.PRE ? m : null
       c.alerts.watching(s.replay.value === null ? ui.match.value?.event ?? null : null, s.current.value)
       if (ui.cameras.value === null && racing === null) ui.race.value = null
       else {
@@ -1302,7 +1302,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   }, [queue?.moments, match?.event.clock])
 
   const right = RIGHT_PANELS.indexOf(panel) >= 0
-  const breakLabel = match?.event.secondHalf === true ? t('at_full_time') : match !== null ? t('at_half_time') : t('at_show_end')
+  const breakLabel = match?.event.secondHalf === true ? t('at_full_time') : match?.event.sport === Sport.SOCCER ? t('at_half_time') : t('at_show_end')
 
   return (
     <div
@@ -1831,6 +1831,7 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
             }}
             focus={req(o.selected || (i === 0 && !audio.some((it) => it.selected)))}
             badges={o.badges}
+            tickRoom={audio.some((it) => it.selected)}
           />,
         ),
       )
@@ -1985,7 +1986,7 @@ function Banner(p: { ch: LiveChannel; s: LiveState; repeatAt: number | null; rac
   const spot = camera !== null && race !== null ? race.spot(camera.driver) : null
   // A match on this channel: the score, from ESPN.
   const match = useProduce<LiveSport.Match | null>(null, () => orNull(() => c.sport.onChannel(ch.family)), [ch.family])
-  const m = match !== null && match.event.sport === Sport.SOCCER && match.event.state !== EventState.PRE ? match : null
+  const m = match !== null && LiveSport.hasStats(match.event) && match.event.state !== EventState.PRE ? match : null
   const now = programmes[0]
   const next = programmes[1]
   let line: ReactNode = null

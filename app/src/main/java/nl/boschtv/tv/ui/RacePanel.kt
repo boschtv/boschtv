@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,12 +30,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -63,6 +66,7 @@ import nl.boschtv.tv.data.sport.Follows
 import nl.boschtv.tv.data.sport.RaceBoard
 import nl.boschtv.tv.data.sport.RaceFinish
 import nl.boschtv.tv.data.sport.SportEvent
+import nl.boschtv.tv.data.sport.Standing
 import nl.boschtv.tv.player.LiveBadge
 import nl.boschtv.tv.player.dayTime
 
@@ -81,21 +85,15 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val teams = remember(drivers, board) { drivers.mapNotNull { d -> board.spot(d.camera.driver)?.let { it.name to d.camera.team } }.toMap() }
-    // The results give the surname alone; the photo is found by the full name.
-    fun full(name: String) = board.spot(name)?.name ?: name
     fun colour(name: String) = (teams[board.spot(name)?.name] ?: board.team(name))?.let { Color(it.colour) } ?: Ink.Muted
-    val e = board.shown
-    val order = e?.f1?.order.orEmpty()
     // Once a race is over: every gap to the winner, or to the car ahead.
     var interval by remember { mutableStateOf(false) }
-    val timed = order.getOrNull(1)?.let { board.interval(it.name) } != null
-    @Composable
-    fun said(name: String) = (if (interval) board.interval(name) else null) ?: behind(board.finish(name))
+    val timed = timed(board)
     LazyColumn(
         Modifier.floatingPanel(460.dp).focusRequester(focus).focusable()
             // Nothing to select here: Up and Down scroll, so all of it can be read, and OK switches the gaps.
             .onPreviewKeyEvent { k ->
-                if (timed && (k.key == Key.DirectionCenter || k.key == Key.Enter || k.key == Key.NumPadEnter)) {
+                if (timed && isOk(k)) {
                     if (k.type == KeyEventType.KeyDown && k.nativeKeyEvent.repeatCount == 0) interval = !interval
                     return@onPreviewKeyEvent true
                 }
@@ -106,61 +104,94 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
         state = list,
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        if (e != null) item { RaceHeader(e) }
-        // Second, first, third: as they stand on the steps.
-        if (order.size >= 3) item {
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                for (i in listOf(1, 0, 2)) PodiumStep(i + 1, order[i].name, colour(order[i].name), said(order[i].name), when (i) { 0 -> 58.dp; 1 -> 44.dp; else -> 34.dp }, Modifier.weight(1f))
-            }
-        }
-        val fastest = board.fastest
-        val climber = board.climber
-        if (fastest != null || climber != null) item {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (fastest != null) Highlight(stringResource(R.string.race_fastest), full(fastest.name), fastest.lap.orEmpty(), colour(fastest.name), Modifier.weight(1f))
-                if (climber != null) Highlight(stringResource(R.string.race_climber), full(climber.first.name), "+${climber.second}", colour(climber.first.name), Modifier.weight(1f))
-            }
-        }
-        val rest = order.drop(if (order.size >= 3) 3 else 0)
-        if (rest.isNotEmpty()) {
-            item {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    PanelSection(stringResource(if (e?.state == EventState.LIVE) R.string.race_order else R.string.race_result), Modifier.weight(1f))
-                    if (timed) GapSwitch(interval) { interval = it }
-                }
-            }
-            // Down the left column, then down the right one.
-            val half = (rest.size + 1) / 2
-            for (row in 0 until half) item {
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    for (d in listOf(rest[row], rest.getOrNull(row + half))) if (d == null) Spacer(Modifier.weight(1f)) else
-                        TableLine(d.position, colour(d.name), d.name.substringAfterLast(' '), null, Modifier.weight(1f), said = said(d.name), driver = d.name)
-                }
-            }
-        }
-        if (board.weekend.size > 1) {
-            item { PanelSection(stringResource(R.string.race_weekend)) }
-            for (s in board.weekend.sortedBy { it.start }) item {
-                Row(Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.f1?.name ?: s.title, style = MaterialTheme.typography.bodyMedium, color = if (s.id == e?.id) Ink.Text else Ink.Soft, modifier = Modifier.weight(1f), maxLines = 1)
-                    val winner = s.f1?.order?.firstOrNull()?.takeIf { s.state == EventState.DONE }
-                    Text(winner?.shortName ?: if (s.state == EventState.LIVE) stringResource(R.string.live_badge) else dayTime(s.start),
-                        style = MaterialTheme.typography.bodyMedium, color = if (winner != null) Ink.Text else Ink.Muted, maxLines = 1)
-                }
-            }
-        }
+        raceLines(board, ::colour, interval) { interval = it }
         board.standings?.drivers?.takeIf { it.isNotEmpty() }?.let { all ->
             item { PanelSection(stringResource(R.string.championship_drivers)) }
-            val top = all.first().points
-            for (d in all.take(10)) item { TableLine(d.rank, colour(d.name), d.name, d.points, Modifier.fillMaxWidth(), top, board.wins(d.name).takeIf { it > 0 }?.let { pluralStringResource(R.plurals.n_wins, it, it) }, driver = d.name) }
+            driverLines(board, all.take(10), ::colour)
         }
         board.standings?.constructors?.takeIf { it.isNotEmpty() }?.let { all ->
             item { PanelSection(stringResource(R.string.championship_teams)) }
-            val top = all.first().points
-            for (t in all) item { TableLine(t.rank, RaceTeam.of(t.name)?.let { Color(it.colour) } ?: Ink.Muted, t.name, t.points, Modifier.fillMaxWidth(), top) }
+            teamLines(all)
         }
-        item { Text(stringResource(R.string.stats_source) + if (board.fastest != null) " · f1api.dev" else "", style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(start = 14.dp, top = 14.dp)) }
+        item { RaceSource(board) }
     }
+}
+
+internal fun isOk(k: KeyEvent) = k.key == Key.DirectionCenter || k.key == Key.Enter || k.key == Key.NumPadEnter
+
+/** Whether the gaps of a race are known: from the winner, and from the car ahead. */
+internal fun timed(board: RaceBoard) = board.shown?.f1?.order?.getOrNull(1)?.let { board.interval(it.name) } != null
+
+/** The session: the podium, what stood out, the order behind it and the weekend around it. */
+internal fun LazyListScope.raceLines(board: RaceBoard, colour: (String) -> Color, interval: Boolean, onInterval: (Boolean) -> Unit) {
+    val e = board.shown
+    val order = e?.f1?.order.orEmpty()
+    val timed = timed(board)
+    // The results give the surname alone; the photo is found by the full name.
+    fun full(name: String) = board.spot(name)?.name ?: name
+    @Composable
+    fun said(name: String) = (if (interval) board.interval(name) else null) ?: behind(board.finish(name))
+    if (e != null) item { RaceHeader(e) }
+    // Second, first, third: as they stand on the steps.
+    if (order.size >= 3) item {
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            for (i in listOf(1, 0, 2)) PodiumStep(i + 1, order[i].name, colour(order[i].name), said(order[i].name), when (i) { 0 -> 58.dp; 1 -> 44.dp; else -> 34.dp }, Modifier.weight(1f))
+        }
+    }
+    val fastest = board.fastest
+    val climber = board.climber
+    if (fastest != null || climber != null) item {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (fastest != null) Highlight(stringResource(R.string.race_fastest), full(fastest.name), fastest.lap.orEmpty(), colour(fastest.name), Modifier.weight(1f))
+            if (climber != null) Highlight(stringResource(R.string.race_climber), full(climber.first.name), "+${climber.second}", colour(climber.first.name), Modifier.weight(1f))
+        }
+    }
+    val rest = order.drop(if (order.size >= 3) 3 else 0)
+    if (rest.isNotEmpty()) {
+        item {
+            Row(verticalAlignment = Alignment.Bottom) {
+                PanelSection(stringResource(if (e?.state == EventState.LIVE) R.string.race_order else R.string.race_result), Modifier.weight(1f))
+                if (timed) GapSwitch(interval, onInterval)
+            }
+        }
+        // Down the left column, then down the right one.
+        val half = (rest.size + 1) / 2
+        for (row in 0 until half) item {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                for (d in listOf(rest[row], rest.getOrNull(row + half))) if (d == null) Spacer(Modifier.weight(1f)) else
+                    TableLine(d.position, colour(d.name), d.name.substringAfterLast(' '), null, Modifier.weight(1f), said = said(d.name), driver = d.name)
+            }
+        }
+    }
+    if (board.weekend.size > 1) {
+        item { PanelSection(stringResource(R.string.race_weekend)) }
+        for (s in board.weekend.sortedBy { it.start }) item {
+            Row(Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(s.f1?.name ?: s.title, style = MaterialTheme.typography.bodyMedium, color = if (s.id == e?.id) Ink.Text else Ink.Soft, modifier = Modifier.weight(1f), maxLines = 1)
+                val winner = s.f1?.order?.firstOrNull()?.takeIf { s.state == EventState.DONE }
+                Text(winner?.shortName ?: if (s.state == EventState.LIVE) stringResource(R.string.live_badge) else dayTime(s.start),
+                    style = MaterialTheme.typography.bodyMedium, color = if (winner != null) Ink.Text else Ink.Muted, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** The championship of the [drivers]. */
+internal fun LazyListScope.driverLines(board: RaceBoard, drivers: List<Standing>, colour: (String) -> Color) {
+    for (d in drivers) item {
+        TableLine(d.rank, colour(d.name), d.name, d.points, Modifier.fillMaxWidth(), drivers.first().points,
+            board.wins(d.name).takeIf { it > 0 }?.let { pluralStringResource(R.plurals.n_wins, it, it) }, driver = d.name)
+    }
+}
+
+/** The championship of the [teams]. */
+internal fun LazyListScope.teamLines(teams: List<Standing>) {
+    for (t in teams) item { TableLine(t.rank, RaceTeam.of(t.name)?.let { Color(it.colour) } ?: Ink.Muted, t.name, t.points, Modifier.fillMaxWidth(), teams.first().points) }
+}
+
+@Composable
+internal fun RaceSource(board: RaceBoard) {
+    Text(stringResource(R.string.stats_source) + if (board.fastest != null) " · f1api.dev" else "", style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(start = 14.dp, top = 14.dp))
 }
 
 /** The session and the Grand Prix, with the circuit drawn beside it. */

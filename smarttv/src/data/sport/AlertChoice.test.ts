@@ -16,6 +16,9 @@ describe('AlertChoice (as AlertChoiceTest.kt)', () => {
     expect([goal, Change.FullTime, new Change.Finished(null), red].map((c) => few.tells(c))).toEqual([false, false, false, true])
     // The second half of a match you left comes whatever was chosen.
     expect(new AlertChoice([]).tells(Change.Resumed)).toBe(true)
+    // The reminder before the start only when asked for, whichever sport.
+    expect(new AlertChoice().tells(Change.Soon)).toBe(false)
+    expect(new AlertChoice().with('BEFORE', true).tells(Change.Soon)).toBe(true)
     expect(few.with('GOALS', true).with('END', true)).toEqual(new AlertChoice())
   })
 
@@ -26,12 +29,13 @@ describe('AlertChoice (as AlertChoiceTest.kt)', () => {
     expect(AlertChoice.parseAll('e:1\tnonsense\n\t\ne:2\tsg:BANNER:1').size).toBe(0)
     // The same text as the Google TV app writes: a phone and a TV may share it one day.
     expect(new AlertChoice().code()).toBe('sgrhe:CARD:1')
+    expect(new AlertChoice().with('BEFORE', true).code()).toBe('bsgrhe:CARD:1')
   })
 
   it('offers only what a sport has', () => {
-    expect(AlertChoice.offered(SportKind.FOOTBALL).length).toBe(5)
-    expect(AlertChoice.offered(null).length).toBe(5)
-    expect(AlertChoice.offered(SportKind.BASKETBALL)).toEqual(['START', 'END'])
+    expect(AlertChoice.offered(SportKind.FOOTBALL).length).toBe(6)
+    expect(AlertChoice.offered(null).length).toBe(6)
+    expect(AlertChoice.offered(SportKind.BASKETBALL)).toEqual(['BEFORE', 'START', 'END'])
     // Only goals the last time: a basketball match would say nothing at all.
     const goals = new AlertChoice(['GOALS'], 'LINE')
     expect(goals.fitting(SportKind.BASKETBALL)).toEqual(new AlertChoice(undefined, 'LINE'))

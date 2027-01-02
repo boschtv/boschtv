@@ -44,9 +44,9 @@ export function alertText(a: MatchAlerts.Alert): [string, string] {
   const score = a.score ? scoreLine(e) : e.title
   const where = a.sure ? (a.channel?.name ?? null) : null
   const c = a.change
-  if (c === MatchAlerts.Change.KickOff) {
+  if (c === MatchAlerts.Change.Soon || c === MatchAlerts.Change.KickOff) {
     return [
-      t(e.f1 !== null ? 'alert_started' : 'alert_kickoff') + ' · ' + e.title,
+      (c === MatchAlerts.Change.Soon ? t('reminder_now', hm(e.start)) : t(e.f1 !== null ? 'alert_started' : 'alert_kickoff')) + ' · ' + e.title,
       joinNotNull([e.leagueName.trim() === '' ? null : e.leagueName, where]),
     ]
   }

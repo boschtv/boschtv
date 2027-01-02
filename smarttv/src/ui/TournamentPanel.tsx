@@ -27,7 +27,7 @@ import css from './TournamentPanel.module.css'
  * now and next, and the results, averages and rounds. What is over stays hidden until you ask for it: you may
  * still want to watch it.
  */
-export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; onPick?: (version: LiveSport.Version) => void }): JSX.Element | null {
+export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; players?: string[]; onPick?: (version: LiveSport.Version) => void }): JSX.Element | null {
   const c = useContainer()
   const [match, setMatch] = useState(p.m)
   useLaunched(async (s) => {
@@ -52,7 +52,7 @@ export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; onPi
   const now = Date.now()
   const versions = p.channels ? match.versions : []
   const session = tour.sessions.find((it) => it.start === e.start) ?? tour.session(now)
-  if (tour.kind === SportKind.DARTS) return <DartsPanel match={match} tour={tour} session={session} channels={p.channels} onPick={p.onPick} />
+  if (tour.kind === SportKind.DARTS) return <DartsPanel match={match} tour={tour} session={session} channels={p.channels} players={p.players} onPick={p.onPick} />
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
   const add: Add = (key, size, node) => items.push({ key, size, node })
   const main = session?.bouts[session.bouts.length - 1]

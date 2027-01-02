@@ -10,10 +10,11 @@ import { useConst, useFlow, useLaunched, useProduce, useScope } from '../kit/hoo
 import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { LazyColumn } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
+import { StatsLeagues } from '../data/sport/StatsLeagues'
 import { Scores } from '../data/sport/Scores'
 import { alertChoiceLines } from './AlertPanel'
 import { DriverDot } from './Cameras'
-import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
+import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection, solidPanel } from './components/Basics'
 import { useContainer } from './Components'
 import { Crest, LeagueLogo } from './Moments'
 import { PanelOver } from './Notifications'
@@ -21,8 +22,8 @@ import { signOf } from './SportArt'
 import { t } from './Texts'
 import css from './ClubsPanel.module.css'
 
-/** Where the panel is: what you follow, the sports, one of those, or a competition to choose from. */
-type ClubsPage = { page: 'mine' } | { page: 'sports' } | { page: 'one'; key: string } | { page: 'of'; league: League }
+/** Where the panel is: what you follow, the sports to show, one you follow, a sport's competitions, or a competition to choose from. */
+type ClubsPage = { page: 'mine' } | { page: 'sports' } | { page: 'one'; key: string } | { page: 'in'; kind: SportKind } | { page: 'of'; league: League }
 
 /** One to choose: a club, or a driver. */
 interface Choice {
@@ -33,8 +34,8 @@ interface Choice {
 
 /**
  * Your sports, clubs and drivers. The sports you want to see first are one line on top; then who you follow, each
- * with its own switch for alerts (off until you put it on); below it the competitions, to follow whole or to pick
- * a club from.
+ * with its own switch for alerts (off until you put it on); below it the sports with clubs to follow. A sport opens
+ * its competitions (the only one it has at once), to follow whole or to pick a club from.
  */
 export function ClubsPanel(p: { onDone: () => void }): JSX.Element {
   const c = useContainer()
@@ -42,24 +43,39 @@ export function ClubsPanel(p: { onDone: () => void }): JSX.Element {
   const [page, setPage] = useState<ClubsPage>({ page: 'mine' })
   /** The line that opened the page you come back from. */
   const [from, setFrom] = useState<string | null>(null)
+  const [league, setLeague] = useState<string | null>(null)
+  const back = () => {
+    if (page.page === 'mine') p.onDone()
+    else setPage(page.page === 'of' && StatsLeagues.of(page.league.kind).length > 1 ? { page: 'in', kind: page.league.kind } : { page: 'mine' })
+  }
   const followed = page.page === 'one' ? mine.find((it) => it.key === page.key) : undefined
   const gone = page.page === 'one' && followed === undefined
   useEffect(() => {
     if (gone) setPage({ page: 'mine' })
   }, [gone])
   return (
-    <PanelOver onDone={() => (page.page === 'mine' ? p.onDone() : setPage({ page: 'mine' }))}>
+    <PanelOver onDone={back}>
       {page.page === 'mine' ? (
         <Mine
           follows={mine}
           from={from}
           onPage={(key, to) => {
             setFrom(key)
+            setLeague(null)
             setPage(to)
           }}
         />
       ) : page.page === 'sports' ? (
         <Sports follows={mine} />
+      ) : page.page === 'in' ? (
+        <Competitions
+          kind={page.kind}
+          from={league}
+          onPick={(it) => {
+            setLeague(it.code)
+            setPage({ page: 'of', league: it })
+          }}
+        />
       ) : page.page === 'of' ? (
         <Pick key={page.league.code} league={page.league} mine={mine} onWhole={() => setPage({ page: 'one', key: Follows.leagueKey(page.league) })} />
       ) : followed !== undefined ? (
@@ -78,7 +94,7 @@ interface Item {
 function Panel(p: { items: Item[]; state?: LazyListState; testId: string }): JSX.Element {
   const { items } = p
   return (
-    <FocusGroup className={floatingPanel + ' ' + css.panel} focus={floatingPanelFocus} data-testid={p.testId}>
+    <FocusGroup className={floatingPanel + ' ' + solidPanel + ' ' + css.panel} focus={floatingPanelFocus} data-testid={p.testId}>
       <LazyColumn
         state={p.state}
         count={items.length}
@@ -100,7 +116,7 @@ function Mine(p: { follows: Follow[]; from: string | null; onPage: (key: string,
   const chosen = Follows.sports(follows)
   const sports = SPORTS.filter((it) => chosen.has(it)).map((it) => t(nameOf(it)))
   const first = useFocusRequester()
-  const keys = [SPORTS_LINE].concat(mine.map((it) => it.key)).concat(Leagues.toFollow.map((it) => it.code))
+  const keys = [SPORTS_LINE].concat(mine.map((it) => it.key)).concat(FOLLOWED_IN.map((it) => it.name))
   const start = from !== null && keys.indexOf(from) >= 0 ? from : keys[0]
   const list = useConst(() => new LazyListState())
   useLaunched(async (s) => {
@@ -147,23 +163,48 @@ function Mine(p: { follows: Follow[]; from: string | null; onPage: (key: string,
     })
   }
   items.push({ key: 'choose', size: 20, node: <PanelSection text={t('clubs_choose')} /> })
-  for (const l of Leagues.toFollow) {
+  for (const k of FOLLOWED_IN) {
+    const leagues = StatsLeagues.of(k)
+    const only = leagues.length === 1 ? leagues[0]! : null
     items.push({
-      key: l.code,
+      key: k.name,
       size: 42,
       node: (
         <ChoiceRow
-          text={l.name}
+          text={t(nameOf(k))}
           selected={false}
-          onClick={() => p.onPage(l.code, { page: 'of', league: l })}
-          focus={l.code === start ? { requester: first } : undefined}
-          leading={<LeagueLogo league={l} />}
+          onClick={() => p.onPage(k.name, only !== null ? { page: 'of', league: only } : { page: 'in', kind: k })}
+          focus={k.name === start ? { requester: first } : undefined}
+          icon={signOf(k)}
           opens
+          value={only?.name}
         />
       ),
     })
   }
   return <Panel items={items} state={list} testId="clubs-panel" />
+}
+
+/** The competitions of one sport; [from] is the one you come back from. */
+function Competitions(p: { kind: SportKind; from: string | null; onPick: (league: League) => void }): JSX.Element {
+  const first = useFocusRequester()
+  const leagues = StatsLeagues.of(p.kind)
+  const at = Math.max(leagues.findIndex((it) => it.code === p.from), 0)
+  const list = useConst(() => new LazyListState())
+  useLaunched(async (s) => {
+    if (at + 1 > 8) void list.scrollToItem(at - 2)
+    await s.delay(80)
+    first.requestFocus()
+  }, [])
+  const items: Item[] = [{ key: 'title', size: 46, node: <div className="text-headlineMedium" style={{ color: 'var(--ink-text)' }}>{t(nameOf(p.kind))}</div> }]
+  leagues.forEach((l, i) =>
+    items.push({
+      key: l.code,
+      size: 42,
+      node: <ChoiceRow text={l.name} selected={false} onClick={() => p.onPick(l)} focus={i === at ? { requester: first } : undefined} leading={<LeagueLogo league={l} />} opens />,
+    }),
+  )
+  return <Panel items={items} state={list} testId="clubs-in" />
 }
 
 /** The sports to put first; none chosen is all of them alike. */
@@ -201,6 +242,9 @@ const SPORTS_LINE = 'sports'
 
 /** The sports to choose from, the most watched first. */
 export const SPORTS = SportKind.entries.filter((it) => it !== SportKind.OTHER)
+
+/** The sports with competitions to follow. */
+export const FOLLOWED_IN = SPORTS.filter((it) => StatsLeagues.of(it).length > 0)
 
 export function nameOf(k: SportKind): Parameters<typeof t>[0] {
   switch (k) {

@@ -1685,7 +1685,9 @@ const LiveRow = memo(function LiveRow(p: {
   }, [restoreKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // Kotlin: focusRestorer(inner).focusGroup() on the LazyRow. Coming into the row always lands on its first
   // tile, as on Android (kit: focusRestorerAroundList).
-  const focus = useMemo<FocusProps>(() => focusRestorerAroundList(inner), [inner])
+  // Back from a panel: straight to the tile it was opened from, not by way of the first.
+  const entry = restoreKey != null ? p.restore : inner
+  const focus = useMemo<FocusProps>(() => focusRestorerAroundList(entry), [entry])
   const n = row.items.length
   // Nothing under the slim buttons: the row's own space is inside the list, which cuts off what sticks out (the ring).
   const slim = row.id === 'browse'
@@ -2170,7 +2172,7 @@ export function useTileMenu(item: LiveItem, favorites: ReadonlySet<string>, to: 
     if (match == null) acts.push(new Act(t('follow'), 'Star', c.liveLibrary.isFollowed(saved, aa.title), bg(() => c.liveLibrary.toggleFollow(aa))))
   }
   const stats = to.stats
-  if (stats && match != null && match.event.sport === Sport.SOCCER) {
+  if (stats && match != null && LiveSport.hasStats(match.event)) {
     const found = match
     acts.push(new Act(t('match_stats'), 'Leaderboard', false, go(() => stats(found))))
   }

@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
@@ -174,7 +175,10 @@ internal fun TickChip(text: String, on: Boolean, onClick: () -> Unit, modifier: 
     }
 }
 
-/** Where an alert shows, as little screens to choose from: a card, a small line, or only the bell. */
+/**
+ * Where an alert shows, as little screens to choose from: a card, a small line, or only the bell. The chosen one
+ * has the blue of the chosen chips and a tick, the others step back; only the one the remote is on has an outline.
+ */
 @Composable
 internal fun LookScreens(chosen: AlertLook, left: Color, right: Color, onPick: (AlertLook) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -186,12 +190,13 @@ internal fun LookScreens(chosen: AlertLook, left: Color, right: Color, onPick: (
                 Surface(
                     onClick = { onPick(l) },
                     modifier = Modifier.fillMaxWidth().height(56.dp).onFocusChanged { focused = it.isFocused }
-                        .border(if (focused) 3.dp else if (on) 2.dp else 1.dp, if (focused) Ink.Text else if (on) Ink.AccentSoft else Color.White.copy(alpha = 0.14f), shape),
+                        .border(if (focused) 3.dp else 1.dp, if (focused) Ink.Text else Color.White.copy(alpha = if (on) 0f else 0.14f), shape),
                     shape = ClickableSurfaceDefaults.shape(shape),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Ink.Surface, focusedContainerColor = Ink.SurfaceHi, pressedContainerColor = Ink.SurfaceHi, contentColor = Ink.Soft, focusedContentColor = Ink.Text),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = if (on) Ink.SurfaceHi else Color.Transparent, focusedContainerColor = if (on) Ink.SurfaceHi else Color.Transparent,
+                        pressedContainerColor = Ink.SurfaceHi, contentColor = if (on) Ink.Text else Ink.Soft, focusedContentColor = Ink.Text),
                 ) {
-                    Box(Modifier.fillMaxSize().padding(7.dp)) {
+                    Box(Modifier.fillMaxSize().padding(7.dp).alpha(if (on || focused) 1f else 0.5f)) {
                         when (l) {
                             AlertLook.CARD -> Column(Modifier.align(Alignment.TopEnd).width(36.dp).clip(RoundedCornerShape(3.dp)).background(Ink.Bg)) {
                                 Box(Modifier.fillMaxWidth().height(12.dp).halves(left, right, line = false))
@@ -202,6 +207,9 @@ internal fun LookScreens(chosen: AlertLook, left: Color, right: Color, onPick: (
                                 Box(Modifier.padding(start = 4.dp).width(20.dp).height(2.dp).background(Ink.Soft))
                             }
                             AlertLook.LIST -> Icon(Sym.Notifications.vector(on), null, Modifier.align(Alignment.Center).size(20.dp))
+                        }
+                        if (on) Box(Modifier.align(Alignment.BottomStart).size(16.dp).clip(CircleShape).background(Ink.Text), contentAlignment = Alignment.Center) {
+                            Icon(Sym.Check.vector(), null, Modifier.size(12.dp), tint = Ink.Bg)
                         }
                     }
                 }

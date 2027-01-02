@@ -119,7 +119,10 @@ export function TickChip(p: { text: string; on: boolean; onClick: () => void; te
 
 const LOOK_NAMES: { readonly [k in AlertLook]: StringKey } = { CARD: 'alerts_short_card', LINE: 'alerts_short_line', LIST: 'notifications' }
 
-/** Where an alert shows, as little screens to choose from: a card, a small line, or only the bell. [colours]: as a CSS background. */
+/**
+ * Where an alert shows, as little screens to choose from: a card, a small line, or only the bell. The chosen one
+ * has the blue of the chosen chips and a tick, the others step back; only the one the remote is on has an outline. [colours]: as a CSS background.
+ */
 export function LookScreens(p: { chosen: AlertLook; colours: string; onPick: (l: AlertLook) => void }): JSX.Element {
   const [focused, setFocused] = useState<AlertLook | null>(null)
   return (
@@ -147,8 +150,11 @@ export function LookScreens(p: { chosen: AlertLook; colours: string; onPick: (l:
               ) : (
                 <SymIcon sym="Notifications" filled={on} size={20} className={css.miniBell} />
               )}
+              {on ? <div className={css.lookTick}><SymIcon sym="Check" size={12} /></div> : null}
             </Focusable>
-            <div className={css.lookName + (on ? ' ' + css.on : '') + (on || focused === l ? ' ' + css.bright : '')}>{t(LOOK_NAMES[l])}</div>
+            <div className={css.lookName + (on ? ' ' + css.on : '') + (on || focused === l ? ' ' + css.bright : '')}>
+              <span className={css.lookWord}>{t(LOOK_NAMES[l])}</span>
+            </div>
           </div>
         )
       })}

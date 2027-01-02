@@ -1950,7 +1950,9 @@ private class PanelLine(val text: String, val on: Boolean = false, val detail: S
     val height get() = when { section -> 35; detail.isNullOrBlank() -> 37; else -> 45 }
 }
 
-private enum class TrackTab(val title: Int) { Audio(R.string.audio), Text(R.string.subtitles), Version(R.string.version) }
+private enum class TrackTab(val title: Int, val icon: Sym) {
+    Audio(R.string.audio, Sym.Audio), Text(R.string.subtitles, Sym.Subtitles), Version(R.string.version, Sym.Hd)
+}
 
 /**
  * What you hear, the subtitles and which copy of the film plays: a tab each, which already says what is on.
@@ -2007,7 +2009,7 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
         TrackTab.Version -> ui.versions.firstOrNull { it.selected }?.label.orEmpty()
     }
     // As high as its longest tab, so that nothing moves when another one opens.
-    val height = 36 + 54 + (lines.values.maxOfOrNull { l -> l.sumOf { it.height } } ?: 0)
+    val height = 36 + nl.boschtv.tv.ui.PANEL_TABS.value.toInt() + 8 + (lines.values.maxOfOrNull { l -> l.sumOf { it.height } } ?: 0)
     val panel = modifier.floatingPanel(360.dp).heightIn(min = height.coerceAtMost(PANEL_MAX).dp).padding(horizontal = 14.dp, vertical = 18.dp)
     // Back from what OpenSubtitles has: on the line that opened it.
     var back by remember { mutableStateOf(false) }
@@ -2019,7 +2021,7 @@ private fun TrackPanel(ui: VodUi, modifier: Modifier) {
     val lead = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { lead.requestFocus() } }
     Column(panel, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (tabs.size > 1) PanelTabs(tabs.map { PanelTab(stringResource(it.title), value(it)) }, tabs.indexOf(tab), { runCatching { lead.requestFocus() } }, focus,
+        if (tabs.size > 1) PanelTabs(tabs.map { PanelTab(stringResource(it.title), value(it), it.icon) }, tabs.indexOf(tab), { runCatching { lead.requestFocus() } }, focus,
             onFocus = { i -> if (tabs[i] != tab) { back = false; picked = tabs[i] } })
         else PanelHeader(stringResource(tab.title))
         PanelLines(rows, at, lead, tab, { step -> (tabs.indexOf(tab) + step).let { if (it in tabs.indices) focus.go(it) } }, ui)
@@ -2035,6 +2037,7 @@ private const val PANEL_MAX = 484
  */
 @Composable
 private fun PanelLines(rows: List<PanelLine>, at: Int, lead: FocusRequester, page: Any?, side: (Int) -> Unit, ui: VodUi) {
+    val tickRoom = rows.any { it.on } && rows.any { it.badges.isNotEmpty() }
     val list = remember(page) { androidx.compose.foundation.lazy.LazyListState((at - 4).coerceAtLeast(0)) }
     LazyColumn(
         Modifier.fillMaxWidth().onKeyEvent { e ->
@@ -2049,7 +2052,7 @@ private fun PanelLines(rows: List<PanelLine>, at: Int, lead: FocusRequester, pag
             when {
                 o.section -> nl.boschtv.tv.ui.PanelSection(o.text)
                 o.timing -> ui.shiftSubs?.let { TimingRow(o.text, ui.subOffset, it) }
-                else -> ChoiceRow(o.text, o.on, o.act, if (i == at) Modifier.focusRequester(lead) else Modifier, detail = o.detail, badges = o.badges, opens = o.opens)
+                else -> ChoiceRow(o.text, o.on, o.act, if (i == at) Modifier.focusRequester(lead) else Modifier, detail = o.detail, badges = o.badges, opens = o.opens, tickRoom = tickRoom)
             }
         }
     }

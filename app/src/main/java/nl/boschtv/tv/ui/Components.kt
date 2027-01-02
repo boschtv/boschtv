@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
@@ -160,6 +161,20 @@ fun WithPivot(pivot: Dp, content: @Composable () -> Unit) {
     val px = with(LocalDensity.current) { pivot.toPx() }
     val spec = remember(px) { PivotSpec(px) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
+}
+
+/** A card with more than one button in it: whichever the remote is on, the list scrolls for the whole card, so its title stays in sight. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.scrollsWhole(): Modifier {
+    val size = remember { arrayOf(androidx.compose.ui.geometry.Size.Zero) }
+    val whole = remember {
+        object : androidx.compose.foundation.relocation.BringIntoViewResponder {
+            override fun calculateRectForParent(localRect: androidx.compose.ui.geometry.Rect) = androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset.Zero, size[0])
+            override suspend fun bringChildIntoView(localRect: () -> androidx.compose.ui.geometry.Rect?) = Unit
+        }
+    }
+    return onGloballyPositioned { size[0] = it.size.toSize() }.bringIntoViewResponder(whole)
 }
 
 /**
@@ -538,7 +553,8 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
               /** In place of [icon]: a picture of its own (a club crest). */ leading: (@Composable () -> Unit)? = null,
               /** How wide [value] may get before it is cut off. */ valueMax: Dp = 150.dp,
               /** What it is in a word or two each ("5.1", "HDR"), as chips before the tick. */ badges: List<String> = emptyList(),
-              /** [value] goes up and down with right and left: an arrow on either side of it. */ steps: Boolean = false) {
+              /** [value] goes up and down with right and left: an arrow on either side of it. */ steps: Boolean = false,
+              /** Another line of the list has a tick: its place stays free here, so the chips stand under each other. */ tickRoom: Boolean = false) {
     val h = if (detail.isNullOrBlank()) 34.dp else 42.dp
     var focused by remember { mutableStateOf(false) }
     val on = toggle ?: selected
@@ -582,6 +598,7 @@ fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
                 selected -> Icon(Sym.Check.vector(), contentDescription = null, modifier = Modifier.padding(start = 10.dp).size(18.dp),
                     tint = if (focused) Ink.Accent else Ink.AccentSoft)
                 opens -> Icon(Sym.ExpandMore.vector(), contentDescription = null, modifier = Modifier.padding(start = 6.dp).size(20.dp).graphicsLayer { rotationZ = -90f; alpha = 0.6f })
+                tickRoom -> Box(Modifier.width(28.dp))
             }
         }
     }
@@ -622,8 +639,8 @@ fun PanelSection(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(start = 14.dp, top = 14.dp, bottom = 4.dp))
 }
 
-/** One of [PanelTabs]: what it is about, small, over what is set there now ("Subtitles", "Dutch"). Without [title]: a plain choice. */
-class PanelTab(val title: String?, val value: String)
+/** One of [PanelTabs]: its name with an [icon], over what is set there now ("Subtitles", "Dutch"). Without [title]: a plain choice. */
+class PanelTab(val title: String?, val value: String, val icon: Sym? = null)
 
 /**
  * The remote on a row of tabs: [enter] sends it to the open one when it comes in from elsewhere, [go] to a
@@ -641,19 +658,21 @@ class TabFocus(count: Int) {
 }
 
 /** The height of [PanelTabs] with titles. */
-val PANEL_TABS = 46.dp
+val PANEL_TABS = 52.dp
 
 /**
- * A row of equal buttons at the top of a panel. [onFocus]: the remote only has to be on one for it to count
- * (pages of a panel); without it OK chooses. Coming in from elsewhere goes to the one that is [open].
+ * Tabs at the top of a panel: one dark rail with a part for each, so it reads as a switch between them. The open
+ * one lies on it as a piece of glass. [onFocus]: the remote only has to be on one for it to count (pages of a
+ * panel); without it OK chooses. Coming in from elsewhere goes to the one that is [open].
  */
 @Composable
 fun PanelTabs(tabs: List<PanelTab>, open: Int, onClick: (Int) -> Unit, focus: TabFocus, modifier: Modifier = Modifier, onFocus: ((Int) -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().focusProperties { enter = { focus.enter(open) } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color.Black.copy(alpha = 0.28f)).padding(3.dp)
+        .focusProperties { enter = { focus.enter(open) } }.focusGroup()) {
         tabs.forEachIndexed { i, tab ->
             var focused by remember { mutableStateOf(false) }
             val on = i == open
-            val h = if (tab.title != null) PANEL_TABS else 38.dp
+            val h = if (tab.title != null) PANEL_TABS - 6.dp else 32.dp
             Surface(
                 onClick = { onClick(i) },
                 modifier = Modifier.weight(1f).height(h).focusRequester(focus.requesters[i])
@@ -661,16 +680,19 @@ fun PanelTabs(tabs: List<PanelTab>, open: Int, onClick: (Int) -> Unit, focus: Ta
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (on) Ink.SurfaceHi else Color.White.copy(alpha = 0.06f), focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
-                    contentColor = if (on) Ink.Text else Ink.Soft, focusedContentColor = Ink.Bg,
+                    containerColor = if (on) Color.White.copy(alpha = 0.17f) else Color.Transparent, focusedContainerColor = Ink.Text, pressedContainerColor = Ink.Text,
+                    contentColor = if (on) Ink.Text else Ink.Soft, focusedContentColor = Ink.Bg, pressedContentColor = Ink.Bg,
                 ),
             ) {
-                val value = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                if (tab.title == null) Box(Modifier.fillMaxWidth().height(h), contentAlignment = Alignment.Center) { Text(tab.value, style = value, maxLines = 1) }
-                else Column(Modifier.fillMaxWidth().height(h).padding(horizontal = 10.dp), verticalArrangement = Arrangement.Center) {
-                    Text(tab.title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 10.sp, lineHeight = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.graphicsLayer { alpha = 0.7f })
-                    Text(tab.value, style = value, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val name = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                if (tab.title == null) Box(Modifier.fillMaxWidth().height(h), contentAlignment = Alignment.Center) { Text(tab.value, style = name, maxLines = 1) }
+                else Column(Modifier.fillMaxWidth().height(h).padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        tab.icon?.let { Icon(it.vector(on), contentDescription = null, modifier = Modifier.size(15.dp)) }
+                        Text(tab.title, style = name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(tab.value, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 10.sp, lineHeight = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer { alpha = 0.75f })
                 }
             }
         }

@@ -23,6 +23,12 @@ class RaceBoard(val weekend: List<SportEvent>, val standings: F1Standings?, now:
     /** The session to show when asked for: [session], else the last one that was driven, else the first to come. */
     val shown: SportEvent? get() = session ?: weekend.filter { it.state == EventState.DONE }.maxByOrNull { it.start } ?: weekend.minByOrNull { it.start }
 
+    /** The race of the weekend. */
+    val race: SportEvent? = weekend.firstOrNull { it.f1?.kind == SessionKind.RACE } ?: weekend.lastOrNull()
+
+    /** Weeks from the next race the season is over, or has yet to begin: the standings are the final ones. */
+    val over: Boolean = race != null && race.state == EventState.PRE && race.start - now > BREAK
+
     /** Whether the drivers stand in the order of the session now; otherwise it is that of the championship. */
     val running: Boolean get() = session?.f1?.order.orEmpty().isNotEmpty()
 
@@ -92,6 +98,9 @@ class RaceBoard(val weekend: List<SportEvent>, val standings: F1Standings?, now:
     companion object {
         private const val BEFORE = 45 * 60_000L
         private const val AFTER = 90 * 60_000L
+
+        /** Longer than any pause within a season. */
+        private const val BREAK = 40 * 24 * 60 * 60_000L
 
         /** Two sources can differ about when a race began, never by a day. */
         private const val SAME = 24 * 60 * 60_000L

@@ -190,7 +190,8 @@ class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top:
 
   override dispatchKeyEvent(e: KeyEvent): boolean {
     if (e.action === 'down' && e.key.length === 1 && e.key >= '0' && e.key <= '9') {
-      this.send(Number(e.key) || 10)
+      // With ?soon=1 every key sends the reminder before the start.
+      this.send(location.hash.includes('soon=1') ? 11 : Number(e.key) || 10)
       return true
     }
     if (e.key === Key.PROG_RED) return true
@@ -223,6 +224,7 @@ class ToastActivity extends Activity<{ c: AppContainer; chs: LiveChannel[]; top:
       new MatchAlerts.Alert(ev, new Change.Scored(goal), ch, true, 'LINE', false),
       new MatchAlerts.Alert(darts(), Change.KickOff, ch, true),
       new MatchAlerts.Alert(f1, new Change.Finished(new Driver(1, 'Max Verstappen', 'VER', null)), ch, true, 'LINE'),
+      new MatchAlerts.Alert(ev.copy({ state: EventState.PRE, clock: '', home: team('359', 'Arsenal', 'ARS', null, 'e20520', '132257'), away: team('86', 'Real Madrid', 'RMA', null, 'ffffff', 'fcbf00') }), Change.Soon, ch, true),
     ]
     ;(c.alerts as unknown as { _alerts: { emit(a: MatchAlerts.Alert): void } })._alerts.emit(alerts[n - 1])
   }

@@ -48,6 +48,8 @@ import nl.boschtv.tv.R
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.Football
 import nl.boschtv.tv.data.sport.Form
+import nl.boschtv.tv.data.sport.Game
+import nl.boschtv.tv.data.sport.GameStats
 import nl.boschtv.tv.data.sport.Goal
 import nl.boschtv.tv.data.sport.Leagues
 import nl.boschtv.tv.data.sport.LiveSport
@@ -57,6 +59,7 @@ import nl.boschtv.tv.data.sport.MomentKind
 import nl.boschtv.tv.data.sport.Scores
 import nl.boschtv.tv.data.sport.SideStats
 import nl.boschtv.tv.data.sport.SportEvent
+import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.SportTile
 import nl.boschtv.tv.data.sport.Team
 import nl.boschtv.tv.data.sport.Tries
@@ -70,7 +73,7 @@ import nl.boschtv.tv.player.dayLabel
  */
 internal data class StatLine(val label: String, val home: String, val away: String, val homeShare: Float, val left: Float, val right: Float)
 
-private fun line(label: String, home: String, away: String, h: Double, a: Double, of: Double = maxOf(h, a)) =
+internal fun line(label: String, home: String, away: String, h: Double, a: Double, of: Double = maxOf(h, a)) =
     StatLine(label, home, away, if (h + a <= 0.0) 0.5f else (h / (h + a)).toFloat(), if (of <= 0.0) 0f else (h / of).toFloat(), if (of <= 0.0) 0f else (a / of).toFloat())
 
 private fun count(label: String, x: Int?, y: Int?) = if (x == null && y == null) null else line(label, "${x ?: 0}", "${y ?: 0}", (x ?: 0).toDouble(), (y ?: 0).toDouble())
@@ -146,12 +149,18 @@ internal val CardYellow = Color(0xFFF2C230)
 private enum class MatchTab { OVERVIEW, NUMBERS, SHOTS, LINE_UPS }
 
 /**
- * A football match: the score large at the top, and under it who was on top when, all the numbers, where the shots came
+ * A match with its numbers. Football: the score large at the top, and under it who was on top when, all the numbers, where the shots came
  * from and who plays. Kept up to date while it is open: ESPN's summary is cached for a minute. [solid]: over a page full
  * of words. [replay]: a goal or a card can be watched again on this channel.
  */
 @Composable
 fun MatchPanel(match: LiveSport.Match, solid: Boolean = false, replay: ((Moment) -> Unit)? = null) {
+    val kind = Leagues.of(match.event.league)?.kind
+    if (kind != null && Game.has(kind)) GamePanel(match, kind, solid) else FootballPanel(match, solid, replay)
+}
+
+@Composable
+private fun FootballPanel(match: LiveSport.Match, solid: Boolean, replay: ((Moment) -> Unit)?) {
     val c = rememberContainer()
     var m by remember(match.event.id) { mutableStateOf(match) }
     var stats by remember(match.event.id) { mutableStateOf<MatchStats?>(null) }
@@ -174,7 +183,6 @@ fun MatchPanel(match: LiveSport.Match, solid: Boolean = false, replay: ((Moment)
     val e = m.event
     val s = stats
     val shown = scoreShown(e)
-    val hiding by Scores.hide.collectAsState()
     val groups = remember(s) { s?.let { statGroups(it.home, it.away) { id -> Texts.get(id) } }.orEmpty() }
     val tabs = buildList {
         add(MatchTab.OVERVIEW to stringResource(R.string.match_overview))
@@ -184,51 +192,117 @@ fun MatchPanel(match: LiveSport.Match, solid: Boolean = false, replay: ((Moment)
     }
     var wanted by remember(match.event.id) { mutableStateOf(MatchTab.OVERVIEW) }
     val tab = tabs.firstOrNull { it.first == wanted }?.first ?: MatchTab.OVERVIEW
-    val chip = remember { FocusRequester() }
-    var onTabs by remember { mutableStateOf(false) }
-    LaunchedEffect(match.event.id) { delay(80); runCatching { chip.requestFocus() } }
-    val list = remember(tab) { LazyListState() }
-    // What comes in later lands above what is there already, and a list stays with the line it was on: back to the top.
-    val charted = shown && s != null && s.shots.isNotEmpty()
-    LaunchedEffect(s != null, charted) { list.scrollToItem(0) }
-
-    Column(Modifier.floatingPanel(460.dp, solid).fillMaxHeight().readsOn(list, rest = { tab == MatchTab.LINE_UPS }) { onTabs || tab == MatchTab.LINE_UPS }) {
-        MatchHeader(m, shown, big = tab == MatchTab.OVERVIEW)
-        PanelTabs(tabs, tab, chip, { onTabs = it }) { wanted = it }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = 10.dp)) {
-            when (tab) {
-                MatchTab.OVERVIEW -> {
-                    if (hiding && e.state != EventState.PRE) item(key = "results") {
-                        Box(Modifier.padding(horizontal = 10.dp).padding(top = 8.dp)) {
-                            ChoiceRow(stringResource(R.string.scores_show), false, { Scores.toggle(e) }, icon = Sym.Trophy.vector(), toggle = shown,
-                                detail = if (shown) null else stringResource(R.string.results_hidden))
-                        }
-                    }
-                    overview(e, s, shown, loaded, if (shown || e.state == EventState.PRE) places else null to null, replay)
-                }
-                MatchTab.NUMBERS -> for (g in groups) {
-                    item { if (g.title != null) MatchSection(g.title, g.note) else Spacer(Modifier.height(8.dp)) }
-                    for (l in g.lines) item { NumberLine(l) }
-                }
-                MatchTab.SHOTS -> if (s != null) {
-                    item { ShotMap(e, s) }
-                    item { ShotKey() }
-                    val most = Football.shooters(s)
-                    if (most.isNotEmpty()) {
-                        item { MatchSection(stringResource(R.string.shots_most)) }
-                        for (p in most) item { ShooterLine(p) }
-                    }
-                }
-                MatchTab.LINE_UPS -> if (s != null) lineUps(e, s, shown)
-            }
-        }
-        PanelFoot(stringResource(when {
+    MatchFrame(m, shown, solid, tabs, tab, { wanted = it }, arrived = listOf(s != null, shown && s != null && s.shots.isNotEmpty()), ownKeys = tab == MatchTab.LINE_UPS,
+        foot = when {
             e.state == EventState.LIVE -> R.string.stats_source
             tab == MatchTab.SHOTS -> R.string.shots_espn
             else -> R.string.numbers_espn
-        }))
+        }) {
+        when (tab) {
+            MatchTab.OVERVIEW -> overview(e, s, shown, loaded, if (shown || e.state == EventState.PRE) places else null to null, replay)
+            MatchTab.NUMBERS -> numbers(groups)
+            MatchTab.SHOTS -> if (s != null) {
+                item { ShotMap(e, s) }
+                item { ShotKey() }
+                val most = Football.shooters(s)
+                if (most.isNotEmpty()) {
+                    item { MatchSection(stringResource(R.string.shots_most)) }
+                    for (p in most) item { ShooterLine(p) }
+                }
+            }
+            MatchTab.LINE_UPS -> if (s != null) lineUps(e, s, shown)
+        }
     }
 }
+
+private enum class GameTab { OVERVIEW, NUMBERS, PLAYERS }
+
+/** A basketball, American football or ice hockey game: who was likely to win when, all the numbers, every player. */
+@Composable
+private fun GamePanel(match: LiveSport.Match, kind: SportKind, solid: Boolean) {
+    val c = rememberContainer()
+    var m by remember(match.event.id) { mutableStateOf(match) }
+    var stats by remember(match.event.id) { mutableStateOf<GameStats?>(null) }
+    var loaded by remember(match.event.id) { mutableStateOf(false) }
+    LaunchedEffect(match.event.id) {
+        while (true) {
+            m = c.sport.fresh(m)
+            c.sport.game(m)?.let { stats = it }
+            loaded = true
+            if (m.event.state == EventState.DONE) break
+            delay(30_000)
+        }
+    }
+    val e = m.event
+    val shown = scoreShown(e)
+    val s = stats
+    // What there is to tell of the game itself; not before it began, and not while results are hidden.
+    val told = s?.takeIf { shown && e.state != EventState.PRE }
+    val groups = remember(s) { s?.let { gameGroups(it) { id -> Texts.get(id) } }.orEmpty() }
+    val tabs = buildList {
+        add(GameTab.OVERVIEW to stringResource(R.string.match_overview))
+        if (told != null && groups.isNotEmpty()) add(GameTab.NUMBERS to stringResource(R.string.match_numbers))
+        if (told != null && (told.home.tables + told.away.tables).isNotEmpty()) add(GameTab.PLAYERS to stringResource(R.string.game_players))
+    }
+    var wanted by remember(match.event.id) { mutableStateOf(GameTab.OVERVIEW) }
+    val tab = tabs.firstOrNull { it.first == wanted }?.first ?: GameTab.OVERVIEW
+    MatchFrame(m, shown, solid, tabs, tab, { wanted = it }, arrived = listOf(s != null, told != null && told.chance.size > 1), ownKeys = false,
+        foot = if (e.state == EventState.LIVE) R.string.stats_source else R.string.numbers_espn) {
+        when (tab) {
+            GameTab.NUMBERS -> numbers(groups)
+            GameTab.PLAYERS -> if (told != null) players(e, told)
+            GameTab.OVERVIEW -> {
+                if (told != null) game(e, told)
+                // How many they won and lost says who won this one too.
+                if (shown && (s?.home?.record ?: s?.away?.record) != null) item(key = "record") { Records(kind, s?.home?.record, s?.away?.record) }
+                else if (shown && told == null) item(key = "none") { NoStats(loaded) }
+            }
+        }
+    }
+}
+
+/**
+ * The panel every match has: its header, the tabs, and under them [content], which Down and Up read. The first of [tabs]
+ * has the large header and the switch for results. [arrived] changes with everything that comes in later, above what is
+ * there already. [ownKeys]: what is under the tabs takes the remote itself.
+ */
+@Composable
+private fun <T> MatchFrame(m: LiveSport.Match, shown: Boolean, solid: Boolean, tabs: List<Pair<T, String>>, tab: T, onTab: (T) -> Unit, arrived: List<Boolean>, ownKeys: Boolean, foot: Int, content: LazyListScope.() -> Unit) {
+    val e = m.event
+    val first = tab == tabs.first().first
+    val hiding by Scores.hide.collectAsState()
+    val chip = remember { FocusRequester() }
+    var onTabs by remember { mutableStateOf(false) }
+    LaunchedEffect(e.id) { delay(80); runCatching { chip.requestFocus() } }
+    val list = remember(tab) { LazyListState() }
+    // What comes in later lands above what is there already, and a list stays with the line it was on: back to the top.
+    LaunchedEffect(arrived) { list.scrollToItem(0) }
+    Column(Modifier.floatingPanel(460.dp, solid).fillMaxHeight().readsOn(list, rest = { ownKeys }) { onTabs || ownKeys }) {
+        MatchHeader(m, shown, big = first)
+        PanelTabs(tabs, tab, chip, { onTabs = it }, onTab)
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = 10.dp)) {
+            if (first && hiding && e.state != EventState.PRE) item(key = "results") {
+                Box(Modifier.padding(horizontal = 10.dp).padding(top = 8.dp)) {
+                    ChoiceRow(stringResource(R.string.scores_show), false, { Scores.toggle(e) }, icon = Sym.Trophy.vector(), toggle = shown,
+                        detail = if (shown) null else stringResource(R.string.results_hidden))
+                }
+            }
+            content()
+        }
+        PanelFoot(stringResource(foot))
+    }
+}
+
+private fun LazyListScope.numbers(groups: List<StatGroup>) {
+    for (g in groups) {
+        item { if (g.title != null) MatchSection(g.title, g.note) else Spacer(Modifier.height(8.dp)) }
+        for (l in g.lines) item { NumberLine(l) }
+    }
+}
+
+@Composable
+private fun NoStats(loaded: Boolean) =
+    Text(if (loaded) stringResource(R.string.no_stats_yet) else "…", style = small(13), color = Ink.Muted, modifier = Modifier.padding(horizontal = MatchSide, vertical = 12.dp))
 
 private fun LazyListScope.overview(e: SportEvent, s: MatchStats?, shown: Boolean, loaded: Boolean, places: Pair<Int?, Int?>, replay: ((Moment) -> Unit)?) {
     val lines = if (shown && s != null) statLines(s.home, s.away) { Texts.get(it) }.take(3) else emptyList()
@@ -270,9 +344,7 @@ private fun LazyListScope.overview(e: SportEvent, s: MatchStats?, shown: Boolean
             Place(places.second, Modifier.padding(start = 9.dp))
         }
     }
-    if (shown && lines.isEmpty()) item(key = "none") {
-        Text(if (loaded) stringResource(R.string.no_stats_yet) else "…", style = small(13), color = Ink.Muted, modifier = Modifier.padding(horizontal = MatchSide, vertical = 12.dp))
-    }
+    if (shown && lines.isEmpty()) item(key = "none") { NoStats(loaded) }
 }
 
 @Composable

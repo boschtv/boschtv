@@ -17,9 +17,10 @@ import { EventChannels } from './EventChannels'
 import type { F1Api } from './F1Api'
 import { FightNight } from './FightNight'
 import { Follows, type Follow } from './Follows'
+import { Game, type GameStats } from './Game'
 import { GuideItem, MatchFinder, type EventVersion } from './MatchFinder'
 import { SportTile } from './SportTile'
-import { EventState, League, MatchStats, Moment, Sport, SportEvent, SportKind, TableGroup, Team } from './Model'
+import { EventState, League, Leagues, MatchStats, Moment, Sport, SportEvent, SportKind, TableGroup, Team } from './Model'
 import { RaceBoard } from './RaceBoard'
 import { SportRanking } from './SportRanking'
 import { StatsLeagues } from './StatsLeagues'
@@ -157,6 +158,17 @@ export class LiveSport {
     return orNull(() => this.espn.summary(m.event))
   }
 
+  /** Whether [e] has a panel with its numbers: football, basketball, American football and ice hockey. */
+  static hasStats(e: SportEvent): boolean {
+    const kind = Leagues.of(e.league)?.kind
+    return e.sport === Sport.SOCCER || (kind !== undefined && Game.has(kind))
+  }
+
+  /** The numbers of a basketball, American football or ice hockey game; null when ESPN has none (yet) or can't be reached. */
+  game(m: LiveSport.Match): Promise<GameStats | null> {
+    return orNull(() => this.espn.game(m.event))
+  }
+
   /** Every goal and card so far in today's soccer matches that can be watched again (newest match first). */
   async moments(): Promise<LiveSport.MatchMoment[]> {
     const out: LiveSport.MatchMoment[] = []
@@ -178,7 +190,13 @@ export class LiveSport {
 
   /** The match again with its latest score and clock (today's list is refreshed once a minute). */
   async fresh(m: LiveSport.Match): Promise<LiveSport.Match> {
-    return (await this.today()).find((it) => it.event.id === m.event.id) ?? m
+    const known = (await this.today()).find((it) => it.event.id === m.event.id)
+    if (known !== undefined) return known
+    // Opened from the Stats page it need not be on any channel: then its league has the score.
+    const league = Leagues.of(m.event.league)
+    if (league === null || !LiveSport.hasStats(m.event) || m.event.state === EventState.DONE) return m
+    const event = (await this.matches(league)).find((it) => it.id === m.event.id)
+    return event === undefined ? m : new LiveSport.Match(event, m.versions, m.earlier, m.maybe)
   }
 
   /** Photos of darts players, by name. */

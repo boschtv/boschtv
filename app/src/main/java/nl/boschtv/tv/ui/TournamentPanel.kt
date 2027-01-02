@@ -68,7 +68,7 @@ import nl.boschtv.tv.player.hm
  * still want to watch it.
  */
 @Composable
-fun TournamentPanel(m: LiveSport.Match, channels: Boolean, onPick: (LiveSport.Version) -> Unit = {}) {
+fun TournamentPanel(m: LiveSport.Match, channels: Boolean, players: Set<String>? = null, onPick: (LiveSport.Version) -> Unit = {}) {
     val c = rememberContainer()
     var match by remember { mutableStateOf(m) }
     LaunchedEffect(m.event.id) { while (true) { delay(60_000); match = c.sport.fresh(match) } }
@@ -76,7 +76,7 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, onPick: (LiveSport.Ve
     val t = e.tournament ?: return
     val now = System.currentTimeMillis()
     val session = t.sessions.firstOrNull { it.start == e.start } ?: t.session(now)
-    if (t.kind == SportKind.DARTS) return DartsPanel(match, t, session, channels, onPick)
+    if (t.kind == SportKind.DARTS) return DartsPanel(match, t, session, channels, players, onPick)
     var shown by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }

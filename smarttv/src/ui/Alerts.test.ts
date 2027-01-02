@@ -4,6 +4,7 @@ import { LiveChannel } from '../data/LiveChannels'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { Driver, EventState, F1Session, Moment, MomentKind, SessionKind, Sport, SportEvent, Team } from '../data/sport/Model'
 import { alertWords } from './AlertCard'
+import { hm } from '../player/TimelineClock'
 import { alertText, scoreLine } from './Alerts'
 
 const { Change } = MatchAlerts
@@ -17,6 +18,10 @@ const alert = (e: SportEvent, c: MatchAlerts.Change, sure = true, ch: LiveChanne
 describe('alertText', () => {
   it('kick-off: what it is, then the league and the channel', () => {
     expect(alertText(alert(event(0, 0), Change.KickOff))).toEqual(['Kick-off · Ajax - PSV', 'Eredivisie · Ziggo Sport 2'])
+  })
+
+  it('before the start: when it starts', () => {
+    expect(alertText(alert(event(null, null), Change.Soon))).toEqual(['Starts at ' + hm(0) + ' · Ajax - PSV', 'Eredivisie · Ziggo Sport 2'])
   })
 
   it('a channel that is only a guess is not named', () => {

@@ -85,11 +85,11 @@ private enum class DartsTab { CHANNELS, OVERVIEW, SETS, DRAW, AVERAGES }
  * the channels it is on. Results always show here, also with the scores hidden: who opens it wants to see them.
  */
 @Composable
-fun DartsPanel(match: LiveSport.Match, t: Tournament, session: Session?, channels: Boolean, onPick: (LiveSport.Version) -> Unit) {
+fun DartsPanel(match: LiveSport.Match, t: Tournament, session: Session?, channels: Boolean, players: Set<String>?, onPick: (LiveSport.Version) -> Unit) {
     val c = rememberContainer()
     val versions = if (channels) match.versions else emptyList()
     // The match picked by who play it: read again every minute, it is another object each time.
-    var picked by remember { mutableStateOf<Set<String>?>(null) }
+    var picked by remember { mutableStateOf(players) }
     val all = t.bracket + t.sessions.flatMap { it.bouts }
     val bout = picked?.let { names -> all.firstOrNull { b -> b.sides.map { it.name }.toSet() == names } } ?: t.opening(session)
     val result = bout != null && bout.state != EventState.PRE && bout.one?.score != null && bout.two?.score != null

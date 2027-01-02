@@ -1,0 +1,278 @@
+/* GameStats.kt */
+.chance {
+  padding: 2dp 24dp 0;
+}
+
+.drawing {
+  display: block;
+}
+
+.axis {
+  fill: var(--ink-muted);
+}
+
+.team {
+  fill: var(--ink-text);
+  font-weight: 600;
+}
+
+.fill {
+  width: 100%;
+  height: 100%;
+}
+
+.end {
+  text-align: right;
+}
+
+/* A cut-out photo is 350 by 254. */
+.photo {
+  flex-shrink: 0;
+  width: 42dp;
+  height: 30dp;
+}
+
+/* ---- the best players -------------------------------------------------------------------------- */
+
+.best {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 36dp;
+  padding: 0 24dp;
+}
+
+.best::after,
+.player::after {
+  content: '';
+  position: absolute;
+  left: 24dp;
+  right: 24dp;
+  bottom: 0;
+  height: 1dp;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.bestName {
+  flex: 1 1 0%;
+  min-width: 0;
+  margin: 0 8dp;
+  color: var(--ink-soft);
+  font-size: 12sp;
+  font-weight: 400;
+  line-height: 30dp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bestValue {
+  flex-shrink: 0;
+  width: 36dp;
+  color: var(--ink-soft);
+  font-size: 17sp;
+  font-weight: 400;
+  line-height: 30dp;
+  white-space: nowrap;
+}
+
+.bestValue.top {
+  color: var(--ink-text);
+  font-weight: 700;
+}
+
+.bestWhat {
+  flex-shrink: 0;
+  width: 104dp;
+  color: var(--ink-muted);
+  font-size: 12sp;
+  font-weight: 400;
+  line-height: 30dp;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.records {
+  display: flex;
+  justify-content: space-between;
+  height: 26dp;
+  padding: 0 24dp;
+  color: var(--ink-text);
+  font-size: 15sp;
+  font-weight: 600;
+  line-height: 24dp;
+}
+
+/* ---- tables ------------------------------------------------------------------------------------ */
+
+.head {
+  display: flex;
+  align-items: center;
+  height: 30dp;
+  padding: 6dp 24dp 0;
+  box-sizing: border-box;
+}
+
+.headText {
+  flex-shrink: 0;
+  width: 132dp;
+  color: var(--ink-muted);
+  font-size: 10sp;
+  font-weight: 600;
+  line-height: 14sp;
+  letter-spacing: 1.2sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headWide {
+  flex: 1 1 0%;
+  width: auto;
+  min-width: 0;
+}
+
+.headPeriod,
+.points {
+  flex: 1 1 0%;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.headPeriod {
+  color: var(--ink-muted);
+  font-size: 10sp;
+  line-height: 14sp;
+}
+
+.period {
+  display: flex;
+  align-items: center;
+  height: 21dp;
+  padding: 0 24dp;
+}
+
+.periodTeam {
+  flex-shrink: 0;
+  width: 132dp;
+  color: var(--ink-soft);
+  font-size: 13sp;
+  line-height: 17sp;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.points {
+  color: var(--ink-muted);
+  font-size: 13sp;
+  line-height: 17sp;
+}
+
+.points.won {
+  color: var(--ink-text);
+  font-weight: 700;
+}
+
+.scoreLine {
+  display: flex;
+  align-items: center;
+  height: 22dp;
+  padding: 0 24dp;
+}
+
+.when,
+.whose,
+.by,
+.now {
+  font-size: 12sp;
+  line-height: 16sp;
+  white-space: nowrap;
+}
+
+.when {
+  flex-shrink: 0;
+  width: 70dp;
+  color: var(--ink-muted);
+}
+
+.whose {
+  flex-shrink: 0;
+  width: 36dp;
+  color: var(--ink-text);
+  font-weight: 600;
+}
+
+.by {
+  flex: 1 1 0%;
+  min-width: 0;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.now {
+  flex-shrink: 0;
+  margin-left: 8dp;
+  color: var(--ink-text);
+  font-weight: 600;
+}
+
+/* ---- every player ------------------------------------------------------------------------------ */
+
+.player {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 32dp;
+  padding: 0 24dp;
+}
+
+.playerNumber,
+.playerName,
+.value {
+  font-size: 12sp;
+  line-height: 30dp;
+  white-space: nowrap;
+}
+
+.playerNumber {
+  flex-shrink: 0;
+  width: 24dp;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.playerName {
+  flex: 1 1 0%;
+  min-width: 0;
+  margin-left: 4dp;
+  color: var(--ink-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.value,
+.column {
+  flex-shrink: 0;
+  width: 40dp;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.value {
+  color: var(--ink-soft);
+}
+
+.time {
+  width: 50dp;
+}
+
+.column {
+  color: var(--ink-muted);
+  font-size: 10sp;
+  line-height: 14sp;
+}

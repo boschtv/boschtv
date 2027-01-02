@@ -17,10 +17,11 @@ import type { LiveChannel } from '../data/LiveChannels'
 import { DartsParser } from '../data/sport/DartsParser'
 import { EspnParser } from '../data/sport/EspnParser'
 import { fixture } from '../data/sport/Fixtures'
+import { Game } from '../data/sport/Game'
 import quarters from '../data/sport/fixtures/quarters.txt?raw'
 import worlds from '../data/sport/fixtures/worlds.txt?raw'
 import { LiveSport } from '../data/sport/LiveSport'
-import { EventState, type League, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
+import { EventState, type League, Leagues, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
 import { Follows, follow } from '../data/sport/Follows'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { Bout, Session, Side, Stage, Tournament } from '../data/sport/Tournament'
@@ -82,7 +83,7 @@ function roundOf(l: League): SportEvent[] {
   return [-9, -3, -2, -1, 0, 1, 2, 4, 8, 15].filter((_, i) => i * 2 + 1 < rows.length).map((d, i) => {
     const start = day.getTime() + d * 24 * HOUR
     const state = d < 0 ? EventState.DONE : d === 0 ? EventState.LIVE : EventState.PRE
-    return new SportEvent(l.code + i, Sport.SOCCER, l.code, l.name, start, start + 2 * HOUR, state, d === 0 ? "61'" : '', team(i * 2, d > 0 ? null : 3 - (i % 3)), team(i * 2 + 1, d > 0 ? null : i % 2))
+    return new SportEvent(l.code + i, l.kind === SportKind.FOOTBALL ? Sport.SOCCER : Sport.OTHER, l.code, l.name, start, start + 2 * HOUR, state, d === 0 ? "61'" : '', team(i * 2, d > 0 ? null : 3 - (i % 3)), team(i * 2 + 1, d > 0 ? null : i % 2))
   })
 }
 
@@ -94,6 +95,8 @@ export const benches: Benches = {
       tables: async (l: League) => tablesOf(l),
       round: async (l: League) => roundOf(l),
       matches: async (l: League) => roundOf(l),
+      stats: async () => EspnParser.summary(fixture('summary-shots.json')),
+      game: async (m: LiveSport.Match) => Game.read(fixture(`summary-${m.event.league}.json`), Leagues.of(m.event.league)!.kind),
       worlds: async () => DartsParser.worlds(2027, quarters, now, now - 5 * 60_000),
       race: async () => new RaceBoard(all, EspnParser.f1Standings(fixture('f1-standings.json')), Date.now()),
       leaguesOf: async () => new Map(),
@@ -129,6 +132,27 @@ export const benches: Benches = {
     const late = async (it: typeof stats) => (params.get('late') === '1' ? new Promise<typeof stats>((done) => setTimeout(() => done(it), 700)) : it)
     const replay = params.get('replay') === '1' ? () => log('replay') : null
     return over(withSport(c, { stats: async () => late(stats), tables: async (l: League) => tablesOf(l) }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} replay={replay} />))
+  },
+
+  // ?of=nba, nfl or nhl; ?before=1: it has yet to begin; ?live=1: it is on.
+  game: async (params, c) => {
+    const chs = (await c.live.snapshot()).all
+    const league = Leagues.of(params.get('of') ?? 'nba')!
+    const before = params.get('before') === '1'
+    const live = params.get('live') === '1'
+    const start = Date.now() + (before ? 2 : live ? -2 : -26) * HOUR
+    const team = (name: string, code: string, color: string, score: number) =>
+      new Team(code, name, name, code.toUpperCase(), [], `https://a.espncdn.com/i/teamlogos/${league.code}/500-dark/scoreboard/${code}.png`, before ? null : score, color)
+    const sides: { [code: string]: [Team, Team] } = {
+      nba: [team('Pistons', 'det', '1d428a', 115), team('Pelicans', 'no', '0a2240', 97)],
+      nfl: [team('Falcons', 'atl', 'a71930', 9), team('Buccaneers', 'tb', 'bd1c36', 26)],
+      nhl: [team('Islanders', 'nyi', '00529b', 2), team('Capitals', 'wsh', 'd71830', 4)],
+    }
+    const [home, away] = sides[league.code]!
+    const e = new SportEvent('game', Sport.OTHER, league.code, league.name, start, start + 150 * 60_000, before ? EventState.PRE : live ? EventState.LIVE : EventState.DONE, live ? '4:12 - 3rd' : '', home, away)
+    const all = Game.read(fixture(`summary-${league.code}.json`), league.kind)!
+    const stats = before ? { ...all, home: { ...all.home, numbers: {}, periods: [], tables: [] }, away: { ...all.away, numbers: {}, periods: [], tables: [] }, chance: [], best: [], scores: [] } : all
+    return over(withSport(c, { game: async () => stats, fresh: async (m: LiveSport.Match) => m }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} />))
   },
 
   tournament: async (params, c) => {

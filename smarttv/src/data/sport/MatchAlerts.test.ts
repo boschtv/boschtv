@@ -144,6 +144,38 @@ describe('MatchAlerts watching', () => {
     scope.cancel()
   })
 
+  it('reminds once, a quarter of an hour before the start, when asked for', async () => {
+    const at = NOW + 40 * 60_000
+    let now = match(EventState.PRE, '', null, null).copy({ start: at })
+    const { alerts, scope } = setup(() => [shown(now, at, at + 7_200_000)])
+    const told: string[] = []
+    alerts.alerts.collect((a) => told.push(a.change.name + ' ' + Math.round((at - Date.now()) / 60_000)))
+    await alerts.toggle('e:7', at + 6 * 3_600_000, now)
+    await alerts.choose('e:7', new AlertChoice().with('BEFORE', true))
+    await vi.advanceTimersByTimeAsync(24 * 60_000)
+    expect(told).toEqual([])
+    await vi.advanceTimersByTimeAsync(14 * 60_000)
+    expect(told).toEqual(['Soon 15'])
+    now = match(EventState.LIVE, "1'", 0, 0).copy({ start: at })
+    await vi.advanceTimersByTimeAsync(3 * 60_000)
+    expect(told.length).toBe(2)
+    expect(told[1]).toContain('KickOff')
+    scope.cancel()
+  })
+
+  it('does not remind of a start that was in sight when the alert went on', async () => {
+    const at = NOW + 10 * 60_000
+    const now = match(EventState.PRE, '', null, null).copy({ start: at })
+    const { alerts, scope } = setup(() => [shown(now, at, at + 7_200_000)])
+    const told: string[] = []
+    alerts.alerts.collect((a) => told.push(a.change.name))
+    await alerts.toggle('e:7', at + 6 * 3_600_000, now)
+    await alerts.choose('e:7', new AlertChoice().with('BEFORE', true))
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(told).toEqual([])
+    scope.cancel()
+  })
+
   it('tells only what was chosen, and how', async () => {
     let now = match(EventState.PRE, '', null, null)
     const { alerts, store, scope } = setup(() => [shown(now, NOW, NOW + 7_200_000)])

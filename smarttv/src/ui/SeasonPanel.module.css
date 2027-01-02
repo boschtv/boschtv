@@ -1,0 +1,13 @@
+/* SeasonPanel.kt: floatingPanel(460.dp).fillMaxHeight(), as the panel of a league. */
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 460dp;
+  height: 484dp;
+}
+
+.list {
+  flex: 1 1 0%;
+  min-height: 0;
+}

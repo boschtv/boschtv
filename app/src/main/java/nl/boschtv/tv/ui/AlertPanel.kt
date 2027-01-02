@@ -99,6 +99,7 @@ fun LazyListScope.alertChoiceLines(choice: AlertChoice, sport: SportKind?, /** T
 internal fun alertKindName(k: AlertKind, sport: SportKind?): Int {
     val football = sport == null || sport == SportKind.FOOTBALL
     return when (k) {
+        AlertKind.BEFORE -> R.string.alerts_before
         AlertKind.START -> if (football) R.string.alert_kickoff else R.string.alerts_start
         AlertKind.GOALS -> R.string.alerts_goals
         AlertKind.RED_CARDS -> R.string.alerts_red_cards

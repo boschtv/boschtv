@@ -433,6 +433,8 @@ export function ChoiceRow(p: {
   /** [value] goes up and down with right and left: an arrow on either side of it, which a mouse can click. */
   steps?: (step: number) => void
   leading?: ReactNode
+  /** Another line of the list has a tick: its place stays free here, so the chips stand under each other. */
+  tickRoom?: boolean
   focus?: FocusProps
   testId?: string
 }): JSX.Element {
@@ -479,6 +481,8 @@ export function ChoiceRow(p: {
         <span className={css.chevron}>
           <SymIcon sym="ExpandMore" size={20} />
         </span>
+      ) : p.tickRoom ? (
+        <span className={css.tickRoom} />
       ) : null}
     </Focusable>
   )
@@ -522,15 +526,17 @@ export class TabFocus {
   }
 }
 
-/** One of [PanelTabs]: what it is about, small, over what is set there now ("Subtitles", "Dutch"). Without [title]: a plain choice. */
+/** One of [PanelTabs]: its name with an [icon], over what is set there now ("Subtitles", "Dutch"). Without [title]: a plain choice. */
 export interface PanelTab {
   title: string | null
   value: string
+  icon?: Sym
 }
 
 /**
- * A row of equal buttons at the top of a panel. [onFocus]: the remote only has to be on one for it to count
- * (pages of a panel); without it OK chooses. Coming in from elsewhere goes to the one that is [open].
+ * Tabs at the top of a panel: one dark rail with a part for each, so it reads as a switch between them. The open
+ * one lies on it as a piece of glass. [onFocus]: the remote only has to be on one for it to count (pages of a
+ * panel); without it OK chooses. Coming in from elsewhere goes to the one that is [open].
  */
 export function PanelTabs(p: {
   tabs: readonly PanelTab[]
@@ -554,8 +560,17 @@ export function PanelTabs(p: {
             },
           }}
         >
-          {tab.title !== null ? <div className={css.panelTabTitle + ' ' + css.oneLine}>{tab.title}</div> : null}
-          <div className={css.panelTabValue + ' ' + css.oneLine}>{tab.value}</div>
+          {tab.title !== null ? (
+            <>
+              <div className={css.panelTabTitle}>
+                {tab.icon ? <SymIcon sym={tab.icon} filled={i === p.open} size={15} className={css.panelTabIcon} /> : null}
+                <span className={css.oneLine}>{tab.title}</span>
+              </div>
+              <div className={css.panelTabValue + ' ' + css.oneLine}>{tab.value}</div>
+            </>
+          ) : (
+            <div className={css.panelTabTitle}>{tab.value}</div>
+          )}
         </Focusable>
       ))}
     </FocusGroup>

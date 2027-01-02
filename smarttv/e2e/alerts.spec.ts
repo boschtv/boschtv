@@ -319,8 +319,12 @@ test('alerts for a match: OK switches them on and opens what to tell and how, Ba
   await page.waitForTimeout(450)
   await page.screenshot({ path: SHOTS + 'alert-panel.png' })
   for (const id of ['alert-on', 'alert-START', 'alert-GOALS', 'alert-RED_CARDS', 'alert-HALF_TIME', 'alert-END', 'alert-CARD']) expect(await on(id)).toBe(true)
-  for (const id of ['alert-score', 'alert-LINE', 'alert-LIST']) expect(await on(id)).toBe(false)
-  // Down to half time, off; on to the small line.
+  for (const id of ['alert-BEFORE', 'alert-score', 'alert-LINE', 'alert-LIST']) expect(await on(id)).toBe(false)
+  // The reminder before the start on; half time off; on to the small line.
+  await expect(page.getByTestId('alert-BEFORE')).toHaveText('15 min before')
+  await walkTo(page, 'alert-BEFORE')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => on('alert-BEFORE')).toBe(true)
   await walkTo(page, 'alert-HALF_TIME')
   await page.keyboard.press('Enter')
   await expect.poll(() => on('alert-HALF_TIME')).toBe(false)
@@ -353,6 +357,7 @@ test('alerts for a race: its start and its winner, nothing about goals or the sc
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('alert-END')).toContainText('inner')
   await expect(page.getByText('Ziggo Sport · 21:00', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('alert-BEFORE')).toBeVisible()
   await expect(page.getByTestId('alert-START')).toBeVisible()
   await expect(page.getByTestId('alert-GOALS')).toHaveCount(0)
   await expect(page.getByTestId('alert-score')).toHaveCount(0)

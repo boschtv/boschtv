@@ -75,5 +75,7 @@ class LiveSearchAndAlertsTest {
         val start = 10L * 86_400_000L
         assertEquals(start, MatchAlerts.soonest(mapOf(MatchAlerts.key("0/espn 1", start) to start + 3_600_000L)))
         assertEquals(Long.MAX_VALUE, MatchAlerts.soonest(emptyMap()))
+        // What the scoreboard says goes before the estimate.
+        assertEquals(start + 5, MatchAlerts.soonest(mapOf("e:7" to start), mapOf("e:7" to start + 5)))
     }
 }

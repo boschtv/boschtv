@@ -80,12 +80,13 @@
   position: relative;
   height: 56dp;
   border-radius: 9dp;
-  background: var(--ink-surface);
   box-shadow: inset 0 0 0 1dp rgba(255, 255, 255, 0.14);
   color: var(--ink-soft);
 }
-.screen.on { box-shadow: inset 0 0 0 2dp var(--ink-accent-soft); }
-.screen[data-focused] { background: var(--ink-surface-hi); box-shadow: inset 0 0 0 3dp var(--ink-text); color: var(--ink-text); }
+.screen > div, .screen > span, .screen > svg { opacity: 0.5; }
+.screen.on > *, .screen[data-focused] > * { opacity: 1; }
+.screen.on { background: var(--ink-surface-hi); box-shadow: none; color: var(--ink-text); }
+.screen[data-focused] { box-shadow: inset 0 0 0 3dp var(--ink-text); color: var(--ink-text); }
 .miniCard { position: absolute; right: 7dp; top: 7dp; width: 36dp; border-radius: 3dp; overflow: hidden; background: var(--ink-bg); }
 .miniCardTop { height: 12dp; }
 .miniText { width: 20dp; height: 2dp; margin: 3dp; background: var(--ink-soft); }
@@ -93,7 +94,9 @@
 .miniLineLeft { width: 18dp; height: 7dp; }
 .miniLine .miniText { margin: 0 0 0 4dp; }
 .miniBell { position: absolute; left: 50%; top: 50%; margin: -10dp 0 0 -10dp; }
-.lookName { margin-top: 6dp; text-align: center; font-size: 11sp; line-height: 15sp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-muted); }
+.lookName { display: flex; align-items: center; justify-content: center; margin-top: 6dp; font-size: 11sp; line-height: 15sp; color: var(--ink-muted); }
+.lookTick { position: absolute; left: 7dp; bottom: 7dp; width: 16dp; height: 16dp; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--ink-text); color: var(--ink-bg); }
+.lookWord { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lookName.on { font-weight: 600; }
 .lookName.bright { color: var(--ink-text); }
 
