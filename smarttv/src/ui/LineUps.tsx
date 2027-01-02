@@ -14,6 +14,7 @@ import { substringAfter } from '../kit/strings'
 import { Pill } from './components/Basics'
 import { CARD_RED, CARD_YELLOW } from './MatchCharts'
 import { MatchSection } from './MatchParts'
+import { usePhoneKit } from './PanelShell'
 import { t } from './Texts'
 import css from './LineUps.module.css'
 
@@ -26,6 +27,7 @@ export interface Fielded {
 export function LineUps(p: { e: SportEvent; stats: Fielded; shown: boolean; rugby?: boolean }): JSX.Element | null {
   const { e, stats, shown } = p
   const rugby = p.rugby === true
+  const phone = usePhoneKit()
   const chosen = useFocusRequester()
   const [home, setHome] = useState(stats.homeLineUp !== null)
   const side = home ? stats.homeLineUp : stats.awayLineUp
@@ -45,7 +47,7 @@ export function LineUps(p: { e: SportEvent; stats: Fielded; shown: boolean; rugb
         {teams
           .filter((it) => it[2] !== null)
           .map(([isHome, team]) => (
-            <Pill
+            phone !== null ? <phone.Chip key={String(isHome)} label={team?.shortName ?? team?.name ?? ''} on={isHome === home} onTap={() => setHome(isHome)} /> : <Pill
               key={String(isHome)}
               text={team?.shortName ?? team?.name ?? ''}
               onClick={() => setHome(isHome)}
@@ -97,7 +99,7 @@ function Field(p: { side: LineUp; shown: boolean; tall: number; rugby: boolean }
   const high = n < 2 ? 64 : Math.min(64, (((tall - 58) / (n - 1) - 15) * (n - 1)) / n)
   const grass = useMemo(() => (rugby ? <RugbyGrass tall={tall} /> : <Grass tall={tall} />), [tall, rugby])
   return (
-    <div className={css.field} style={{ height: tall * DP + 'px' }}>
+    <div className={css.field} data-wide style={{ height: tall * DP + 'px' }}>
       {grass}
       {rows.map((row, r) => {
         const near = n < 2 ? 1 : r / (n - 1)

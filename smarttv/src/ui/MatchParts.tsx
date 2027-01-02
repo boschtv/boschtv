@@ -153,7 +153,7 @@ export function TrendChart(p: { one: Trend; two: Trend; labels: string[]; height
   }
   const px = (dp: number) => dp * DP + 'px'
   return (
-    <div className={css.chart} style={{ height: px(height) }}>
+    <div className={css.chart} data-wide style={{ height: px(height) }}>
       <svg className={css.lines} width={WIDTH * DP} height={height * DP} viewBox={`0 0 ${WIDTH} ${height}`}>
         {tens.map((ten) => (
           <line key={ten} x1={30} x2={right + 32} y1={y(ten)} y2={y(ten)} stroke="#ffffff" strokeOpacity={0.09} strokeWidth={1} />

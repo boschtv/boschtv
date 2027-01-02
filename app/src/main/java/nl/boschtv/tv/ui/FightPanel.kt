@@ -87,7 +87,7 @@ fun endingText(how: Ending): String = Texts.get(when (how) {
  * From the tile ([channels]) the first tab has the channels it is on.
  */
 @Composable
-fun FightPanel(match: LiveSport.Match, tour: Tournament, at: Session?, channels: Boolean, onPick: (LiveSport.Version) -> Unit) {
+fun FightPanel(match: LiveSport.Match, tour: Tournament, at: Session?, channels: Boolean, solid: Boolean, onPick: (LiveSport.Version) -> Unit) {
     val c = rememberContainer()
     val versions = if (channels) match.versions else emptyList()
     var shown by remember { mutableStateOf(false) }
@@ -133,7 +133,7 @@ fun FightPanel(match: LiveSport.Match, tour: Tournament, at: Session?, channels:
     var onTabs by remember { mutableStateOf(false) }
 
     val large = bout != null && tab != FightTab.CARD
-    Column(Modifier.floatingPanel(460.dp).fillMaxHeight().readsOn(list) { onTabs }) {
+    Column(Modifier.floatingPanel(460.dp, solid).fillMaxHeight().readsOn(list) { onTabs }) {
         if (large) FightHeader(bout!!, bout == main, fight, faces, shown) else NightHeader(match, t)
         if (tabs.size > 1) PanelTabs(tabs, tab, chip, { onTabs = it }) { wanted = it }
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = 10.dp, top = if (tabs.size > 1) 0.dp else 10.dp)) {

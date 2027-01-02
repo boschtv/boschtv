@@ -4,27 +4,27 @@ import { RaceTeam as RaceTeams } from '../core/Cameras'
 import type { LiveChannel } from '../data/LiveChannels'
 import { Circuits } from '../data/sport/Circuits'
 import type { LiveSport } from '../data/sport/LiveSport'
-import { EventState, SportKind, type LineUp, type MatchStats, type Moment, type Player, type SportEvent } from '../data/sport/Model'
+import { EventState, SportKind, type Moment, type SportEvent } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
-import { Scores } from '../data/sport/Scores'
 import { type Bout, type Side, Stage } from '../data/sport/Tournament'
 import { distinctBy, sortedBy } from '../kit/collections'
-import { EmojiText } from '../kit/Emoji'
-import { useFlow, useLaunched, useProduce } from '../kit/hooks'
+import { useLaunched, useProduce } from '../kit/hooks'
 import { orNull } from '../kit/scope'
-import { substringAfter, substringAfterLast, substringBefore } from '../kit/strings'
+import { substringAfterLast, substringBefore } from '../kit/strings'
 import { Playback } from '../player/Playback'
-import { dayLabel, dayTime, hm } from '../player/TimelineClock'
+import { dayTime, hm } from '../player/TimelineClock'
 import { cameraIcon, cameraTitle, CircuitLine, DriverDot, DriverPhoto, faded, sessionLine, teamColour, voiceTitle } from '../ui/Cameras'
 import { useContainer } from '../ui/Components'
-import { luminance } from '../ui/HeroArt'
-import { languageName, scoreLine, sportAiring, useScoreShown } from '../ui/LiveHome'
-import { momentText, goalText, statLines, type StatLine } from '../ui/MatchStats'
+import { languageName, sportAiring } from '../ui/LiveHome'
+import { DartsPanel } from '../ui/DartsPanel'
+import { FightPanel } from '../ui/FightPanel'
+import { MatchPanel } from '../ui/MatchStats'
 import { behind } from '../ui/RacePanel'
 import { stageName, startText } from '../ui/TournamentPanel'
 import { plural, t } from '../ui/Texts'
 import { useNav } from './nav'
 import { Chip, PageBar, Scroller, SheetLine, SheetSection } from './parts'
+import { OnPhone } from './SportPanel'
 import css from './Sport.module.css'
 
 /*
@@ -84,203 +84,13 @@ function Versions(p: { m: LiveSport.Match; onPick: (v: LiveSport.Version) => voi
 
 /* ---------- a match ---------- */
 
-/** Score, clock, who scored, cards, the line-ups and the numbers; up to date while it is open. [replay]: a goal again. */
+/** The match with its numbers, line-ups and charts; up to date while it is open. [replay]: a goal again. */
 export function MatchBody(p: { match: LiveSport.Match; replay: ((moment: Moment) => void) | null; watch?: ReactNode }): JSX.Element {
-  const c = useContainer()
-  const [m, setM] = useState(p.match)
-  const [stats, setStats] = useState<MatchStats | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const [lineUps, setLineUps] = useState(false)
-  useLaunched(
-    async (s) => {
-      let cur = p.match
-      for (;;) {
-        cur = await s.guard(c.sport.fresh(cur))
-        setM(cur)
-        const st = await s.guard(c.sport.stats(cur))
-        if (st !== null) setStats(st)
-        setLoaded(true)
-        if (cur.event.state === EventState.DONE) break
-        await s.delay(30_000)
-      }
-    },
-    [p.match.event.id],
-  )
-  const hiding = useFlow(Scores.hide)
-  const e = m.event
-  const shown = useScoreShown(e)
-  const hasLineUps = stats !== null && (stats.homeLineUp ?? stats.awayLineUp) !== null
-  const moments = stats !== null ? stats.moments.slice().reverse() : []
-  const lines = stats !== null ? statLines(stats.home, stats.away, (k) => t(k)) : []
-  const replay = p.replay
   return (
     <div data-testid="match-stats">
-      <div className={css.league}>
-        {e.state === EventState.LIVE ? <LIVE /> : null}
-        <span>{[e.leagueName, m.best.name].join(' · ')}</span>
-      </div>
-      <div className={css.score}>
-        <Team team={e.home} />
-        <div className={css.middle}>
-          <strong className={css.result}>{scoreLine(m, shown)}</strong>
-          <span className={e.state === EventState.LIVE ? css.clockLive : css.clock}>
-            {e.state === EventState.LIVE ? e.clock : e.state === EventState.DONE ? t('match_done') : dayLabel(e.start).trim() || t('today')}
-          </span>
-        </div>
-        <Team team={e.away} />
-      </div>
-      {shown && stats !== null && (stats.goals.length > 0 || stats.redCards.length > 0) ? (
-        <div className={css.events}>
-          <Events s={stats} home />
-          <Events s={stats} home={false} />
-        </div>
-      ) : null}
-      {p.watch ?? null}
-      {hiding && e.state !== EventState.PRE ? <SheetLine icon="Trophy" label={t('scores_show')} detail={shown ? undefined : t('results_hidden')} on={shown} onTap={() => Scores.toggle(e)} testId="sport-results" /> : null}
-      {hasLineUps && stats !== null ? (
-        <div className={css.chips}>
-          <Chip label={t('match_stats')} on={!lineUps} onTap={() => setLineUps(false)} />
-          <Chip label={t('lineups')} on={lineUps} onTap={() => setLineUps(true)} />
-        </div>
-      ) : null}
-      {hasLineUps && lineUps && stats !== null ? (
-        <LineUps e={e} stats={stats} shown={shown} />
-      ) : (
-        <>
-          {shown && replay !== null && moments.some((it) => it.at !== null) ? (
-            <>
-              <SheetSection title={t('match_moments')} />
-              {moments
-                .filter((it) => it.at !== null)
-                .map((mo, i) => (
-                  <SheetLine key={i} icon="Replay" label={momentText(mo)} detail={(mo.home ? e.home : e.away)?.shortName} onTap={() => replay(mo)} />
-                ))}
-            </>
-          ) : null}
-          {shown ? (
-            <>
-              {hasLineUps ? null : <SheetSection title={t('match_stats')} />}
-              {lines.length === 0 ? <p className={css.none}>{loaded ? t('no_stats_yet') : '…'}</p> : lines.map((l) => <Stat key={l.label} l={l} />)}
-            </>
-          ) : null}
-        </>
-      )}
-      <p className={css.source}>{t('stats_source')}</p>
-    </div>
-  )
-}
-
-function Team(p: { team: SportEvent['home'] }): JSX.Element {
-  const { team } = p
-  return (
-    <div className={css.team}>
-      {team?.logo ? <img className={css.crest} src={team.logo} alt="" /> : <span className={css.crest} />}
-      <span className={css.teamName}>{team?.shortName ?? team?.name ?? ''}</span>
-    </div>
-  )
-}
-
-/** One side's goals and red cards. */
-function Events(p: { s: MatchStats; home: boolean }): JSX.Element {
-  return (
-    <div className={p.home ? css.homeEvents : css.awayEvents}>
-      {p.s.goals.filter((g) => g.home === p.home).map((g, i) => (
-        <div key={'g' + i}>
-          <EmojiText>{'⚽ ' + goalText(g)}</EmojiText>
-        </div>
-      ))}
-      {p.s.redCards.filter((r) => r.home === p.home).map((r, i) => (
-        <div key={'r' + i}>
-          <EmojiText>{'🟥 ' + [r.minute, r.player].filter((x) => x.trim() !== '').join(' ')}</EmojiText>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function Stat(p: { l: StatLine }): JSX.Element {
-  const h = Math.min(Math.max(p.l.homeShare, 0.02), 0.98)
-  return (
-    <div className={css.stat}>
-      <div className={css.statWords}>
-        <strong>{p.l.home}</strong>
-        <span>{p.l.label}</span>
-        <strong>{p.l.away}</strong>
-      </div>
-      <div className={css.bar}>
-        <span className={css.barHome} style={{ flexGrow: h }} />
-        <span className={css.barAway} style={{ flexGrow: 1 - h }} />
-      </div>
-    </div>
-  )
-}
-
-const shirtName = (p: Player): string => substringAfter(p.shortName, '. ')
-
-/** One side at a time on its own pitch, its goalkeeper at the bottom; below it who came on, and the bench. */
-function LineUps(p: { e: SportEvent; stats: MatchStats; shown: boolean }): JSX.Element | null {
-  const { e, stats, shown } = p
-  const [home, setHome] = useState(stats.homeLineUp !== null)
-  const side = home ? stats.homeLineUp : stats.awayLineUp
-  if (side === null) return null
-  const on = side.bench.filter((it) => it.on !== null)
-  const bench = side.bench.filter((it) => it.on === null)
-  return (
-    <div data-testid="match-lineups">
-      <div className={css.sides}>
-        {stats.homeLineUp !== null ? <Chip label={e.home?.shortName ?? e.home?.name ?? ''} on={home} onTap={() => setHome(true)} /> : null}
-        {stats.awayLineUp !== null ? <Chip label={e.away?.shortName ?? e.away?.name ?? ''} on={!home} onTap={() => setHome(false)} /> : null}
-        <span className={css.formation}>{side.formation ?? ''}</span>
-      </div>
-      <Pitch side={side} shown={shown} />
-      {on.length > 0 ? <SheetSection title={t('lineup_subs')} /> : null}
-      {on.map((it, i) => (
-        <div key={i} className={css.line}>
-          <span className={css.minute}>{it.on}</span>
-          <span className={css.grow}>
-            <EmojiText>{[it.number, it.name].filter((x) => x !== null).join('  ') + (shown && it.goals > 0 ? '  ⚽' : '')}</EmojiText>
-          </span>
-          {it.forName !== null ? <span className={css.muted}>{t('lineup_for', it.forName)}</span> : null}
-        </div>
-      ))}
-      {bench.length > 0 ? (
-        <>
-          <SheetSection title={t('lineup_bench')} />
-          <p className={css.bench}>{bench.map((it) => [it.number, shirtName(it)].filter((x) => x !== null).join(' ')).join('  ·  ')}</p>
-        </>
-      ) : null}
-    </div>
-  )
-}
-
-function Pitch(p: { side: LineUp; shown: boolean }): JSX.Element {
-  const hex = p.side.color?.replace(/^#/, '') ?? ''
-  const shirt = /^[0-9a-fA-F]{6}$/.test(hex) ? hex : 'ffffff'
-  const n = parseInt(shirt, 16)
-  const light = luminance((n >> 16) & 255, (n >> 8) & 255, n & 255) > 0.4
-  return (
-    <div className={css.pitch}>
-      <span className={css.box} />
-      <span className={css.circle} />
-      {p.side.rows.slice().reverse().map((row, i) => (
-        <div key={i} className={css.pitchRow}>
-          {row.map((pl, j) => (
-            <div key={j} className={css.player}>
-              <span className={css.shirt} style={{ background: '#' + shirt, color: light ? '#10102a' : '#fff' }}>
-                {pl.number ?? ''}
-                {p.shown && pl.goals > 0 ? (
-                  <span className={css.goals}>
-                    <EmojiText>{pl.goals > 1 ? '⚽' + pl.goals : '⚽'}</EmojiText>
-                  </span>
-                ) : null}
-                {p.shown && (pl.yellow || pl.red) ? <span className={css.card} style={{ background: pl.red ? '#e5484d' : '#f2c230' }} /> : null}
-              </span>
-              <span className={css.playerName}>{shirtName(pl)}</span>
-              {pl.off !== null ? <span className={css.off}>{'↓ ' + pl.off}</span> : null}
-            </div>
-          ))}
-        </div>
-      ))}
+      <OnPhone watch={p.watch}>
+        <MatchPanel match={p.match} replay={p.replay} />
+      </OnPhone>
     </div>
   )
 }
@@ -544,12 +354,12 @@ const MOST = 32
 
 /**
  * The channels it is on ([onPick]; the player leaves them out), what is played now and next, the averages and the
- * rounds. What is over stays hidden until it is asked for, as you may still want to watch it; darts always shows it.
+ * rounds. What is over stays hidden until it is asked for, as you may still want to watch it.
  */
 export function TournamentBody(p: { m: LiveSport.Match; onPick?: (v: LiveSport.Version) => void }): JSX.Element | null {
   const c = useContainer()
   const [match, setMatch] = useState(p.m)
-  const [asked, setAsked] = useState(false)
+  const [shown, setShown] = useState(false)
   useLaunched(
     async (s) => {
       let cur = p.m
@@ -564,16 +374,21 @@ export function TournamentBody(p: { m: LiveSport.Match; onPick?: (v: LiveSport.V
   const e = match.event
   const tour = e.tournament
   if (tour === null) return null
-  const darts = tour.kind === SportKind.DARTS
-  const shown = darts || asked
   const now = Date.now()
   const session = tour.sessions.find((it) => it.start === e.start) ?? tour.session(now)
+  const watch = p.onPick ? <Versions m={match} onPick={p.onPick} /> : null
+  if (tour.kind === SportKind.DARTS || tour.kind === SportKind.FIGHTING)
+    return (
+      <div data-testid="tournament">
+        <OnPhone watch={watch}>
+          {tour.kind === SportKind.DARTS ? <DartsPanel match={match} tour={tour} session={session} channels={false} /> : <FightPanel match={match} tour={tour} session={session} channels={false} />}
+        </OnPhone>
+      </div>
+    )
   const played = session?.bouts ?? []
   const main = played[played.length - 1]
-  // A fight night leads with its main event, the last to be fought; the rest is in the order it is played.
-  const card = tour.kind === SportKind.FIGHTING
   const place = (b: Bout) => (b.state === EventState.LIVE ? 0 : b.state === EventState.PRE ? 1 : 2)
-  const bouts = (card ? played.slice().reverse() : sortedBy(played, place)).slice(0, MOST)
+  const bouts = sortedBy(played, place).slice(0, MOST)
   const mixed = distinctBy(bouts, (it) => it.stage.ordinal + '/' + it.round).length > 1
   const ahead: Bout[] = []
   tour.sessions.filter((it) => it.start > (session?.start ?? now)).forEach((it) => ahead.push(...it.bouts.filter((b) => b.sides.length === 2)))
@@ -586,13 +401,12 @@ export function TournamentBody(p: { m: LiveSport.Match; onPick?: (v: LiveSport.V
       </div>
       <h2 className={css.title}>{tour.name}</h2>
       {tour.place !== null ? <span className={css.muted}>{tour.place}</span> : null}
-      {p.onPick ? <Versions m={match} onPick={p.onPick} /> : null}
-      {tour.known && !darts ? <SheetLine icon="Trophy" label={t('results_show')} detail={shown ? undefined : t('results_hidden')} on={shown} onTap={() => setAsked(!shown)} testId="sport-results" /> : null}
-      {bouts.length > 0 ? <SheetSection title={t(card ? 'fight_card' : 'tournament_session')} /> : null}
-      {bouts.map((b, i) => {
-        const top = card && i === 0
-        const about = [top ? t('main_event') : null, b.group ?? (mixed && b.stage !== Stage.CARD ? stageName(b) : null), b.court].filter((x) => x !== null)
-        const time = b.state === EventState.LIVE ? null : b.state === EventState.DONE ? t('race_done') : tour.kind === SportKind.DARTS ? startText(tour, b) : b.start !== session?.start ? hm(b.start) : null
+      {watch}
+      {tour.known ? <SheetLine icon="Trophy" label={t('results_show')} detail={shown ? undefined : t('results_hidden')} on={shown} onTap={() => setShown(!shown)} testId="sport-results" /> : null}
+      {bouts.length > 0 ? <SheetSection title={t('tournament_session')} /> : null}
+      {bouts.map((b) => {
+        const about = [b.group ?? (mixed && b.stage !== Stage.CARD ? stageName(b) : null), b.court].filter((x) => x !== null)
+        const time = b.state === EventState.LIVE ? null : b.state === EventState.DONE ? t('race_done') : b.start !== session?.start ? hm(b.start) : null
         return <BoutCard key={b.id} b={b} shown={shown} about={about.join(' · ')} time={time} />
       })}
       {ahead.length > 0 ? <SheetSection title={t('tournament_ahead')} /> : null}

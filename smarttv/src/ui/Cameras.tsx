@@ -16,7 +16,7 @@ import { VerticalScroll } from '../kit/scroll'
 import { DP, px } from '../kit/stage'
 import { substringBefore } from '../kit/strings'
 import { dayTime } from '../player/TimelineClock'
-import { PanelHeader, PanelSection, floatingPanel, floatingPanelFocus } from './components/Basics'
+import { PanelHeader, PanelSection, floatingPanel, floatingPanelFocus, solidPanel } from './components/Basics'
 import { languageName } from './LiveHome'
 import { SymIcon, type Sym } from './Sym'
 import { t } from './Texts'
@@ -92,6 +92,7 @@ export function CamerasPanel(p: {
   current: string | null
   onPick: (ch: LiveChannel) => void
   onDone: () => void
+  solid?: boolean
 }): JSX.Element {
   const { set, board, current } = p
   const on = useFocusRequester()
@@ -140,7 +141,7 @@ export function CamerasPanel(p: {
   const circuit = f1 !== null ? Circuits.of(f1.circuit, f1.grandPrix) : null
   const many = set.feeds.length > 1
   return (
-    <FocusGroup className={floatingPanel + ' ' + css.panel} focus={floatingPanelFocus} data-testid="cameras-panel">
+    <FocusGroup className={floatingPanel + ' ' + css.panel + (p.solid === true ? ' ' + solidPanel : '')} focus={floatingPanelFocus} data-testid="cameras-panel">
       <div className={css.head}>
         <div className={css.headText}>
           <PanelHeader

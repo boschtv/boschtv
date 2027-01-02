@@ -5,7 +5,7 @@ import { EventState, SportKind } from '../data/sport/Model'
 import type { LiveSport } from '../data/sport/LiveSport'
 import { distinctBy, sortedBy } from '../kit/collections'
 import { useConst, useLaunched } from '../kit/hooks'
-import { Focusable, FocusGroup, useFocusRequester } from '../kit/focus/react'
+import { FocusGroup, useFocusRequester } from '../kit/focus/react'
 import { Image } from '../kit/Image'
 import { Key, type KeyEvent } from '../kit/keys'
 import { LazyColumn } from '../kit/lazy/LazyList'
@@ -14,12 +14,13 @@ import { Lines } from '../kit/Lines'
 import { DP } from '../kit/stage'
 import { LiveBadge } from '../player/LiveActivity'
 import { dayTime, hm } from '../player/TimelineClock'
-import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
+import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection, solidPanel } from './components/Basics'
 import { useContainer } from './Components'
 import { DartsPanel } from './DartsPanel'
 import { endingText, FightPanel } from './FightPanel'
 import { languageName } from './LiveHome'
 import { oneDecimal } from './MatchParts'
+import { Tap } from './PanelShell'
 import { t } from './Texts'
 import css from './TournamentPanel.module.css'
 
@@ -28,7 +29,7 @@ import css from './TournamentPanel.module.css'
  * now and next, and the results, averages and rounds. What is over stays hidden until you ask for it: you may
  * still want to watch it.
  */
-export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; players?: string[]; onPick?: (version: LiveSport.Version) => void }): JSX.Element | null {
+export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; players?: string[]; /** Over a page, not over video. */ solid?: boolean; onPick?: (version: LiveSport.Version) => void }): JSX.Element | null {
   const c = useContainer()
   const [match, setMatch] = useState(p.m)
   useLaunched(async (s) => {
@@ -53,8 +54,8 @@ export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; play
   const now = Date.now()
   const versions = p.channels ? match.versions : []
   const session = tour.sessions.find((it) => it.start === e.start) ?? tour.session(now)
-  if (tour.kind === SportKind.DARTS) return <DartsPanel match={match} tour={tour} session={session} channels={p.channels} players={p.players} onPick={p.onPick} />
-  if (tour.kind === SportKind.FIGHTING) return <FightPanel match={match} tour={tour} session={session} channels={p.channels} onPick={p.onPick} />
+  if (tour.kind === SportKind.DARTS) return <DartsPanel match={match} tour={tour} session={session} channels={p.channels} players={p.players} solid={p.solid} onPick={p.onPick} />
+  if (tour.kind === SportKind.FIGHTING) return <FightPanel match={match} tour={tour} session={session} channels={p.channels} solid={p.solid} onPick={p.onPick} />
   const items: Array<{ key: string; size: number; node: ReactNode }> = []
   const add: Add = (key, size, node) => items.push({ key, size, node })
   const main = session?.bouts[session.bouts.length - 1]
@@ -138,7 +139,7 @@ export function TournamentPanel(p: { m: LiveSport.Match; channels: boolean; play
     return true
   }
   return (
-    <FocusGroup className={floatingPanel + ' ' + css.panel} focus={{ ...floatingPanelFocus, onPreviewKey }} data-testid="tournament-panel">
+    <FocusGroup className={floatingPanel + ' ' + css.panel + (p.solid === true ? ' ' + solidPanel : '')} focus={{ ...floatingPanelFocus, onPreviewKey }} data-testid="tournament-panel">
       <LazyColumn
         state={list}
         count={items.length}
@@ -201,7 +202,7 @@ function BoutCard(p: { b: Bout; shown: boolean; big: boolean; about: string; tim
       <SideLine s={b.two} other={b.one} result={result} big={p.big} />
     </>
   )
-  return onOpen ? <Focusable className={cls} onClick={() => onOpen(b)}>{lines}</Focusable> : <div className={cls}>{lines}</div>
+  return onOpen ? <Tap className={cls} onTap={() => onOpen(b)}>{lines}</Tap> : <div className={cls}>{lines}</div>
 }
 
 function SideLine(p: { s: Side | null; other: Side | null; result: boolean; big: boolean }): JSX.Element {

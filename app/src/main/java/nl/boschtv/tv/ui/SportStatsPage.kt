@@ -188,7 +188,7 @@ fun SportStatsPage(onBack: () -> Unit) {
         is Opened.OfLeague -> LeaguePanel(o.league, facts[o.league.code], o.group, follows.map { it.key }.toSet()) { opened = null }
         is Opened.Choosing -> ChooseLeagues(o.kind, leagues(o.kind).map { it.code }.toSet(), clubs[o.kind].orEmpty()) { opened = null }
         is Opened.Darts -> worlds?.let { t -> t.event(System.currentTimeMillis())?.let { e ->
-            PanelOver({ opened = null }) { TournamentPanel(LiveSport.Match(e, emptyList()), channels = false, players = o.players) }
+            PanelOver({ opened = null }) { TournamentPanel(LiveSport.Match(e, emptyList()), channels = false, players = o.players, solid = true) }
         } }
         is Opened.Race -> board?.let { SeasonPanel(it, o.part) { opened = null } }
     }

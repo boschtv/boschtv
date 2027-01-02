@@ -69,6 +69,7 @@
 .bestValue {
   flex-shrink: 0;
   width: 36dp;
+  width: var(--best-value, 36dp);
   color: var(--ink-soft);
   font-size: 17sp;
   font-weight: 400;
@@ -84,6 +85,7 @@
 .bestWhat {
   flex-shrink: 0;
   width: 104dp;
+  width: var(--best-what, 104dp);
   color: var(--ink-muted);
   font-size: 12sp;
   font-weight: 400;
@@ -259,6 +261,7 @@
 .column {
   flex-shrink: 0;
   width: 40dp;
+  width: var(--player-value, 40dp);
   text-align: right;
   white-space: nowrap;
 }

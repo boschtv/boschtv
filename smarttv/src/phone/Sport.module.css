@@ -15,6 +15,8 @@
 }
 
 .league {
+  /* Clear of the shade under the bar. */
+  padding-top: 10px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -38,13 +40,6 @@
   min-width: 0;
 }
 
-.none, .bench {
-  margin: 8px 0;
-  color: var(--ink-soft);
-  font-size: 14px;
-  line-height: 1.6;
-}
-
 .source {
   margin: 20px 0 0;
   font-size: 12px;
@@ -56,219 +51,6 @@
   flex-wrap: wrap;
   gap: 8px;
   margin: 14px 0 8px;
-}
-
-.score {
-  display: flex;
-  align-items: flex-start;
-  margin: 18px 0 14px;
-}
-
-.team {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.crest {
-  width: 64px;
-  height: 64px;
-  object-fit: contain;
-}
-
-.teamName {
-  font-size: 15px;
-  font-weight: 600;
-  text-align: center;
-}
-
-.middle {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 8px 0;
-}
-
-.result {
-  font-size: 34px;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.clock {
-  font-size: 14px;
-  color: var(--ink-muted);
-}
-
-.clockLive {
-  font-size: 14px;
-  font-weight: 700;
-  color: #e5484d;
-}
-
-.events {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 12px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ink-soft);
-}
-
-.homeEvents {
-  flex: 1 1 0;
-  text-align: end;
-}
-
-.awayEvents {
-  flex: 1 1 0;
-}
-
-.stat {
-  padding: 9px 0;
-}
-
-.statWords {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-}
-
-.statWords > span {
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
-.bar {
-  display: flex;
-  gap: 3px;
-  height: 5px;
-  margin-top: 7px;
-}
-
-.bar > span {
-  flex-basis: 0;
-  border-radius: 3px;
-}
-
-.barHome {
-  background: var(--ink-accent);
-}
-
-.barAway {
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.sides {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 8px 0 10px;
-}
-
-.formation {
-  margin-inline-start: auto;
-  font-weight: 600;
-  font-size: 15px;
-}
-
-.pitch {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  min-height: 430px;
-  padding: 12px 4px;
-  overflow: hidden;
-  border-radius: 14px;
-  background: linear-gradient(#1d5a3a, #174a30);
-}
-
-.pitchRow {
-  position: relative;
-  display: flex;
-  justify-content: space-around;
-}
-
-.box {
-  position: absolute;
-  left: 24%;
-  right: 24%;
-  bottom: -2px;
-  height: 17%;
-  border: 2px solid rgba(255, 255, 255, 0.22);
-}
-
-.circle {
-  position: absolute;
-  left: 50%;
-  top: -52px;
-  width: 104px;
-  height: 104px;
-  margin-left: -52px;
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  border-radius: 50%;
-}
-
-.player {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.shirt {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.6);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.goals {
-  position: absolute;
-  top: -8px;
-  right: -12px;
-  font-size: 13px;
-}
-
-.card {
-  position: absolute;
-  left: -7px;
-  top: -4px;
-  width: 9px;
-  height: 13px;
-  border-radius: 2px;
-}
-
-.playerName {
-  max-width: 100%;
-  margin-top: 3px;
-  padding: 0 2px;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.off {
-  font-size: 10px;
-  opacity: 0.75;
 }
 
 .line {
@@ -284,11 +66,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.minute {
-  width: 34px;
-  color: var(--ink-muted);
 }
 
 .rank {
@@ -499,4 +276,3 @@
   font-size: 10px;
   line-height: 0;
 }
-

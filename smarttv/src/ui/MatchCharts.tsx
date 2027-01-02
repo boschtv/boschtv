@@ -45,7 +45,7 @@ export function OnTopChart({ s }: { s: MatchStats }): JSX.Element {
   const one = sides.reduce((least, it) => it.counts.reduce((min, n, i) => (n > 0 ? Math.min(min, Math.max(1, (REACH - Math.ceil(it.on[i]! / beside) * MARK) / n)) : min), least), 11)
   const middle = (WIDE * 45) / (slots * 5)
   return (
-    <div className={css.top}>
+    <div className={css.top} data-wide>
       <svg className={css.drawing} width={WIDE * DP} height={121 * DP}>
         <g transform={`scale(${DP})`}>
           <line x1={middle} x2={middle} y1={12} y2={96} stroke="#ffffff" strokeOpacity={0.16} strokeWidth={1} />
@@ -111,7 +111,7 @@ export function ShotMap({ e, s }: { e: SportEvent; s: MatchStats }): JSX.Element
   ].map(([deep, broad]) => ({ w: (w * deep!) / 105, h: (h * broad!) / 68 }))
   const name = (home: boolean) => `${(home ? e.home : e.away)?.shortName ?? ''} ${s.shots.filter((it) => it.home === home).length}`
   return (
-    <div className={css.map}>
+    <div className={css.map} data-wide>
       <svg className={css.drawing} width={WIDE * DP} height={high * DP}>
         <g transform={`scale(${DP})`}>
         {bands.map((i) => (

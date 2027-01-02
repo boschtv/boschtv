@@ -202,7 +202,7 @@ export function SportStatsPage(p: { onBack: () => void }): JSX.Element {
       {opened?.kind === 'choosing' ? (
         <ChooseLeagues kind={opened.sport} on={new Set(leagues(opened.sport).map((it) => it.code))} clubs={clubs.get(opened.sport) ?? new Map<string, string>()} onDone={close} />
       ) : null}
-      {darts !== null ? <PanelOver onDone={close}><TournamentPanel m={new LiveSport.Match(darts, [])} channels={false} players={players} /></PanelOver> : null}
+      {darts !== null ? <PanelOver onDone={close}><TournamentPanel m={new LiveSport.Match(darts, [])} channels={false} players={players} solid /></PanelOver> : null}
       {opened?.kind === 'race' && board !== null ? <SeasonPanel first={board} part={opened.part} onDone={close} /> : null}
     </>
   )

@@ -85,7 +85,7 @@ private enum class DartsTab { CHANNELS, OVERVIEW, SETS, DRAW, AVERAGES }
  * the channels it is on. Results always show here, also with the scores hidden: who opens it wants to see them.
  */
 @Composable
-fun DartsPanel(match: LiveSport.Match, t: Tournament, session: Session?, channels: Boolean, players: Set<String>?, onPick: (LiveSport.Version) -> Unit) {
+fun DartsPanel(match: LiveSport.Match, t: Tournament, session: Session?, channels: Boolean, players: Set<String>?, solid: Boolean, onPick: (LiveSport.Version) -> Unit) {
     val c = rememberContainer()
     val versions = if (channels) match.versions else emptyList()
     // The match picked by who play it: read again every minute, it is another object each time.
@@ -120,7 +120,7 @@ fun DartsPanel(match: LiveSport.Match, t: Tournament, session: Session?, channel
     var onTabs by remember { mutableStateOf(false) }
     fun open(b: Bout) { picked = b.sides.map { it.name }.toSet(); wanted = DartsTab.OVERVIEW; again++ }
 
-    Column(Modifier.floatingPanel(460.dp).fillMaxHeight().readsOn(list) { onTabs }) {
+    Column(Modifier.floatingPanel(460.dp, solid).fillMaxHeight().readsOn(list) { onTabs }) {
         if (tab == DartsTab.DRAW || tab == DartsTab.AVERAGES || bout == null) SlimHeader(match, t) else MatchHeader(t, bout, result, faces)
         if (tabs.size > 1) PanelTabs(tabs, tab, chip, { onTabs = it }) { wanted = it }
         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, contentPadding = PaddingValues(bottom = 10.dp, top = if (tabs.size > 1) 0.dp else 10.dp)) {

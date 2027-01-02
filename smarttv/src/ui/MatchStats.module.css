@@ -81,6 +81,7 @@
   top: 0;
   bottom: 0;
   width: 148dp;
+  width: var(--club-width, 148dp);
   padding: 0 8dp;
   display: flex;
   flex-direction: column;

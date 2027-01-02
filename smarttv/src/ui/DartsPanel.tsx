@@ -1,22 +1,22 @@
 /** ui/DartsPanel.kt: a darts tournament with one of its matches large at the top. */
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { DartsParser } from '../data/sport/DartsParser'
 import type { LiveSport } from '../data/sport/LiveSport'
 import { EventState } from '../data/sport/Model'
 import { type Bout, type Face, type Run, type Session, type Side, Stage, type Tournament } from '../data/sport/Tournament'
 import { distinct, distinctBy, mapNotNull, sortedBy, sortedWith, sumOf } from '../kit/collections'
-import { Focusable, FocusGroup, useFocusRequester } from '../kit/focus/react'
+import { useFocusRequester } from '../kit/focus/react'
 import { useLaunched } from '../kit/hooks'
 import { Image } from '../kit/Image'
-import { LazyColumn } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
 import { DP } from '../kit/stage'
 import { LiveBadge } from '../player/LiveActivity'
 import { dayTime, hm } from '../player/TimelineClock'
-import { ChoiceRow, floatingPanel, floatingPanelFocus } from './components/Basics'
+import { ChoiceRow, solidPanel } from './components/Basics'
 import { useContainer } from './Components'
 import { languageName } from './LiveHome'
-import { DuelLine, FactLine, MatchSection, oneDecimal, PanelFoot, PanelTabs, readsOn, share, TrendChart, VersusMiddle } from './MatchParts'
+import { DuelLine, FactLine, MatchSection, oneDecimal, readsOn, share, TrendChart, VersusMiddle } from './MatchParts'
+import { type PanelItem, PanelShell, Tap, usePhoneKit } from './PanelShell'
 import { Texts, t } from './Texts'
 import { AverageLine, BoutLine, type Add, addBouts, stageName, startText } from './TournamentPanel'
 import css from './DartsPanel.module.css'
@@ -35,7 +35,7 @@ const names = (b: Bout): string[] => b.sides.map((it) => it.name)
  * averages. Another match, from the draw or a list, takes its place there. From the tile ([channels]) the first tab
  * has the channels it is on. Results always show here, also with the scores hidden: who opens it wants to see them.
  */
-export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; session: Session | null; channels: boolean; players?: string[]; onPick?: (version: LiveSport.Version) => void }): JSX.Element {
+export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; session: Session | null; channels: boolean; players?: string[]; solid?: boolean | undefined; onPick?: (version: LiveSport.Version) => void }): JSX.Element {
   const c = useContainer()
   const { match, tour, session } = p
   const versions = p.channels ? match.versions : []
@@ -95,7 +95,8 @@ export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
     setAgain((n) => n + 1)
   }
 
-  const items: Array<{ key: string; size: number; node: ReactNode }> = []
+  const phone = usePhoneKit() !== null
+  const items: PanelItem[] = []
   const add: Add = (key, size, node) => items.push({ key, size, node })
   if (tab === 'CHANNELS') {
     versions.forEach((v, i) =>
@@ -116,8 +117,11 @@ export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
       ),
     )
     addSession(add, tour, session, open)
-  } else if (tab === 'OVERVIEW') addOverview(add, tour, bout, result, session, open)
-  else if (tab === 'SETS') addSets(add, bout!)
+  } else if (tab === 'OVERVIEW') {
+    addOverview(add, tour, bout, result, session, open)
+    // The phone has the channels above the tabs, so what else is played goes here.
+    if (phone && bout !== null) addSession(add, tour, session, open)
+  } else if (tab === 'SETS') addSets(add, bout!)
   else if (tab === 'DRAW') addDraw(add, tour, session, faces, open)
   else {
     const averages = tour.averages.slice(0, 16)
@@ -130,25 +134,21 @@ export function DartsPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
   const onScreen = tab === 'DRAW' ? ([] as string[]).concat(...tour.bracket.map(names)) : tab === 'AVERAGES' || bout === null ? [] : names(bout)
   const slim = tab === 'DRAW' || tab === 'AVERAGES' || bout === null
   return (
-    <FocusGroup
-      className={floatingPanel + ' ' + css.panel}
-      focus={{ ...floatingPanelFocus, onPreviewKey: readsOn(list, () => onTabs.current) }}
-      data-testid="tournament-panel"
-    >
-      {slim ? <SlimHeader match={match} tour={tour} /> : <MatchHeader tour={tour} b={bout} result={result} faces={faces} />}
-      {tabs.length > 1 ? <PanelTabs tabs={tabs} selected={tab} focus={chip} onSelect={setWanted} onFocus={(it) => void (onTabs.current = it)} /> : null}
-      <LazyColumn
-        state={list}
-        count={items.length}
-        itemKey={(i) => items[i]!.key}
-        itemSize={(i) => items[i]!.size}
-        contentPadding={{ top: tabs.length > 1 ? 0 : 10, bottom: 10 }}
-        className={css.list}
-      >
-        {(i) => items[i]!.node}
-      </LazyColumn>
-      {tour.known ? <PanelFoot text={footer(tour, mapNotNull(onScreen, (it) => faces.get(it) ?? null))} /> : null}
-    </FocusGroup>
+    <PanelShell
+      className={css.panel + (p.solid === true ? ' ' + solidPanel : '')}
+      listClass={css.list}
+      testId="tournament-panel"
+      header={slim ? <SlimHeader match={match} tour={tour} /> : <MatchHeader tour={tour} b={bout} result={result} faces={faces} />}
+      tabs={tabs}
+      tab={tab}
+      onTab={(it) => setWanted(it as DartsTab)}
+      focus={chip}
+      onTabs={(it) => void (onTabs.current = it)}
+      onPreviewKey={readsOn(list, () => onTabs.current)}
+      list={list}
+      items={items}
+      foot={tour.known ? footer(tour, mapNotNull(onScreen, (it) => faces.get(it) ?? null)) : null}
+    />
   )
 }
 
@@ -444,7 +444,7 @@ function Bracket(p: { all: readonly Bout[]; faces: ReadonlyMap<string, Face>; on
   const px = (dp: number) => dp * DP + 'px'
   const heads = [[0, t('stage_quarters_short')], [4, t('stage_semis_short')], [6, t('stage_final')]] as const
   return (
-    <div className={css.bracket}>
+    <div className={css.bracket} data-wide>
       {heads.map(([i, name], column) => {
         const start = p.all[i]!.start
         return <span key={i} className={css.column} style={{ left: px(COLUMNS[column]!) }}>{start > 0 ? name + ' · ' + dayOf(start) : name}</span>
@@ -469,7 +469,7 @@ function Bracket(p: { all: readonly Bout[]; faces: ReadonlyMap<string, Face>; on
         return b.sides.length < 2 ? (
           <div key={i} className={css.box} style={style}>{sides}</div>
         ) : (
-          <Focusable key={i} className={css.box} style={style} onClick={() => p.onOpen(b)}>{sides}</Focusable>
+          <Tap key={i} className={css.box!} style={style} onTap={() => p.onOpen(b)}>{sides}</Tap>
         )
       })}
     </div>
