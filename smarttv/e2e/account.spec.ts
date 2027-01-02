@@ -211,7 +211,8 @@ test('settings: the remote goes through the stats block by block, down to the po
         for (let i = 0; i < 12; i++) {
           const start = Math.floor(new Date(2027, 0, 1 + i * 4, 20).getTime() / 60_000)
           const live = i % 4 === 0
-          tx.objectStore('watched').put({ profileId: people[0]?.id ?? 1, titleKey: live ? 'l:BBC One' : keys[i % keys.length], start, ms: (60 + i) * 60_000, done: live ? 0 : 1, here: true })
+          // The last one brings its film to exactly 4 hours: a shorter text beside its bar.
+          tx.objectStore('watched').put({ profileId: people[0]?.id ?? 1, titleKey: live ? 'l:BBC One' : keys[i % keys.length], start, ms: (60 + i + (i === 11 ? 42 : 0)) * 60_000, done: live ? 0 : 1, here: true })
         }
         await new Promise((ok) => (tx.oncomplete = ok))
       }
@@ -232,6 +233,11 @@ test('settings: the remote goes through the stats block by block, down to the po
   }
   expect(seen.slice(1, 3)).toEqual(['When you watch', 'Genres'])
   expect(seen).toHaveLength(4)
+  // The bars compare only when each has the same room, however long the time beside it is.
+  const rooms = await page.getByTestId('stats-card').filter({ hasText: 'Genres' }).evaluate((e) =>
+    Array.from(e.querySelectorAll('[class*="lineRoom"]'), (it) => [Math.round(it.getBoundingClientRect().width), it.nextElementSibling!.textContent!.length] as const))
+  expect(new Set(rooms.map((it) => it[1])).size).toBeGreaterThan(1)
+  expect(new Set(rooms.map((it) => it[0])).size).toBe(1)
   await expect(page.locator('[data-key^="m:"][data-focused], [data-key^="m:"] [data-focused]')).toHaveCount(1)
   await page.screenshot({ path: SHOTS + 'settings-stats-end.png' })
   await press(page, 'ArrowUp', 4)

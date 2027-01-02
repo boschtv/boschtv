@@ -146,8 +146,13 @@
   background: var(--ink-accent);
 }
 
+/* As wide on every line, for the longest time in any language: the bars then have the same room and compare. */
 .lineAmount {
-  margin-left: 8dp;
+  width: 92dp;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding-left: 8dp;
+  text-align: right;
   color: var(--ink-muted);
   white-space: nowrap;
 }
