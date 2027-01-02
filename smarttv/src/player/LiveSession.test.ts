@@ -543,73 +543,15 @@ describe('LiveSession', () => {
 
   const last = () => opened()[opened().length - 1]
   const MIN = 60_000
-  /** Watches until [url] is opened, at most [minutes]. */
-  const until = async (url: string, minutes: number) => {
-    for (let s = 0; s < minutes * 60 && last() !== url; s++) await run(1000)
-    expect(last()).toBe(url)
-  }
-
-  it('aLighterVersionIsLeftForTheBestAgainWhileWatching', async () => {
+  it('aLighterVersionThatPlaysWellIsNeverInterrupted', async () => {
     await movesDown()
-    await run(9 * MIN)
-    expect(last()).toContain('/2.')
-    await until(`${HOST}/live/u/pw/1.ts`, 2)
-    expect(session.state.version.value?.copy.id).toBe(1)
-    engine.state('ready')
     const asked = opened().length
     await run(120 * MIN)
-    expect(opened().length).toBe(asked) // on the best: nothing more to try
-  })
-
-  it('aBestThatStillFailsIsLeftAtOnceAndTriedLessAndLess', async () => {
-    await movesDown()
-    const asked = opened().length
-    const at: number[] = []
-    const from = Date.now()
-    for (let i = 0; i < 240 * 6; i++) {
-      const before = opened().length
-      await run(10_000)
-      if (opened().length > before && last()?.includes('/1.')) {
-        at.push(Math.round((Date.now() - from) / MIN))
-        engine.fail(network)
-        await run(1000)
-        expect(last()).toBe(`${HOST}/live/u/pw/2.ts`)
-        engine.state('ready')
-      }
-    }
-    expect(at.length).toBe(3)
-    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(20)
-    expect(at[2]! - at[1]!).toBeGreaterThanOrEqual(40)
-    expect(opened().length - asked).toBe(6)
+    expect(opened().length).toBe(asked)
     expect(session.state.version.value?.copy.id).toBe(2)
-  })
-
-  it('aBestThatStaysSilentIsLeftAfterAFewSeconds', async () => {
-    await movesDown()
-    await until(`${HOST}/live/u/pw/1.ts`, 11)
-    engine.state('buffering')
-    await run(8000)
-    expect(last()).toBe(`${HOST}/live/u/pw/2.ts`)
-  })
-
-  it('aReplayStartedWhileTheBestIsTriedStaysAReplay', async () => {
-    await movesDown()
-    await until(`${HOST}/live/u/pw/1.ts`, 11)
-    const now = Date.now()
-    session.replay(A, { id: 1, channel: 'a', start: now - 7_200_000, stop: now - 3_600_000, title: 'x' } as unknown as ProgrammeEntity)
-    await run(500)
-    const asked = opened().length
-    engine.fail(network)
-    await run(3000)
-    expect(opened().slice(asked).every((it) => !it.includes('/live/'))).toBe(true)
-  })
-
-  it('thePreviewOnThePageDoesNotTryTheBestAgain', async () => {
-    await movesDown()
-    session.attach('page', false)
-    session.detach(host)
-    await run(60 * MIN)
-    expect(last()).toContain('/2.')
+    session.goLive() // opens again anyway: on the best
+    await run(100)
+    expect(session.state.version.value?.copy.id).toBe(1)
   })
 
   /** The stream in MPEG-TS fails twice, the other container plays. */
@@ -629,19 +571,6 @@ describe('LiveSession', () => {
     session.tune(B, true)
     await run(100)
     expect(last()).toBe(`${HOST}/live/u/pw/3.ts`)
-  })
-
-  it('theOtherContainerIsLeftAgainWhileWatching', async () => {
-    engine.state('ready')
-    await run(11_000)
-    await fallsToHls()
-    await run(9 * MIN)
-    expect(last()).toBe(`${HOST}/live/u/pw/1.m3u8`)
-    await until(`${HOST}/live/u/pw/1.ts`, 2)
-    engine.state('ready')
-    const asked = opened().length
-    await run(60 * MIN)
-    expect(opened().length).toBe(asked)
   })
 
   it('aLineWithoutMpegTsKeepsTheOtherContainerAndIsNotInterrupted', async () => {

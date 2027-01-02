@@ -29,6 +29,7 @@ import { LiveSport } from '../data/sport/LiveSport'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { MatchAlerts } from '../data/sport/MatchAlerts'
 import { Scores } from '../data/sport/Scores'
+import { SportTile } from '../data/sport/SportTile'
 import { EventState, MomentKind, Sport } from '../data/sport/Model'
 import { Activity } from '../kit/activity'
 import { AnimatedVisibility } from '../kit/anim'
@@ -257,6 +258,12 @@ const passOn: ReadonlySet<Key> = new Set([Key.SEARCH, Key.EXIT])
 /** Whether OK is held long enough to be a long press: Android's second repeat, or the kit's long press. */
 /** [m] once it has begun. */
 const begun = (m: LiveSport.Match | null): LiveSport.Match | null => (m !== null && m.event.state !== EventState.PRE ? m : null)
+
+/** [m] when there are numbers to show for it. */
+const withStats = (m: LiveSport.Match | null): LiveSport.Match | null => (m !== null && LiveSport.hasStats(m.event) ? m : null)
+
+/** How long the cameras wait for the guide of a channel just opened, to know what is on. */
+const GUIDE_WAIT_MS = 1_500
 
 const OK_LONG_MS = LONG_PRESS_MS + 100
 
@@ -1179,12 +1186,15 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
     // What the Live TV page knew already, at once: looking again can take a while, and until then there was no other channel to switch to.
     sc.invokeOnCancel(() => c.alerts.left())
     ui.event.value = family !== null ? c.sport.knownOn(family) : null
+    ui.match.value = withStats(ui.event.value)
+    // What the guide says is on: a channel named after Formula 1 shows darts too.
+    for (let waited = 0; s.guideOf !== family && waited < GUIDE_WAIT_MS; waited += 100) await sc.delay(100)
     for (;;) {
       const m = family !== null ? await sc.guard(orNull(() => c.sport.onChannel(family))) : null
       ui.event.value = m
       const ch = s.current.value
       const racing = m !== null && m.event.sport === Sport.F1 ? m : null
-      ui.cameras.value = ch !== null ? await sc.guard(orNull(() => c.live.cameras(ch, racing !== null, s.broadcast.value, racing !== null ? racing.versions.map((it) => it.channel) : []))) : null
+      ui.cameras.value = ch !== null ? await sc.guard(orNull(() => c.live.cameras(ch, racing !== null, s.broadcast.value, racing !== null ? racing.versions.map((it) => it.channel) : [], SportTile.otherSport(m?.event ?? null, s.guideOf === family ? (s.passed.value ?? s.programmes.value[0] ?? null) : null)))) : null
       if (ui.cameras.value === null && ui.panel.value === LivePanel.CAMERAS) a.close()
       if (ui.panel.value === LivePanel.OTHERS && !s.refused.value && a.others().length === 0) a.close()
       // Said once, the first time there are any: OK opens them.
@@ -1192,7 +1202,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         a.camerasSaid = true
         a.note(new LiveNote(t('cameras'), t('cameras_note'), () => a.open(LivePanel.CAMERAS)))
       }
-      ui.match.value = m !== null && LiveSport.hasStats(m.event) ? m : null
+      ui.match.value = withStats(m)
       c.alerts.watching(s.replay.value === null ? begun(ui.match.value)?.event ?? null : null, s.current.value)
       if (ui.cameras.value === null && racing === null) ui.race.value = null
       else {
@@ -1225,7 +1235,8 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
       ui.moments.value = list
       const old: Set<string> | null = seen
       // A match with alerts on says so itself (below), with the score: not twice. Nor with its score hidden.
-      if (old !== null) {
+      // And only while a football match is on here: anyone watching something else did not ask for football.
+      if (old !== null && begun(ui.match.value)?.event.sport === Sport.SOCCER) {
         const on = c.alerts.on.value
         const mm = firstOrNull(list, (it) => !old.has(it.key) && Scores.visible(it.match.event) && it.moment.kind !== MomentKind.YELLOW && !MatchAlerts.keysOf(it.match).some((k) => on.has(k)) && !c.alerts.followed(it.match.event))
         if (mm !== null) a.note(new LiveNote(a.momentLabel(mm), t('moment_added'), () => a.open(LivePanel.MOMENTS)))
@@ -1390,10 +1401,10 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
           current={current?.family ?? null}
           queued={new Set((queue?.moments ?? []).map((it) => it.key))}
           breakLabel={breakLabel}
-          onWatch={(mm) => {
+          onWatch={(list) => {
             a.close()
             ui.bar.value = false
-            a.watchClips([mm])
+            a.watchClips(list)
           }}
           onLater={(mm) => a.saveForBreak(mm)}
         />
@@ -1626,7 +1637,7 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
           {match === null && race === null && tournament !== null ? <IconAction icon="Leaderboard" label={t('tournament_panel')} onClick={() => a.open(LivePanel.MATCH)} plain /> : null}
           {cameras !== null ? <IconAction icon="Videocam" label={t('cameras')} onClick={() => a.open(LivePanel.CAMERAS)} plain /> : null}
           {others.length > 0 ? <IconAction icon="SwapHoriz" label={t('others_button')} onClick={() => a.open(LivePanel.OTHERS)} plain /> : null}
-          {moments.length > 0 ? <IconAction icon="History" label={t('moments')} onClick={() => a.open(LivePanel.MOMENTS)} plain /> : null}
+          {moments.length > 0 && begun(match)?.event.sport === Sport.SOCCER ? <IconAction icon="History" label={t('moments')} onClick={() => a.open(LivePanel.MOMENTS)} plain /> : null}
           {match !== null ? <AlertBell key_={MatchAlerts.key(match.event)} until={MatchAlerts.until(match.event)} event={match.event} plain /> : null}
           {ch.archive && pr !== null && replay?.start !== pr.start ? (
             <IconAction

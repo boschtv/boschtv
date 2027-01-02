@@ -1,15 +1,20 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { GuideGenre } from '../core/GuideGenre'
 import type { Airing, ProgrammeEntity } from '../data/db/Entities'
 import type { LiveChannel } from '../data/LiveChannels'
 import { useFlow } from '../kit/hooks'
 import { LiveSport } from '../data/sport/LiveSport'
-import { Sport } from '../data/sport/Model'
+import { EventState, Sport, SportKind } from '../data/sport/Model'
+import { MomentList } from '../data/sport/MomentList'
+import { Scores } from '../data/sport/Scores'
 import { otherChannelDetail, type LiveActivity } from '../player/LiveActivity'
 import { PictureSize } from '../player/LiveSession'
 import { Playback } from '../player/Playback'
 import type { TrackOption } from '../player/PlayerActivity'
 import { useContainer } from '../ui/Components'
+import { matchLine } from '../ui/Moments'
+import { momentText } from '../ui/MatchStats'
+import { signOf } from '../ui/SportArt'
 import { t } from '../ui/Texts'
 import { ChannelList, GuideGrid } from './Guide'
 import { useNav } from './nav'
@@ -262,13 +267,17 @@ export function ChannelsPage(): JSX.Element {
   )
 }
 
+const NO_MOMENTS: LiveSport.MatchMoment[] = []
+
 /** The sport on the channel that plays, as the TV's player knows it: what there is to open, and what it is called. */
 export function useSport(a: LiveActivity) {
   const match = useFlow(a.ui.match)
   const race = useFlow(a.ui.race)
   const tournament = useFlow(a.ui.tournament)
   const cameras = useFlow(a.ui.cameras)
-  const moments = useFlow(a.ui.moments)
+  const all = useFlow(a.ui.moments)
+  // Only with a football match on this channel; the other matches are in the list then.
+  const moments = match !== null && match.event.sport === Sport.SOCCER && match.event.state !== EventState.PRE ? all : NO_MOMENTS
   const event = useFlow(a.ui.event)
   useFlow(a.session.state.current)
   const others = a.others()
@@ -371,21 +380,55 @@ export function LiveOthersPanel(p: { activity: LiveActivity; big: boolean; onClo
 
 /** Goals and cards of the matches on now, to see again as a short clip. */
 export function LiveMomentsPanel(p: { activity: LiveActivity; big: boolean; onClose: () => void }): JSX.Element {
-  const { moments } = useSport(p.activity)
+  const c = useContainer()
+  const moments = useFlow(p.activity.ui.moments)
+  const current = useFlow(c.liveSession.state.current)
+  const hide = useFlow(Scores.hide)
+  const asked = useFlow(Scores.shown)
+  const [openMatch, setOpenMatch] = useState<string | null>(null)
+  const { here, others } = MomentList.laid(moments, current?.family ?? null)
+  const watch = (list: LiveSport.MatchMoment[]) => {
+    p.onClose()
+    p.activity.watchClips(list)
+  }
+  const ofMatch = (g: LiveSport.MatchMoment[]) => {
+    const e = g[0]!.match.event
+    // Hidden until asked for: what happened in it is the spoiler.
+    if (!Scores.visible(e, hide, asked)) return <SheetLine icon="Trophy" label={t('scores_show')} detail={t('results_hidden')} onTap={() => Scores.toggle(e)} />
+    const missed = MomentList.missed(g)
+    return (
+      <>
+        {missed.length > 0 ? <SheetLine icon="PlayArrow" label={t('moments_missed')} detail={missed.length > 1 ? t('n_moments', missed.length) : null} onTap={() => watch(missed)} testId="moments-missed" /> : null}
+        {g.slice().reverse().map((mm) => (
+          <SheetLine key={mm.key} icon="Replay" label={momentText(mm.moment)} detail={(mm.moment.home ? e.home : e.away)?.shortName ?? null} onTap={() => watch([mm])} />
+        ))}
+      </>
+    )
+  }
   return (
     <PanelFrame big={p.big} title={t('moments')} onClose={p.onClose} testId="phone-moments">
       <div className={css.sport}>
-        {moments.map((mm) => (
-          <SheetLine
-            key={mm.key}
-            icon="Replay"
-            label={p.activity.momentLabel(mm)}
-            onTap={() => {
-              p.onClose()
-              p.activity.watchClips([mm])
-            }}
-          />
-        ))}
+        {here.length > 0 ? (
+          <>
+            <Section big={p.big} title={matchLine(here[0]!.match.event, Scores.visible(here[0]!.match.event, hide, asked))} />
+            {ofMatch(here)}
+            {others.length > 0 ? <Section big={p.big} title={t('moments_others')} /> : null}
+          </>
+        ) : null}
+        {others.map((g) => {
+          const e = g[0]!.match.event
+          return (
+            <div key={e.id}>
+              <SheetLine
+                icon={openMatch === e.id ? 'ExpandMore' : signOf(SportKind.FOOTBALL)}
+                label={matchLine(e, Scores.visible(e, hide, asked))}
+                detail={[g[0]!.channel.name, e.clock].filter((x) => x.trim() !== '').join(' · ')}
+                onTap={() => setOpenMatch(openMatch === e.id ? null : e.id)}
+              />
+              {openMatch === e.id ? <div className={css.nested}>{ofMatch(g)}</div> : null}
+            </div>
+          )
+        })}
       </div>
     </PanelFrame>
   )

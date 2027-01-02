@@ -34,6 +34,12 @@ object SportTile {
 
     private fun kindIn(text: String): SportKind? = if (text.isEmpty()) null else words.firstOrNull { it.second.containsMatchIn(text) }?.first
 
+    /** Whether something else than motor racing is known to be on: [on] by the scoreboard, [now] by the guide. Not known: false. */
+    fun otherSport(on: SportEvent?, now: nl.boschtv.tv.data.db.ProgrammeEntity?): Boolean {
+        val kind = if (on != null) kindOf(on) else now?.let { kindOf(it.categories?.split('|').orEmpty(), it.title, it.subtitle) }
+        return kind != null && kind != SportKind.MOTORSPORT
+    }
+
     fun kindOf(e: SportEvent): SportKind = when (e.sport) {
         Sport.SOCCER -> SportKind.FOOTBALL
         Sport.F1 -> SportKind.MOTORSPORT

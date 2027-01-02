@@ -28,7 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -122,7 +124,8 @@ fun ProgrammePage(
     // Every time it is on: another channel, another day. A film on just this once: other films instead.
     val again = airings.filter { it.start != a.start || it.family != a.family }
     val others = again.ifEmpty { moreFilms }.distinctBy { it.family + it.start }
-    Box(Modifier.fillMaxSize().background(Ink.Bg)) {
+    // The remote stays on this page: nothing of the page under it can be reached past an edge.
+    Box(Modifier.fillMaxSize().background(Ink.Bg).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()) {
         val picture = art2?.backdrop ?: a.image
         Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.66f).fillMaxHeight(0.665f)) {
             // A match, race or tournament has its own picture, as on the Live TV page.
@@ -154,6 +157,8 @@ fun ProgrammePage(
                     mine != null -> MainButton(stringResource(R.string.watch_in_library), { Playback.title(ctx, mine) }, Modifier.focusRequester(first), icon = Sym.PlayArrow)
                     else -> MainButton(stringResource(R.string.follow), { scope.launch { c.liveLibrary.toggleFollow(a) } }, Modifier.focusRequester(first), icon = Sym.Star)
                 }
+                // Before it begins: the channel itself, for what is on until then.
+                if (!live && !aired) MainButton(stringResource(R.string.open_channel), { onWatch(channel) }, primary = false, icon = Sym.PlayArrow)
                 // A film you have: watch it at once, without waiting or adverts.
                 if (mine != null && (live || !aired)) MainButton(stringResource(R.string.watch_in_library), { Playback.title(ctx, mine) }, primary = false, icon = Sym.Movie)
                 if (live && inArchive) IconAction(Sym.Replay, stringResource(R.string.watch_from_start), { onReplay(channel, a) })

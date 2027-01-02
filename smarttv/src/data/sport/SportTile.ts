@@ -1,4 +1,5 @@
 import { Regex } from '../../core/Kt'
+import type { ProgrammeEntity } from '../db/Entities'
 import { Leagues, Sport, SportEvent, SportKind, Team } from './Model'
 import { Names } from './Names'
 
@@ -98,6 +99,12 @@ export const SportTile = {
   /** Which sport a programme says it is, by its categories and else by its title; null when it doesn't say. */
   kindOf(categories: readonly string[], title: string | null, subtitle: string | null = null): SportKind | null {
     return kindIn(Names.fold(categories.join(' '))) ?? kindIn(Names.fold([title, subtitle].filter((it) => it !== null).join(' ')))
+  },
+
+  /** Whether something else than motor racing is known to be on: [on] by the scoreboard, [now] by the guide. Not known: false. */
+  otherSport(on: SportEvent | null, now: ProgrammeEntity | null): boolean {
+    const kind = on !== null ? SportTile.kindOfEvent(on) : now !== null ? SportTile.kindOf(now.categories != null ? now.categories.split('|') : [], now.title, now.subtitle) : null
+    return kind !== null && kind !== SportKind.MOTORSPORT
   },
 
   kindOfEvent(e: SportEvent): SportKind {

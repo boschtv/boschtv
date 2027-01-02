@@ -265,6 +265,8 @@ export function ProgrammePage(p: {
             count and so lift the circles above the main button. */}
         <FocusGroup className={css.buttons} data={{ 'data-testid': 'programme-buttons' }}>
           {main}
+          {/* Before it begins: the channel itself, for what is on until then. */}
+          {!live && !aired ? <MainButton text={t('open_channel')} onClick={() => onWatch(channel)} primary={false} icon="PlayArrow" /> : null}
           {/* A film you have: watch it at once, without waiting or adverts. */}
           {mine != null && (live || !aired) ? <MainButton text={t('watch_in_library')} onClick={() => Playback.title(mine)} primary={false} icon="Movie" /> : null}
           {live && inArchive ? <IconAction icon="Replay" label={t('watch_from_start')} onClick={() => onReplay(channel, a)} /> : null}

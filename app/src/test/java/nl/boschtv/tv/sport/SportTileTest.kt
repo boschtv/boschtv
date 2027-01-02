@@ -105,6 +105,17 @@ class SportTileTest {
         assertNull(kind("Journaal", "Nieuws"))
     }
 
+    @Test fun aChannelNamedAfterARaceShowsSomethingElse() {
+        fun on(title: String, categories: String? = null) = nl.boschtv.tv.data.db.ProgrammeEntity(1, 0, 1, title, null, categories = categories)
+        assertEquals(true, SportTile.otherSport(null, on("World Darts Championship")))
+        assertEquals(true, SportTile.otherSport(null, on("Studio", "Sport|Voetbal")))
+        assertEquals(false, SportTile.otherSport(null, on("Formule 1: Grand Prix van Abu Dhabi")))
+        // The scoreboard goes before the guide; not known is not another sport.
+        assertEquals(true, SportTile.otherSport(arsenal, on("Formule 1: Grand Prix van Abu Dhabi")))
+        assertEquals(false, SportTile.otherSport(null, on("Journaal", "Nieuws")))
+        assertEquals(false, SportTile.otherSport(null, null))
+    }
+
     @Test fun anEventsKindIsItsLeagues() {
         assertEquals(SportKind.BASKETBALL, SportTile.kindOf(jazz))
         assertEquals(SportKind.RUGBY, SportTile.kindOf(bristol))

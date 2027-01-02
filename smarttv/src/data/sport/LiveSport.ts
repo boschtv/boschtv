@@ -25,6 +25,7 @@ import { Game, type GameStats } from './Game'
 import { GuideItem, MatchFinder, type EventVersion } from './MatchFinder'
 import { SportTile } from './SportTile'
 import { EventState, League, Leagues, MatchStats, Moment, Sport, SportEvent, SportKind, TableGroup, Team } from './Model'
+import { MomentList } from './MomentList'
 import { RaceBoard } from './RaceBoard'
 import { SportRanking } from './SportRanking'
 import { StatsLeagues } from './StatsLeagues'
@@ -185,10 +186,10 @@ export class LiveSport {
     return orNull(() => this.espn.game(m.event))
   }
 
-  /** Every goal and card so far in today's soccer matches that can be watched again (newest match first). */
+  /** Every goal and card so far in today's soccer matches that can be watched again (your own clubs first, then the matches being played). */
   async moments(): Promise<LiveSport.MatchMoment[]> {
     const out: LiveSport.MatchMoment[] = []
-    sortedByDescending((await this.today()).filter((it) => it.event.sport === Sport.SOCCER && it.event.state !== EventState.PRE), (it) => it.event.start)
+    MomentList.sorted((await this.today()).filter((it) => it.event.sport === Sport.SOCCER && it.event.state !== EventState.PRE), this.follows(), (it: LiveSport.Match) => it.event)
       .forEach((m) => {
         const ch = m.versions.find((it) => it.channel.archive)?.channel
         if (ch === undefined) return

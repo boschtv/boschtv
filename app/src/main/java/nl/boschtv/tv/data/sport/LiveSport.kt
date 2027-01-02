@@ -148,15 +148,14 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     /** The numbers of a basketball, American football, ice hockey or rugby game; null when ESPN has none (yet) or can't be reached. */
     suspend fun game(m: Match): GameStats? = runCatching { espn.game(m.event) }.getOrNull()
 
-    /** A goal or a card of a match on one of the viewer's channels with catch-up: one line of the Moments list. */
+    /** A goal or a card of a match on one of the viewer's channels with catch-up: one line of the Replays list. */
     data class MatchMoment(val match: Match, val moment: Moment, val channel: LiveChannel) {
         /** The same moment from one minute to the next, as the list is refreshed. */
         val key: String get() = "${match.event.id}|${moment.kind}|${moment.minute}|${moment.player}"
     }
 
-    /** Every goal and card so far in today's soccer matches that can be watched again (newest match first). */
-    suspend fun moments(): List<MatchMoment> = today().filter { it.event.sport == Sport.SOCCER && it.event.state != EventState.PRE }
-        .sortedByDescending { it.event.start }
+    /** Every goal and card so far in today's soccer matches that can be watched again (your own clubs first, then the matches being played). */
+    suspend fun moments(): List<MatchMoment> = MomentList.sorted(today().filter { it.event.sport == Sport.SOCCER && it.event.state != EventState.PRE }, follows()) { it.event }
         .flatMap { m ->
             val ch = m.versions.firstOrNull { it.channel.archive }?.channel ?: return@flatMap emptyList()
             m.event.moments.map { MatchMoment(m, it, ch) }

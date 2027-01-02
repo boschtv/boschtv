@@ -92,6 +92,14 @@ test('moments: this channel first, OK opens the two choices, watch now, or keep 
   const b = await box(page, '[data-testid="moments-panel"]')
   expect(b.width).toBeCloseTo(880, 0)
   // The match on the current channel comes first: AZ, its latest moment on top.
+  // On top of it all goals and red cards after each other.
+  expect(await focusedText(page)).toContain('Watch what you missed')
+  await page.screenshot({ path: SHOTS + 'moments.png' })
+  await page.keyboard.press('Enter')
+  const all = (await log(page)).filter((l) => l.indexOf('watch ') === 0).pop() ?? ''
+  expect(all.indexOf('Pavlidis')).toBeGreaterThan(0)
+  expect(all.indexOf('Parrott')).toBeGreaterThan(all.indexOf('Pavlidis'))
+  await page.keyboard.press('ArrowDown')
   expect(await focusedText(page)).toContain("30' Parrott (P)")
   await page.keyboard.press('Enter')
   await settle(page)
@@ -112,7 +120,34 @@ test('moments: this channel first, OK opens the two choices, watch now, or keep 
   expect(await focusedText(page)).toMatch(/^Not at/i)
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Enter')
-  expect((await log(page)).some((l) => l.indexOf('watch ') === 0)).toBe(true)
+  const one = (await log(page)).filter((l) => l.indexOf('watch ') === 0).pop() ?? ''
+  expect(one).toContain('Parrott')
+  expect(one).not.toContain('Pavlidis')
+  expect(errors).toEqual([])
+})
+
+test('moments: another match is one line, and OK opens it', async ({ page }) => {
+  const errors: string[] = []
+  await open(page, 'moments', errors)
+  await expect(page.getByTestId('moments-panel')).toBeVisible({ timeout: 20_000 })
+  await settle(page)
+  await expect(page.getByTestId('moments-panel')).not.toContainText('Saka')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+  expect(await focusedText(page)).toContain('Arsenal 1 – 1 Real Madrid')
+  await page.keyboard.press('Enter')
+  await settle(page)
+  await page.keyboard.press('ArrowDown')
+  expect(await focusedText(page)).toContain('Watch what you missed')
+  await page.screenshot({ path: SHOTS + 'moments-other.png' })
+  await page.keyboard.press('Enter')
+  const all = (await log(page)).filter((l) => l.indexOf('watch ') === 0).pop() ?? ''
+  // The goals and the red card; the yellow one can be picked by itself.
+  for (const who of ['Saka', 'Vinícius', 'Rice']) expect(all).toContain(who)
+  expect(all).not.toContain('Tchouaméni')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await settle(page)
+  await expect(page.getByTestId('moments-panel')).not.toContainText('Saka')
   expect(errors).toEqual([])
 })
 

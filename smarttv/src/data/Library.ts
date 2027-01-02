@@ -449,7 +449,7 @@ export class Library {
       const still = s !== null && !isBlank(s) ? s : null
       out.push(c.copy({
         progress: p.durationMs > 0 ? coerceIn(f32(f32(p.positionMs) / f32(p.durationMs)), 0, 1) : 0,
-        label: p.label ?? this.remaining(p), wideImage: still ?? p.image ?? c.backdrop,
+        label: p.label ?? this.remaining(p), wideImage: wideOf(p, c, still),
       }))
     }
     return out
@@ -822,6 +822,11 @@ export function javaHashOrder(keys: readonly string[]): string[] {
  * name any more (another provider writes it differently) does the guide id decide, and then the first
  * channel with that id ([byEpgId]) is taken, not all its HD and 4K variants. Favourites without a channel are left out.
  */
+/** A film by its picture of now: the one kept when it was played is wrong once the film turns out to be another. */
+export function wideOf(p: ProgressEntity, c: Pick<Card, 'backdrop'>, still: string | null): string | null {
+  return isEpisode(p) ? still ?? p.image ?? c.backdrop : c.backdrop ?? p.image
+}
+
 export function matchFavorites(
   favorites: readonly FavoriteEntity[], byName: readonly ChannelEntity[], byEpgId: readonly ChannelEntity[],
 ): Map<FavoriteEntity, ChannelEntity[]> {
