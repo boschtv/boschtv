@@ -128,7 +128,17 @@ async function unpackMac(dmg, dir, version) {
 /** Starts [command] once this process has ended: a second copy beside the first would close itself. */
 function startAfterQuit(command, env = process.env) {
   const wait = 'while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; exec "$@"'
-  spawn('/bin/sh', ['-c', wait, String(process.pid), ...command], { detached: true, stdio: 'ignore', env }).unref()
+  const start = (stdio) => spawn('/bin/sh', ['-c', wait, String(process.pid), ...command], { detached: true, stdio, env }).unref()
+  if (process.platform !== 'linux') return start('ignore')
+  // On Linux a program started from here inherits files this one has open. One of them keeps the old AppImage
+  // mounted, with a process of its own, for as long as the new version runs. So every one becomes /dev/null.
+  const nothing = fs.openSync('/dev/null', 'r+')
+  try {
+    const last = Math.max(...fs.readdirSync('/proc/self/fd').map(Number))
+    start(new Array(last + 1).fill(nothing))
+  } finally {
+    fs.closeSync(nothing)
+  }
 }
 
 /** Starts a program that goes on without this one; throws when the computer does not let it start. */

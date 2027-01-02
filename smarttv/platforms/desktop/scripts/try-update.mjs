@@ -186,6 +186,8 @@ try {
   })
   // A starting app clears what the update left, so this folder goes once the new version has really started.
   await until('the new version to start', 90, () => !existsSync(join(kept, 'update')) && how.runs())
+  // Only the old version was started with these flags.
+  if (process.platform !== 'win32') await until('the old version to be gone', 30, () => spawnSync('pgrep', ['-f', `remote-debugging-port=${DEBUG}`]).status === 1)
   await sleep(5000)
   if (!how.runs()) throw new Error('the new version did not stay open')
   console.log(`OK: ${kind} went from ${OLD} to ${NEW} and started again, in ${Math.round((Date.now() - began) / 1000) - 5} s`)
