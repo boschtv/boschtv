@@ -8,6 +8,9 @@ import { EventState, F1Standings, SessionKind, SportEvent } from './Model'
 const BEFORE = 45 * 60_000
 const AFTER = 90 * 60_000
 
+/** Longer than any pause within a season. */
+const BREAK = 40 * 24 * 60 * 60_000
+
 /** Two sources can differ about when a race began, never by a day. */
 const SAME = 24 * 60 * 60_000
 
@@ -58,6 +61,12 @@ export class RaceBoard {
   /** The session on now, or the one about to start or just over; null in between. */
   readonly session: SportEvent | null
 
+  /** The race of the weekend. */
+  readonly race: SportEvent | null
+
+  /** Weeks from the next race the season is over, or has yet to begin: the standings are the final ones. */
+  readonly over: boolean
+
   /** The outcome of the race in [shown]: only once it is over, and only its own, not that of the race before. */
   private readonly result: RaceResult | null
 
@@ -70,6 +79,8 @@ export class RaceBoard {
   ) {
     this.session = maxByOrNull(weekend.filter((it) => it.state === EventState.LIVE), (it) => it.start)
       ?? maxByOrNull(weekend.filter((it) => now > it.start - BEFORE && now < it.end + AFTER), (it) => it.start)
+    this.race = weekend.find((it) => it.f1?.kind === SessionKind.RACE) ?? weekend[weekend.length - 1] ?? null
+    this.over = this.race !== null && this.race.state === EventState.PRE && this.race.start - now > BREAK
     const e = this.shown
     const own = last !== null && e !== null && e.f1?.kind === SessionKind.RACE && e.state === EventState.DONE && Math.abs(e.start - last.start) < SAME
     this.result = own ? last : null

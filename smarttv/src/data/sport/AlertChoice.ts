@@ -2,25 +2,28 @@
 import { MatchAlerts } from './MatchAlerts'
 import { SportKind } from './Model'
 
-/** What an alert can be about. */
-export type AlertKind = 'START' | 'GOALS' | 'RED_CARDS' | 'HALF_TIME' | 'END'
+/** What an alert can be about. BEFORE: a quarter of an hour before the start. */
+export type AlertKind = 'BEFORE' | 'START' | 'GOALS' | 'RED_CARDS' | 'HALF_TIME' | 'END'
 
 /** How an alert shows: a card with OK, a small line at the top, or only in the list of notifications. */
 export type AlertLook = 'CARD' | 'LINE' | 'LIST'
 
-const KINDS: readonly AlertKind[] = ['START', 'GOALS', 'RED_CARDS', 'HALF_TIME', 'END']
-const CODES: { readonly [k in AlertKind]: string } = { START: 's', GOALS: 'g', RED_CARDS: 'r', HALF_TIME: 'h', END: 'e' }
+const KINDS: readonly AlertKind[] = ['BEFORE', 'START', 'GOALS', 'RED_CARDS', 'HALF_TIME', 'END']
+/** All that happens in a match. */
+const HAPPENS: readonly AlertKind[] = KINDS.filter((k) => k !== 'BEFORE')
+const CODES: { readonly [k in AlertKind]: string } = { BEFORE: 'b', START: 's', GOALS: 'g', RED_CARDS: 'r', HALF_TIME: 'h', END: 'e' }
 const LOOKS: readonly AlertLook[] = ['CARD', 'LINE', 'LIST']
 
 /**
  * What you want to be told of a match (or of a club you follow) and how: which moments, how it shows, and whether
- * the score is in it. Everything, as a card with the score, until you choose otherwise.
+ * the score is in it. Everything that happens, as a card with the score, until you choose otherwise; the reminder
+ * before the start only when asked for.
  */
 export class AlertChoice {
   /** In the order of [KINDS], each once. */
   readonly kinds: readonly AlertKind[]
 
-  constructor(kinds: readonly AlertKind[] = KINDS, readonly look: AlertLook = 'CARD', readonly score: boolean = true) {
+  constructor(kinds: readonly AlertKind[] = HAPPENS, readonly look: AlertLook = 'CARD', readonly score: boolean = true) {
     this.kinds = KINDS.filter((k) => kinds.indexOf(k) >= 0)
   }
 
@@ -48,7 +51,7 @@ export class AlertChoice {
 
   /** This choice for a [sport] that may not have what it is about: with nothing left to tell, all of it. */
   fitting(sport: SportKind | null): AlertChoice {
-    return AlertChoice.offered(sport).some((k) => this.has(k)) ? this : new AlertChoice(KINDS, this.look, this.score)
+    return AlertChoice.offered(sport).some((k) => this.has(k)) ? this : new AlertChoice(HAPPENS, this.look, this.score)
   }
 
   code(): string {
@@ -59,6 +62,7 @@ export class AlertChoice {
 
   static kindOf(c: MatchAlerts.Change): AlertKind | null {
     const { Change } = MatchAlerts
+    if (c === Change.Soon) return 'BEFORE'
     if (c === Change.KickOff) return 'START'
     if (c instanceof Change.Scored) return 'GOALS'
     if (c instanceof Change.SentOff) return 'RED_CARDS'
@@ -69,7 +73,7 @@ export class AlertChoice {
 
   /** What there is to tell in a sport. A basket every half minute is no news: of those only the start and the end. */
   static offered(sport: SportKind | null): readonly AlertKind[] {
-    return sport === null || sport === SportKind.FOOTBALL ? KINDS : ['START', 'END']
+    return sport === null || sport === SportKind.FOOTBALL ? KINDS : ['BEFORE', 'START', 'END']
   }
 
   /**

@@ -754,7 +754,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                     else -> watch(v.channel)
                 }
             }
-            if (m.event.tournament != null) PanelOver({ versionsOf = null }) { TournamentPanel(m, channels = true, ::pick) }
+            if (m.event.tournament != null) PanelOver({ versionsOf = null }) { TournamentPanel(m, channels = true, onPick = ::pick) }
             else if (m.whole) WeekendPanel(m, { versionsOf = null }, ::pick, onCamera = { versionsOf = null; watch(it) },
                 onReplay = { v -> versionsOf = null; Playback.liveReplay(ctx, v.channel.main.id, v.start) })
             else MatchVersions(m, onDone = { versionsOf = null }, ::pick)
@@ -1071,8 +1071,9 @@ private fun LiveRow(row: LiveRowData, playing: String?, favorites: Set<String>, 
             val i = restoreKey?.let { k -> row.items.indexOfFirst { it.key == k } } ?: return@LaunchedEffect
             if (i >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == i }) rowState.scrollToItem(i)
         }
+        // Back from a panel: straight to the tile it was opened from, not by way of the first.
         LazyRow(
-            Modifier.fillMaxWidth().padding(top = ROW_PAD_TOP.dp).focusRestorer(inner).focusGroup(), state = rowState,
+            Modifier.fillMaxWidth().padding(top = ROW_PAD_TOP.dp).focusRestorer(if (restoreKey != null) restore else inner).focusGroup(), state = rowState,
             contentPadding = PaddingValues(horizontal = EDGE), horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             itemsIndexed(row.items, key = { _, it -> it.key }) { i, it ->

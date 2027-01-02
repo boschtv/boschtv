@@ -1831,6 +1831,7 @@ function SettingsPanel(p: { a: LiveActivity }): JSX.Element {
             }}
             focus={req(o.selected || (i === 0 && !audio.some((it) => it.selected)))}
             badges={o.badges}
+            tickRoom={audio.some((it) => it.selected)}
           />,
         ),
       )

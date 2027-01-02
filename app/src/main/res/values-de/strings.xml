@@ -698,6 +698,7 @@
     <string name="alert_won">%1$s gewinnt</string>
     <string name="alerts_for_match">Benachrichtigungen für dieses Spiel</string>
     <string name="alerts_tell">Was du erfahren willst</string>
+    <string name="alerts_before">15 Min. vorher</string>
     <string name="alerts_start">Der Start</string>
     <string name="alerts_goals">Tore</string>
     <string name="alerts_red_cards">Rote Karten</string>

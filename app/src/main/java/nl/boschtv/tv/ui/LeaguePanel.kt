@@ -155,14 +155,20 @@ internal fun LeaguePanel(league: League, facts: LeagueFacts?, group: Int?, mine:
 private fun LeagueHeader(l: League, facts: LeagueFacts?, group: Int?) {
     val t = facts?.tables?.getOrNull(group ?: 0)
     val round = t?.rows?.maxOfOrNull { it.played }?.takeIf { it > 0 && l.kind == SportKind.FOOTBALL }
+    val line = listOfNotNull(t?.seasonName, round?.let { stringResource(R.string.sport_stats_round, it) })
+    LeagueHead(l, if (group != null && t != null) l.name + " " + t.short else l.name, line.joinToString(" · "))
+}
+
+/** The logo of a league in front of its colour, with [name] and a [line] under it. */
+@Composable
+internal fun LeagueHead(l: League, name: String, line: String) {
     Box(Modifier.fillMaxWidth().height(88.dp).background(Brush.linearGradient(listOf(colourOf(l), Color(0xFF12123A))))) {
         l.logo(true)?.let { AsyncImage(it, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 18.dp).size(132.dp).alpha(0.10f)) }
         Row(Modifier.align(Alignment.CenterStart).padding(horizontal = MatchSide), verticalAlignment = Alignment.CenterVertically) {
             LeagueLogo(l, size = 40.dp)
             Column(Modifier.padding(start = 12.dp)) {
-                Text(if (group != null && t != null) l.name + " " + t.short else l.name, style = small(20, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val line = listOfNotNull(t?.seasonName, round?.let { stringResource(R.string.sport_stats_round, it) })
-                if (line.isNotEmpty()) Text(line.joinToString(" · "), style = small(12), color = Ink.Soft, maxLines = 1)
+                Text(name, style = small(20, FontWeight.SemiBold), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (line.isNotEmpty()) Text(line, style = small(12), color = Ink.Soft, maxLines = 1)
             }
         }
     }

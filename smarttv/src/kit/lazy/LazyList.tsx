@@ -440,7 +440,9 @@ export function LazyList(props: LazyListProps): JSX.Element {
         return
       }
       md.props.onFocusItem?.(index, to!)
-      const el = to!.element!
+      // A card with more than one button in it scrolls as a whole, so its title stays in sight (Modifier.scrollsWhole).
+      const whole = to!.element!.closest('[data-scrolls-whole]')
+      const el = whole !== null && item.contains(whole) ? (whole as HTMLElement) : to!.element!
       const inner = offsetWithin(el, item, horizontal)
       const size = horizontal ? el.offsetWidth : el.offsetHeight
       const at = md.layout.offsetOf(index) + inner

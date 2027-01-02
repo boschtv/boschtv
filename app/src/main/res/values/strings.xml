@@ -699,6 +699,7 @@
     <string name="alert_won">%1$s wins</string>
     <string name="alerts_for_match">Alerts for this match</string>
     <string name="alerts_tell">Tell me about</string>
+    <string name="alerts_before">15 min before</string>
     <string name="alerts_start">The start</string>
     <string name="alerts_goals">Goals</string>
     <string name="alerts_red_cards">Red cards</string>

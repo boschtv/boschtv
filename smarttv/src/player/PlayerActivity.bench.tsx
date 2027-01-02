@@ -5,6 +5,7 @@
  *   #bench/vod                       Sintel from where it was left (another film: ?name=Tears, or ?key=…)
  *   #bench/vod?restart=1             from the start
  *   #bench/vod?versions=1            the film with a second version (see below)
+ *   #bench/vod?versions=1&files=1    the same with what the files are, so every version has its Mbps
  *   #bench/vod-series                the demo series' first episode (&episode=2 for another)
  *   #bench/vod-series?skips=1        the same with stand-in skip times: an intro from 0:05 to 0:40, credits at 1:20
  *   #bench/vod?name=Subtitle&subs=1  the demo's "Subtitle test" film with its English and Dutch subtitle tracks
@@ -22,6 +23,8 @@
 import type { AppContainer } from '../App'
 import { TitleQuery, Version } from '../data/Catalog'
 import { ContentPrefs } from '../core/Taxonomy'
+import { FileInfo } from '../core/FileInfo'
+import { KnownFile } from '../data/FileInfos'
 import { Language } from '../core/Language'
 import { SubCandidate } from '../core/SubtitlePick'
 import { Segments } from '../data/SkipTimes'
@@ -97,6 +100,14 @@ export const benches: Benches = {
       const allVersions = c.catalog.allVersions.bind(c.catalog)
       c.catalog.allVersions = (t: TitleEntity) =>
         t.key === key && otherTitle !== null ? [new Version(t.sourceId, t.container, ''), new Version(otherTitle.sourceId, otherTitle.container, '4K')] : allVersions(t)
+    }
+    if (params.get('files') === '1') {
+      let n = 0
+      const ids = new Map<string, KnownFile>()
+      c.catalog.files.get = (id) => {
+        if (!ids.has(id)) ids.set(id, new KnownFile(n++ === 0 ? new FileInfo(1920, 1080, 'hevc', null, 5400) : new FileInfo(3840, 2160, 'hevc', null, 12800), true, true))
+        return ids.get(id)!
+      }
     }
     // The film with Persian subtitles in the picture, and its dub in two files.
     if (params.get('dub') === '1') {

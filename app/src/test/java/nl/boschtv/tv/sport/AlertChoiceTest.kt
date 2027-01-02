@@ -27,6 +27,9 @@ class AlertChoiceTest {
         assertTrue(few.tells(red))
         // The second half of a match you left comes whatever was chosen.
         assertTrue(AlertChoice(emptySet()).tells(Change.Resumed))
+        // The reminder before the start only when asked for, whichever sport.
+        assertFalse(AlertChoice().tells(Change.Soon))
+        assertTrue(AlertChoice().with(AlertKind.BEFORE, true).tells(Change.Soon))
         assertEquals(AlertChoice(), few.with(AlertKind.GOALS, true).with(AlertKind.END, true))
     }
 
@@ -40,7 +43,7 @@ class AlertChoiceTest {
     @Test fun onlyWhatASportHas() {
         assertEquals(AlertKind.entries, AlertChoice.offered(SportKind.FOOTBALL))
         assertEquals(AlertKind.entries, AlertChoice.offered(null))
-        assertEquals(listOf(AlertKind.START, AlertKind.END), AlertChoice.offered(SportKind.BASKETBALL))
+        assertEquals(listOf(AlertKind.BEFORE, AlertKind.START, AlertKind.END), AlertChoice.offered(SportKind.BASKETBALL))
         // Only goals the last time: a basketball match would say nothing at all.
         val goals = AlertChoice(setOf(AlertKind.GOALS), AlertLook.LINE)
         assertEquals(AlertChoice(look = AlertLook.LINE), goals.fitting(SportKind.BASKETBALL))

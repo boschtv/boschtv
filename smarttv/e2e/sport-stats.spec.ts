@@ -18,7 +18,7 @@ async function open(page: Page, bench = 'sport-stats'): Promise<string[]> {
   page.on('pageerror', (e) => errors.push(String(e)))
   await page.goto('/#bench/' + bench)
   await expect(page.getByTestId('sport-stats')).toBeVisible({ timeout: 20_000 })
-  await expect.poll(() => focused(page)).toContain('World Darts Championship')
+  await expect(page.locator('[data-testid=stats-bout][data-focused]')).toHaveCount(1)
   return errors
 }
 
@@ -36,6 +36,72 @@ test('stats: a row per sport, down to the last', async ({ page }) => {
   await press(page, 'ArrowDown', 6)
   await page.waitForTimeout(450)
   await page.screenshot({ path: SHOTS + 'bottom.png' })
+  expect(errors).toEqual([])
+})
+
+test('stats: every darts match is a button that opens that match', async ({ page }) => {
+  const errors = await open(page)
+  const bouts = page.getByTestId('stats-bout')
+  const count = await bouts.count()
+  expect(count).toBeGreaterThan(1)
+  // To the first one, which is not the one the remote starts on.
+  await press(page, 'ArrowLeft', count)
+  const names = (await bouts.first().innerText()).split('\n').filter((it) => it.trim().length > 3)
+  const [one, two] = names
+  const other = (await bouts.nth(1).innerText()).split('\n').filter((it) => it.trim().length > 3)[0]!
+  expect(names.length).toBeGreaterThan(1)
+  expect(await focused(page)).toContain(one!)
+  await page.screenshot({ path: SHOTS + 'darts-match.png' })
+  await press(page, 'Enter')
+  // That match, not the one of the day.
+  const head = page.getByTestId('darts-match-header')
+  await expect(head).toContainText(one!)
+  await expect(head).toContainText(two!)
+  await expect(head).not.toContainText(other)
+  await page.waitForTimeout(450)
+  await page.screenshot({ path: SHOTS + 'darts-match-open.png' })
+  // Back is on the same match.
+  await press(page, 'Escape')
+  await expect(page.getByTestId('tournament-panel')).toHaveCount(0)
+  await expect.poll(() => focused(page)).toContain(one!)
+  expect(errors).toEqual([])
+})
+
+test('stats: each card of Formula 1 opens its own part, and Back goes straight to that card', async ({ page }) => {
+  const errors = await open(page)
+  await press(page, 'ArrowDown', 2)
+  const panel = page.getByTestId('season-panel')
+  for (const [card, has, hasNot] of [
+    ['stats-drivers', 'Norris', 'McLaren'],
+    ['stats-teams', 'McLaren', 'Norris'],
+    ['stats-next', 'Practice 1', 'McLaren'],
+  ] as const) {
+    const id = () => page.evaluate(() => document.querySelector('[data-focused]')?.closest('[data-testid]')?.getAttribute('data-testid'))
+    await expect.poll(id).toBe(card)
+    await press(page, 'Enter')
+    await expect(panel).toContainText(has)
+    await expect(panel).not.toContainText(hasNot)
+    await page.waitForTimeout(450)
+    await page.screenshot({ path: SHOTS + 'f1-' + card + '.png' })
+    // Every place the remote is on from here: no other tile may light up on the way back.
+    await page.evaluate(() => {
+      const seen: string[] = []
+      ;(window as unknown as { seen: string[] }).seen = seen
+      const look = () => {
+        document.querySelectorAll('[data-focused]').forEach((it) => seen.push(it.closest('[data-testid]')?.getAttribute('data-testid') ?? '?'))
+        requestAnimationFrame(look)
+      }
+      new MutationObserver(() => document.querySelectorAll('[data-focused]').forEach((it) => seen.push(it.closest('[data-testid]')?.getAttribute('data-testid') ?? '?'))).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-focused'] })
+      look()
+    })
+    await press(page, 'Escape')
+    await expect(panel).toHaveCount(0)
+    await page.waitForTimeout(300)
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen)
+    expect(seen.filter((it) => it.startsWith('stats-') && it !== card)).toEqual([])
+    expect(await id()).toBe(card)
+    await press(page, 'ArrowRight')
+  }
   expect(errors).toEqual([])
 })
 

@@ -698,6 +698,7 @@
     <string name="alert_won">%1$s wint</string>
     <string name="alerts_for_match">Meldingen voor deze wedstrijd</string>
     <string name="alerts_tell">Wat wil je horen</string>
+    <string name="alerts_before">15 min vooraf</string>
     <string name="alerts_start">De start</string>
     <string name="alerts_goals">Doelpunten</string>
     <string name="alerts_red_cards">Rode kaarten</string>

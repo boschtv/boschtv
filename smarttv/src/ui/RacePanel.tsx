@@ -8,7 +8,7 @@ import type { LiveChannel } from '../data/LiveChannels'
 import { Circuits } from '../data/sport/Circuits'
 import type { RaceFinish } from '../data/sport/F1Api'
 import { Follows } from '../data/sport/Follows'
-import { EventState, type SportEvent } from '../data/sport/Model'
+import { EventState, type SportEvent, type Standing } from '../data/sport/Model'
 import { RaceBoard } from '../data/sport/RaceBoard'
 import { coerceIn, sortedBy } from '../kit/collections'
 import { FocusGroup, Focusable, useFocusRequester } from '../kit/focus/react'
@@ -56,16 +56,10 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
     const spot = board.spot(d.camera.driver)
     if (spot !== null) teams.set(spot.name, d.camera.team)
   })
-  // The results give the surname alone; the photo is found by the full name.
-  const full = (name: string): string => board.spot(name)?.name ?? name
   const colour = (name: string): string => teamColour(teams.get(board.spot(name)?.name ?? '') ?? board.team(name))
-  const e = board.shown
-  const f1 = e?.f1 ?? null
-  const order = f1?.order ?? []
   // Once a race is over: every gap to the winner, or to the car ahead.
   const [interval, setInterval] = useState(false)
-  const timed = order[1] !== undefined && board.interval(order[1].name) !== null
-  const said = (name: string): string | null => (interval ? board.interval(name) : null) ?? behind(board.finish(name))
+  const timed = raceTimed(board)
   // Nothing to select here: Up and Down scroll, so all of it can be read, and OK switches the gaps.
   const onPreviewKey = (k: KeyEvent): boolean => {
     if (timed && k.key === Key.DPAD_CENTER) {
@@ -77,8 +71,61 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
     if (k.action === 'down') list.animateScrollToItem(0, (list.scroll + dir * 320) / DP)
     return true
   }
-  const items: Array<{ key: string; size: number; node: ReactNode }> = []
-  const add = (key: string, size: number, node: ReactNode) => items.push({ key, size, node })
+  const items: RaceLine[] = []
+  const add: AddLine = (key, size, node) => items.push({ key, size, node })
+  raceLines(add, board, colour, interval, setInterval)
+  const drivers = board.standings?.drivers ?? []
+  if (drivers.length > 0) {
+    add('driversTitle', 32, <PanelSection text={t('championship_drivers')} />)
+    driverLines(add, board, drivers.slice(0, 10), colour)
+  }
+  const constructors = board.standings?.constructors ?? []
+  if (constructors.length > 0) {
+    add('teamsTitle', 32, <PanelSection text={t('championship_teams')} />)
+    teamLines(add, constructors)
+  }
+  sourceLine(add, board)
+  return (
+    <FocusGroup className={floatingPanel + ' ' + css.panel} focus={{ ...floatingPanelFocus, onPreviewKey }} data-testid="race-panel">
+      <Focusable className={css.frame} focus={{ requester: focus }} />
+      <LazyColumn
+        state={list}
+        count={items.length}
+        itemKey={(i) => items[i]!.key}
+        keyless
+        itemSize={(i) => items[i]!.size}
+        spacing={5}
+        contentPadding={{ start: 24, end: 24, top: 22, bottom: 22 }}
+        className={css.lines}
+      >
+        {(i) => items[i]!.node}
+      </LazyColumn>
+    </FocusGroup>
+  )
+}
+
+export interface RaceLine {
+  key: string
+  size: number
+  node: ReactNode
+}
+
+type AddLine = (key: string, size: number, node: ReactNode) => void
+
+/** Whether the gaps of a race are known: from the winner, and from the car ahead. */
+export function raceTimed(board: RaceBoard): boolean {
+  const second = board.shown?.f1?.order[1]
+  return second !== undefined && board.interval(second.name) !== null
+}
+
+/** The session: the podium, what stood out, the order behind it and the weekend around it. */
+export function raceLines(add: AddLine, board: RaceBoard, colour: (name: string) => string, interval: boolean, onInterval: (interval: boolean) => void): void {
+  const e = board.shown
+  const order = e?.f1?.order ?? []
+  const timed = raceTimed(board)
+  // The results give the surname alone; the photo is found by the full name.
+  const full = (name: string): string => board.spot(name)?.name ?? name
+  const said = (name: string): string | null => (interval ? board.interval(name) : null) ?? behind(board.finish(name))
   if (e !== null) add('head', 84, <RaceHeader e={e} />)
   // Second, first, third: as they stand on the steps.
   if (order.length >= 3) {
@@ -111,7 +158,7 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
       32,
       <div className={css.orderTitle}>
         <PanelSection text={t(e !== null && e.state === EventState.LIVE ? 'race_order' : 'race_result')} />
-        {timed ? <GapSwitch interval={interval} onPick={setInterval} /> : null}
+        {timed ? <GapSwitch interval={interval} onPick={onInterval} /> : null}
       </div>,
     )
     // Down the left column, then down the right one.
@@ -146,37 +193,23 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
       )
     })
   }
-  const drivers = board.standings?.drivers ?? []
-  if (drivers.length > 0) {
-    add('driversTitle', 32, <PanelSection text={t('championship_drivers')} />)
-    drivers.slice(0, 10).forEach((d) => {
-      const wins = board.wins(d.name)
-      add('d' + d.rank + d.name, 24, <TableLine place={d.rank} team={colour(d.name)} name={d.name} points={d.points} top={drivers[0]!.points} said={wins > 0 ? plural('n_wins', wins) : null} driver={d.name} />)
-    })
-  }
-  const constructors = board.standings?.constructors ?? []
-  if (constructors.length > 0) {
-    add('teamsTitle', 32, <PanelSection text={t('championship_teams')} />)
-    constructors.forEach((it) => add('t' + it.rank + it.name, 24, <TableLine place={it.rank} team={teamColour(RaceTeam.of(it.name))} name={it.name} points={it.points} top={constructors[0]!.points} />))
-  }
+}
+
+/** The championship of the [drivers]. */
+export function driverLines(add: AddLine, board: RaceBoard, drivers: ReadonlyArray<Standing>, colour: (name: string) => string): void {
+  drivers.forEach((d) => {
+    const wins = board.wins(d.name)
+    add('d' + d.rank + d.name, 24, <TableLine place={d.rank} team={colour(d.name)} name={d.name} points={d.points} top={drivers[0]!.points} said={wins > 0 ? plural('n_wins', wins) : null} driver={d.name} />)
+  })
+}
+
+/** The championship of the [teams]. */
+export function teamLines(add: AddLine, teams: ReadonlyArray<Standing>): void {
+  teams.forEach((it) => add('t' + it.rank + it.name, 24, <TableLine place={it.rank} team={teamColour(RaceTeam.of(it.name))} name={it.name} points={it.points} top={teams[0]!.points} />))
+}
+
+export function sourceLine(add: AddLine, board: RaceBoard): void {
   add('source', 30, <div className={'text-labelMedium ' + css.source}>{t('stats_source') + (board.fastest !== null ? ' · f1api.dev' : '')}</div>)
-  return (
-    <FocusGroup className={floatingPanel + ' ' + css.panel} focus={{ ...floatingPanelFocus, onPreviewKey }} data-testid="race-panel">
-      <Focusable className={css.frame} focus={{ requester: focus }} />
-      <LazyColumn
-        state={list}
-        count={items.length}
-        itemKey={(i) => items[i]!.key}
-        keyless
-        itemSize={(i) => items[i]!.size}
-        spacing={5}
-        contentPadding={{ start: 24, end: 24, top: 22, bottom: 22 }}
-        className={css.lines}
-      >
-        {(i) => items[i]!.node}
-      </LazyColumn>
-    </FocusGroup>
-  )
 }
 
 /** The session and the Grand Prix, with the circuit drawn beside it. */

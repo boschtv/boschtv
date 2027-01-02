@@ -146,6 +146,8 @@ export function alertChoiceLines(choice: AlertChoice, sport: SportKind | null, h
 export function alertKindName(k: AlertKind, sport: SportKind | null): StringKey {
   const football = sport === null || sport === SportKind.FOOTBALL
   switch (k) {
+    case 'BEFORE':
+      return 'alerts_before'
     case 'START':
       return football ? 'alert_kickoff' : 'alerts_start'
     case 'GOALS':

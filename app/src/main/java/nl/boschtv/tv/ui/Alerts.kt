@@ -40,6 +40,7 @@ import nl.boschtv.tv.data.sport.Scores
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.Goal
+import nl.boschtv.tv.player.hm
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -56,7 +57,7 @@ fun alertText(a: MatchAlerts.Alert): Pair<String, String> {
     fun scoreLine(e: SportEvent) = if (a.score) nl.boschtv.tv.ui.scoreLine(e) else e.title
     val where = a.channel?.name?.takeIf { a.sure }
     return when (val c = a.change) {
-        Change.KickOff -> Texts.get(if (e.f1 != null) R.string.alert_started else R.string.alert_kickoff) + " · " + e.title to listOfNotNull(e.leagueName.ifBlank { null }, where).joinToString(" · ")
+        Change.Soon, Change.KickOff -> (if (c == Change.Soon) Texts.get(R.string.reminder_now, hm(e.start)) else Texts.get(if (e.f1 != null) R.string.alert_started else R.string.alert_kickoff)) + " · " + e.title to listOfNotNull(e.leagueName.ifBlank { null }, where).joinToString(" · ")
         // "⚽ Goal Heracles · 23' Bakker": which side always (from the score), who when ESPN has said.
         is Change.Scored -> {
             val team = (if (c.moment.home) e.home else e.away)?.let { it.shortName.ifBlank { it.name } }

@@ -15,13 +15,16 @@ import nl.boschtv.tv.data.Prefs
 
 /**
  * Alerts for a match (or an F1 session) you switched them on for: the kick-off, every goal and red card,
- * half time and full time with the score; for a race its start and its winner. Shown wherever you are
+ * half time and full time with the score; for a race its start and its winner; and when asked for, a reminder a
+ * quarter of an hour before the start. Shown wherever you are
  * in the app. Only today's scoreboard is read, once a minute, and only while some alert is on.
  * One comes by itself: the second half of a match you were watching and left at half time ([SecondHalf]).
  */
 class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, private val scope: CoroutineScope, private val follows: StateFlow<List<Follow>>) {
 
     sealed interface Change {
+        /** It starts within a quarter of an hour. */
+        data object Soon : Change
         data object KickOff : Change
         data class Scored(val moment: Moment) : Change
         data class SentOff(val moment: Moment) : Change
@@ -65,6 +68,12 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
 
     private val lock = Mutex()
     private val last = HashMap<String, SportEvent>()
+    /** The matches whose last quarter of an hour before the start has been seen, so each is told of once. */
+    private val soon = HashSet<String>()
+    /** When each match that has alerts on starts, as far as known (see [soonest]). */
+    private val starts = HashMap<String, Long>()
+    /** Whether the scoreboard was read since the app opened: until then a saved alert has no start. */
+    private var looked = false
     private var job: Job? = null
     private val second = SecondHalf()
 
@@ -119,7 +128,12 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         val on = if (key in map) { map.remove(key); false } else { map[key] = until; true }
         (name ?: event?.title)?.takeIf { on && it.isNotBlank() }?.let { _names.value = _names.value + (key to it) }
         if (on && key !in _choices.value) _choices.value = _choices.value + (key to lastChoice().fitting(kind))
-        if (event != null) { if (on) last[event.id] = event else last.remove(event.id) }
+        if (event != null) {
+            if (on) last[event.id] = event else last.remove(event.id)
+            starts[key] = event.start
+            // Switched on with the start in sight: nothing to be reminded of.
+            if (on && startsSoon(event, now)) soon += event.id
+        }
         set(map.filterValues { it > now })
         on
     }.also { watch() }
@@ -171,7 +185,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
             while (_on.value.isNotEmpty() || told().isNotEmpty() || second.waiting) {
                 // Nothing of it starts within the half hour: the scoreboard is not read yet (a match on Sunday
                 // asks nothing on Friday).
-                if (soonest(_on.value) - System.currentTimeMillis() < 30 * 60_000L || second.waiting || told().isNotEmpty() && System.currentTimeMillis() >= nextLook)
+                if (soonest(_on.value, starts) - System.currentTimeMillis() < 30 * 60_000L || !looked && _on.value.keys.any { it.startsWith("e:") } || second.waiting || told().isNotEmpty() && System.currentTimeMillis() >= nextLook)
                     runCatching { check() }.onFailure { android.util.Log.w("BoschTV", "alerts: ${it.message}") }
                 delay(60_000)
             }
@@ -190,6 +204,7 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
     private suspend fun check() {
         val now = System.currentTimeMillis()
         val today = sport.today(now)
+        looked = true
         second.started(today.map { it.event }, now).forEach { (e, ch) -> _alerts.tryEmit(Alert(e, Change.Resumed, ch)) }
         val told = told()
         nextLook = today.filter { it.event.state != EventState.DONE && Follows.concerns(it.event, told) }
@@ -200,12 +215,14 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
             for (m in today) {
                 val keys = keysOf(m)
                 if (keys.none { it in map } && !Follows.concerns(m.event, told)) continue
+                keys.forEach { starts[it] = m.event.start }
                 val before = last[m.event.id]
                 last[m.event.id] = m.event
                 val ch = m.versions.firstOrNull { it.start <= now && it.until > now }?.channel ?: m.best.channel
                 // What you chose for the match itself goes before what you chose for its clubs.
                 val wanted = keys.filter { it in map }.ifEmpty { Follows.closest(m.event, told).map(::followKey) }.map { _choices.value[it] ?: AlertChoice() }
-                changes(before, m.event).filter { Scores.tells(m.event, it) }.forEach { change ->
+                val comes = if (startsSoon(m.event, now) && soon.add(m.event.id)) listOf(Change.Soon) else emptyList()
+                (comes + changes(before, m.event)).filter { Scores.tells(m.event, it) }.forEach { change ->
                     val how = AlertChoice.together(wanted, change) ?: return@forEach
                     _alerts.tryEmit(Alert(m.event, change, ch.takeIf { !m.unsure }, sure = !m.unsure, look = how.look, score = how.score))
                 }
@@ -235,9 +252,12 @@ class MatchAlerts(private val sport: LiveSport, private val prefs: Prefs, privat
         /** Until when to keep an alert for [e]: its end (an estimate), with time for extra time and a delay. */
         fun until(e: SportEvent) = maxOf(e.end, e.start + 4 * HOUR) + HOUR
 
-        /** When the first of these starts, as far as known: an airing's start, a match's estimated one. */
-        fun soonest(map: Map<String, Long>): Long = map.minOfOrNull { (key, until) ->
-            if (key.startsWith("a:")) key.substringAfterLast('|').toLongOrNull() ?: 0L else until - 6 * HOUR
+        /** Whether [e] starts within a quarter of an hour. */
+        fun startsSoon(e: SportEvent, now: Long) = e.state == EventState.PRE && e.start > now && e.start - now <= 15 * 60_000L
+
+        /** When the first of these starts: as its scoreboard says ([starts]), else an airing's start or a match's estimated one. */
+        fun soonest(map: Map<String, Long>, starts: Map<String, Long> = emptyMap()): Long = map.minOfOrNull { (key, until) ->
+            starts[key] ?: if (key.startsWith("a:")) key.substringAfterLast('|').toLongOrNull() ?: 0L else until - 6 * HOUR
         } ?: Long.MAX_VALUE
 
         fun parseNames(saved: String): Map<String, String> = saved.lines().mapNotNull { line ->

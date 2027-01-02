@@ -23,7 +23,8 @@ const clean = (s: string): string => s.split('\n').join(' ').split('\t').join(' 
 
 /**
  * Alerts for a match (or an F1 session) you switched them on for: the kick-off, every goal and red card,
- * half time and full time with the score; for a race its start and its winner. Shown wherever you are
+ * half time and full time with the score; for a race its start and its winner; and when asked for, a reminder a
+ * quarter of an hour before the start. Shown wherever you are
  * in the app. Only today's scoreboard is read, once a minute, and only while some alert is on.
  * One comes by itself: the second half of a match you were watching and left at half time ([SecondHalf]).
  */
@@ -50,6 +51,12 @@ export class MatchAlerts {
 
   private readonly lock = new Mutex()
   private readonly last = new Map<string, SportEvent>()
+  /** The matches whose last quarter of an hour before the start has been seen, so each is told of once. */
+  private readonly soon = new Set<string>()
+  /** When each match that has alerts on starts, as far as known (see [soonest]). */
+  private readonly starts = new Map<string, number>()
+  /** Whether the scoreboard was read since the app opened: until then a saved alert has no start. */
+  private looked = false
   private job: Scope | null = null
   private readonly second = new SecondHalf()
 
@@ -156,6 +163,9 @@ export class MatchAlerts {
       if (event !== null) {
         if (on) this.last.set(event.id, event)
         else this.last.delete(event.id)
+        this.starts.set(key, event.start)
+        // Switched on with the start in sight: nothing to be reminded of.
+        if (on && MatchAlerts.startsSoon(event, now)) this.soon.add(event.id)
       }
       const kept = new Map<string, number>()
       map.forEach((v, k) => {
@@ -240,7 +250,7 @@ export class MatchAlerts {
         while (this._on.value.size > 0 || this.told().length > 0 || this.second.waiting) {
           // Nothing of it starts within the half hour: the scoreboard is not read yet (a match on Sunday
           // asks nothing on Friday).
-          if (MatchAlerts.soonest(this._on.value) - Date.now() < 30 * 60_000 || this.second.waiting || this.told().length > 0 && Date.now() >= this.nextLook) {
+          if (MatchAlerts.soonest(this._on.value, this.starts) - Date.now() < 30 * 60_000 || !this.looked && Array.from(this._on.value.keys()).some((it) => it.indexOf('e:') === 0) || this.second.waiting || this.told().length > 0 && Date.now() >= this.nextLook) {
             try {
               await this.check()
             } catch (e) {
@@ -272,6 +282,7 @@ export class MatchAlerts {
   private async check(): Promise<void> {
     const now = Date.now()
     const today = await this.sport.today(now)
+    this.looked = true
     this.second.started(today.map((it) => it.event), now).forEach(([e, ch]) => this._alerts.emit(new MatchAlerts.Alert(e, MatchAlerts.Change.Resumed, ch)))
     const told = this.told()
     const next = today.filter((it) => it.event.state !== EventState.DONE && Follows.concerns(it.event, told)).map((it) => it.event.start - 30 * 60_000)
@@ -282,13 +293,19 @@ export class MatchAlerts {
       for (const m of today) {
         const keys = MatchAlerts.keysOf(m)
         if (!keys.some((it) => map.has(it)) && !Follows.concerns(m.event, told)) continue
+        keys.forEach((it) => this.starts.set(it, m.event.start))
         const before = this.last.get(m.event.id) ?? null
         this.last.set(m.event.id, m.event)
         const ch: LiveChannel = (m.versions.find((it) => it.start <= now && it.until > now) ?? m.best).channel
         // What you chose for the match itself goes before what you chose for its clubs.
         const own = keys.filter((it) => map.has(it))
         const wanted = (own.length > 0 ? own : Follows.closest(m.event, told).map((it) => MatchAlerts.followKey(it))).map((it) => this._choices.value.get(it) ?? new AlertChoice())
-        MatchAlerts.changes(before, m.event).filter((it) => Scores.tells(m.event, it)).forEach((it) => {
+        const comes: MatchAlerts.Change[] = []
+        if (MatchAlerts.startsSoon(m.event, now) && !this.soon.has(m.event.id)) {
+          this.soon.add(m.event.id)
+          comes.push(MatchAlerts.Change.Soon)
+        }
+        comes.concat(MatchAlerts.changes(before, m.event)).filter((it) => Scores.tells(m.event, it)).forEach((it) => {
           const how = AlertChoice.together(wanted, it)
           if (how !== null) this._alerts.emit(new MatchAlerts.Alert(m.event, it, m.unsure ? null : ch, !m.unsure, how.look, how.score))
         })
@@ -339,11 +356,16 @@ export class MatchAlerts {
     return Math.max(e.end, e.start + 4 * HOUR) + HOUR
   }
 
-  /** When the first of these starts, as far as known: an airing's start, a match's estimated one. */
-  static soonest(map: Map<string, number>): number {
+  /** Whether [e] starts within a quarter of an hour. */
+  static startsSoon(e: SportEvent, now: number): boolean {
+    return e.state === EventState.PRE && e.start > now && e.start - now <= 15 * 60_000
+  }
+
+  /** When the first of these starts: as its scoreboard says ([starts]), else an airing's start or a match's estimated one. */
+  static soonest(map: Map<string, number>, starts: Map<string, number> = new Map()): number {
     let min: number | null = null
     map.forEach((until, key) => {
-      const t = key.indexOf('a:') === 0 ? toLongOrNull(substringAfterLast(key, '|')) ?? 0 : until - 6 * HOUR
+      const t = starts.get(key) ?? (key.indexOf('a:') === 0 ? toLongOrNull(substringAfterLast(key, '|')) ?? 0 : until - 6 * HOUR)
       if (min === null || t < min) min = t
     })
     return min ?? Number.MAX_VALUE
@@ -411,15 +433,17 @@ export class MatchAlerts {
 export namespace MatchAlerts {
   /** What happened in a match; `name` tells the kinds apart (Kotlin's sealed `Change`). */
   export abstract class Change {
-    abstract readonly name: 'KickOff' | 'Scored' | 'SentOff' | 'HalfTime' | 'Resumed' | 'FullTime' | 'Finished'
+    abstract readonly name: 'Soon' | 'KickOff' | 'Scored' | 'SentOff' | 'HalfTime' | 'Resumed' | 'FullTime' | 'Finished'
   }
 
   export namespace Change {
     class Plain extends Change {
-      constructor(readonly name: 'KickOff' | 'HalfTime' | 'Resumed' | 'FullTime') {
+      constructor(readonly name: 'Soon' | 'KickOff' | 'HalfTime' | 'Resumed' | 'FullTime') {
         super()
       }
     }
+    /** It starts within a quarter of an hour. */
+    export const Soon: Change = new Plain('Soon')
     export const KickOff: Change = new Plain('KickOff')
     export class Scored extends Change {
       readonly name = 'Scored' as const

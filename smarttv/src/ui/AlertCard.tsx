@@ -31,6 +31,7 @@ const { Change } = MatchAlerts
 export function alertWords(a: MatchAlerts.Alert): [string, string] {
   const e = a.event
   const c = a.change
+  if (c === Change.Soon) return [t('reminder_now', hm(e.start)), about(e)]
   if (c === Change.KickOff) return [t(e.f1 !== null || e.tournament !== null ? 'alert_started' : 'alert_kickoff'), about(e)]
   if (c instanceof Change.Scored) {
     // Who, when ESPN has said; until then whose goal it is.
@@ -64,7 +65,7 @@ function about(e: SportEvent): string {
 /** What stands between the two sides: their score, or "vs" before the start and when it was asked for without the score. */
 function scoreOf(a: MatchAlerts.Alert): [string, string] | null {
   const e = a.event
-  if (!a.score || a.change === Change.KickOff || !Scores.visible(e)) return null
+  if (!a.score || a.change === Change.Soon || a.change === Change.KickOff || !Scores.visible(e)) return null
   const b = boutOf(e)
   const one = b !== null ? b.one?.score : e.home?.score
   const two = b !== null ? b.two?.score : e.away?.score

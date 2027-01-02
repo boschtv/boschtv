@@ -24,8 +24,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +56,10 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -62,16 +68,15 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import nl.boschtv.tv.R
+import nl.boschtv.tv.core.RaceTeam
 import nl.boschtv.tv.data.sport.Bout
 import nl.boschtv.tv.data.sport.EventState
 import nl.boschtv.tv.data.sport.Face
 import nl.boschtv.tv.data.sport.Follows
 import nl.boschtv.tv.data.sport.League
-import nl.boschtv.tv.data.sport.LiveSport
-import nl.boschtv.tv.core.RaceTeam
 import nl.boschtv.tv.data.sport.Leagues
+import nl.boschtv.tv.data.sport.LiveSport
 import nl.boschtv.tv.data.sport.RaceBoard
-import nl.boschtv.tv.data.sport.SessionKind
 import nl.boschtv.tv.data.sport.Side
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.data.sport.SportKind
@@ -81,10 +86,6 @@ import nl.boschtv.tv.data.sport.TableRow
 import nl.boschtv.tv.data.sport.Tournament
 import nl.boschtv.tv.player.hm
 import nl.boschtv.tv.player.shortDate
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** What a league shows: its tables (none for a cup) and the round it plays now or next. */
 internal class LeagueFacts(val tables: List<TableGroup>, val round: List<SportEvent>)
@@ -93,8 +94,9 @@ internal class LeagueFacts(val tables: List<TableGroup>, val round: List<SportEv
 private sealed interface Opened {
     data class OfLeague(val league: League, val group: Int?) : Opened
     data class Choosing(val kind: SportKind) : Opened
-    data object Darts : Opened
-    data object Race : Opened
+    /** The match of these two, by name. */
+    data class Darts(val players: Set<String>) : Opened
+    data class Race(val part: RacePart) : Opened
 }
 
 private val CARD_W = 233.dp
@@ -147,16 +149,22 @@ fun SportStatsPage(onBack: () -> Unit) {
     var wasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(opened) {
         if (opened != null) { wasOpen = true; return@LaunchedEffect }
-        if (wasOpen) { wasOpen = false; delay(60); runCatching { back.requestFocus() } }
+        if (wasOpen) { wasOpen = false; delay(60); runCatching { back.requestFocus() }; from = null }
     }
     androidx.activity.compose.BackHandler(opened == null, onBack)
 
     Column(Modifier.fillMaxSize().background(Ink.Bg)
-        .focusProperties { if (opened != null) enter = { FocusRequester.Cancel } else exit = { FocusRequester.Cancel } }.focusGroup()) {
+        .focusProperties { 
+            if (opened != null) enter = { FocusRequester.Cancel } else {
+                // What lay over the page is gone: straight back to the tile that opened it, not by way of the first one.
+                enter = { if (from != null) back else FocusRequester.Default }
+                exit = { FocusRequester.Cancel }
+            }
+        }.focusGroup()) {
         Text(stringResource(R.string.sport_stats), style = MaterialTheme.typography.headlineMedium, color = Ink.Text, modifier = Modifier.padding(start = EDGE, top = 30.dp, bottom = 6.dp))
         if (!ready) return@Column
-        val rows = picked.filter { it != SportKind.DARTS || worlds != null }
-        WithPivot((ROW_TOP + ROW_TITLE_H + ROW_PAD_TOP).dp) {
+        val rows = picked.filter { it != SportKind.DARTS || worlds?.let(::pairs).orEmpty().isNotEmpty() }
+        CompositionLocalProvider(LocalBack provides back.takeIf { from != null }) { WithPivot((ROW_TOP + ROW_TITLE_H + ROW_PAD_TOP).dp) {
             // Below the last row just enough for it and the one before it to fill the page.
             LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(top = ROW_TOP.dp, bottom = 62.dp)) {
                 itemsIndexed(rows, key = { _, k -> k.name }) { i, k ->
@@ -164,27 +172,30 @@ fun SportStatsPage(onBack: () -> Unit) {
                     val place = { key: String -> if (key == from) Modifier.focusRequester(back) else Modifier }
                     when (k) {
                         SportKind.DARTS -> worlds?.let { t -> StatsRow(stringResource(nameOf(k))) {
-                            DartsCard(t, start.then(place(k.name)).padding(horizontal = EDGE)) { if (t.event(System.currentTimeMillis()) != null) open(k.name, Opened.Darts) }
+                            DartsCard(t, start, place) { key, b -> if (t.event(System.currentTimeMillis()) != null) open(key, Opened.Darts(b.sides.map { it.name }.toSet())) }
                         } }
-                        SportKind.MOTORSPORT -> StatsRow(Leagues.f1.name) { RaceCards(board, start, place) { key -> if (board != null) open(key, Opened.Race) } }
+                        SportKind.MOTORSPORT -> StatsRow(Leagues.f1.name) { RaceCards(board, start, place) { key, part -> if (board != null) open(key, Opened.Race(part)) } }
                         else -> StatsRow(stringResource(nameOf(k))) {
                             LeagueCards(k, leagues(k), facts, follows.map { it.key }.toSet(), start, place, { key, l, g -> open(key, Opened.OfLeague(l, g)) }) { key -> open(key, Opened.Choosing(k)) }
                         }
                     }
                 }
             }
-        }
+        } }
     }
     when (val o = opened) {
         null -> Unit
         is Opened.OfLeague -> LeaguePanel(o.league, facts[o.league.code], o.group, follows.map { it.key }.toSet()) { opened = null }
         is Opened.Choosing -> ChooseLeagues(o.kind, leagues(o.kind).map { it.code }.toSet(), clubs[o.kind].orEmpty()) { opened = null }
-        Opened.Darts -> worlds?.let { t -> t.event(System.currentTimeMillis())?.let { e ->
-            PanelOver({ opened = null }) { TournamentPanel(LiveSport.Match(e, emptyList()), channels = false) }
+        is Opened.Darts -> worlds?.let { t -> t.event(System.currentTimeMillis())?.let { e ->
+            PanelOver({ opened = null }) { TournamentPanel(LiveSport.Match(e, emptyList()), channels = false, players = o.players) }
         } }
-        Opened.Race -> board?.let { b -> PanelOver({ opened = null }) { RacePanel(b, emptyList()) } }
+        is Opened.Race -> board?.let { SeasonPanel(it, o.part) { opened = null } }
     }
 }
+
+/** The tile the remote goes back to while a panel closes: a row then lets it through instead of sending it to its first tile. */
+private val LocalBack = compositionLocalOf<FocusRequester?> { null }
 
 private const val WAIT = 2_500L
 
@@ -220,7 +231,7 @@ private val Night = Color(0xFF12123A)
 private fun CardRow(content: LazyListScope.(inner: FocusRequester) -> Unit) {
     val inner = remember { FocusRequester() }
     WithPivot(EDGE) {
-        LazyRow(Modifier.fillMaxWidth().focusRestorer(inner).focusGroup(), contentPadding = PaddingValues(horizontal = EDGE), horizontalArrangement = Arrangement.spacedBy(12.dp)) { content(inner) }
+        LazyRow(Modifier.fillMaxWidth().focusRestorer(LocalBack.current ?: inner).focusGroup(), contentPadding = PaddingValues(horizontal = EDGE), horizontalArrangement = Arrangement.spacedBy(12.dp)) { content(inner) }
     }
 }
 
@@ -376,35 +387,44 @@ internal fun colourOf(l: League): Color = when (l.code) {
 
 // Darts
 
-/** The world championship across the page: the matches around now, with the players. */
+/** Its matches with both players known, in the order they are played. */
+private fun pairs(t: Tournament): List<Bout> = t.sessions.flatMap { it.bouts }.filter { it.one != null && it.two != null }.sortedBy { it.start }
+
+/** The world championship across the page: the matches around now, with the players. Each is a button; coming in goes to the one played now or next. */
 @Composable
-private fun DartsCard(t: Tournament, modifier: Modifier, onClick: () -> Unit) {
+private fun DartsCard(t: Tournament, first: Modifier, place: (String) -> Modifier, onOpen: (String, Bout) -> Unit) {
     val c = rememberContainer()
-    val all = t.sessions.flatMap { it.bouts }.filter { it.one != null && it.two != null }.sortedBy { it.start }
+    val all = pairs(t)
     val next = all.indexOfFirst { it.state != EventState.DONE }
     val shown = if (next < 0) all.takeLast(4) else all.drop((next - 2).coerceIn(0, (all.size - 4).coerceAtLeast(0))).take(4)
     val names = shown.flatMap { b -> b.sides.map { it.name } }
     val faces by produceState(emptyMap<String, Face>(), names) { value = c.sport.faces(names) }
-    Tile(onClick, modifier.fillMaxWidth().height(160.dp).focusRing(true), scale = 1f, ring = false, color = Color.Transparent, focusedColor = Color.Transparent) {
-        Column(Modifier.fillMaxSize().background(HeaderGreen).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(CORNER)).padding(14.dp)) {
+    val inner = remember { FocusRequester() }
+    val start = all.getOrNull(next) ?: shown.lastOrNull()
+    Box(Modifier.padding(horizontal = EDGE).fillMaxWidth().height(160.dp).scrollsWhole()) {
+        Column(Modifier.fillMaxSize().clip(RoundedCornerShape(CORNER)).background(HeaderGreen).border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(CORNER)).padding(14.dp)) {
             Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t.name, style = small(18, FontWeight.SemiBold), color = Ink.Text, maxLines = 1)
                 all.getOrNull(next)?.let { b ->
                     Text(stageName(b) + " · " + if (b.state == EventState.LIVE) stringResource(R.string.live_badge) else startText(t, b), style = small(12), color = Ink.Soft, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
                 }
             }
-            Row(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (b in shown) BoutBox(b, t, faces, Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp).focusRestorer(LocalBack.current ?: inner).focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (b in shown) {
+                    val key = "darts ${b.id}"
+                    Tile({ onOpen(key, b) }, (if (b === start) first.focusRequester(inner) else Modifier).then(place(key)).weight(1f).fillMaxHeight().focusRing(true, 10.dp),
+                        shape = RoundedCornerShape(10.dp), scale = 1f, ring = false, color = Color.Black.copy(alpha = 0.24f), focusedColor = Color.Black.copy(alpha = 0.4f)) { BoutBox(b, t, faces) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BoutBox(b: Bout, t: Tournament, faces: Map<String, Face>, modifier: Modifier) {
+private fun BoutBox(b: Bout, t: Tournament, faces: Map<String, Face>) {
     val one = b.one ?: return
     val two = b.two ?: return
-    Row(modifier.fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.24f)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Thrower(one, faces[one.name], b.state == EventState.DONE && two.winner)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (b.state == EventState.PRE) stringResource(R.string.versus) else "${one.score ?: 0} – ${two.score ?: 0}", style = small(16, FontWeight.Bold), color = Ink.Text, maxLines = 1)
@@ -432,26 +452,24 @@ private fun Thrower(s: Side, face: Face?, lost: Boolean) {
 // Formula 1
 
 @Composable
-private fun RaceCards(board: RaceBoard?, first: Modifier, place: (String) -> Modifier, onOpen: (String) -> Unit) {
+private fun RaceCards(board: RaceBoard?, first: Modifier, place: (String) -> Modifier, onOpen: (String, RacePart) -> Unit) {
     val red = Color(0xFF4A1420)
-    val race = board?.weekend?.let { w -> w.firstOrNull { it.f1?.kind == SessionKind.RACE } ?: w.lastOrNull() }
-    // Weeks from the next race the season is over, or has yet to begin.
-    val over = race != null && race.state == EventState.PRE && race.start - System.currentTimeMillis() > 40 * 86_400_000L
-    val foot = if (over) stringResource(R.string.sport_stats_final) else null
+    val race = board?.race
+    val foot = if (board?.over == true) stringResource(R.string.sport_stats_final) else null
     CardRow { inner ->
-        item(key = "drivers") { StatsCard(red, { onOpen("drivers") }, first.focusRequester(inner).then(place("drivers"))) {
+        item(key = "drivers") { StatsCard(red, { onOpen("drivers", RacePart.DRIVERS) }, first.focusRequester(inner).then(place("drivers"))) {
             RaceCard(stringResource(R.string.sport_stats_drivers), foot) {
                 for (d in board?.standings?.drivers.orEmpty().take(3)) TableLine(d.rank, null, d.name, "${d.points}", false) { DriverDot(d.name, board?.team(d.name)?.colour?.let { Color(it) } ?: Ink.Muted) }
             }
         } }
-        item(key = "teams") { StatsCard(red, { onOpen("teams") }, place("teams")) {
+        item(key = "teams") { StatsCard(red, { onOpen("teams", RacePart.TEAMS) }, place("teams")) {
             RaceCard(stringResource(R.string.sport_stats_teams), foot) {
                 for (d in board?.standings?.constructors.orEmpty().take(3)) TableLine(d.rank, null, d.name, "${d.points}", false) {
                     Box(Modifier.padding(horizontal = 4.dp).size(10.dp).clip(CircleShape).background(RaceTeam.of(d.name)?.colour?.let { Color(it) } ?: Ink.Muted))
                 }
             }
         } }
-        if (race != null) item(key = "next") { StatsCard(red, { onOpen("next") }, place("next")) {
+        if (race != null) item(key = "next") { StatsCard(red, { onOpen("next", RacePart.WEEKEND) }, place("next")) {
             val days = board.weekend
             RaceCard(stringResource(if (race.state == EventState.DONE) R.string.sport_stats_last_race else R.string.sport_stats_next_race), span(days.minOf { it.start }, days.maxOf { it.start })) {
                 Text(race.f1?.grandPrix.orEmpty(), style = small(17, FontWeight.SemiBold), color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))

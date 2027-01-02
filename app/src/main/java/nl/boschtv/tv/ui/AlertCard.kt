@@ -63,6 +63,7 @@ import nl.boschtv.tv.player.hm
 internal fun alertWords(a: MatchAlerts.Alert): Pair<String, String> {
     val e = a.event
     return when (val c = a.change) {
+        Change.Soon -> Texts.get(R.string.reminder_now, hm(e.start)) to about(e)
         Change.KickOff -> Texts.get(if (e.f1 != null || e.tournament != null) R.string.alert_started else R.string.alert_kickoff) to about(e)
         // Who, when ESPN has said; until then whose goal it is.
         is Change.Scored -> "⚽ ${Texts.get(R.string.alert_goal)}" to
@@ -85,7 +86,7 @@ private fun about(e: SportEvent): String = boutOf(e)?.let { b -> b.sides.joinToS
 /** What stands between the two sides: their score, or "vs" before the start and when it was asked for without the score. */
 private fun scoreOf(a: MatchAlerts.Alert): Pair<String, String>? {
     val e = a.event
-    if (!a.score || a.change == Change.KickOff || !Scores.visible(e)) return null
+    if (!a.score || a.change == Change.Soon || a.change == Change.KickOff || !Scores.visible(e)) return null
     val b = boutOf(e)
     val (one, two) = if (b != null) b.one?.score to b.two?.score else e.home?.score to e.away?.score
     return if (one == null || two == null) null else "$one" to "$two"

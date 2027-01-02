@@ -168,13 +168,18 @@ function LeagueHeader(p: { league: League; facts: LeagueFacts | null; group: num
   const g = p.facts?.tables[group ?? 0]
   const round = l.kind === SportKind.FOOTBALL && g !== undefined ? maxOfOrNull(g.rows, (it) => it.played) ?? 0 : 0
   const line = [g?.seasonName, round > 0 ? t('sport_stats_round', round) : null].filter((it) => it != null && it !== '')
+  return <LeagueHead league={l} name={group !== null && g !== undefined ? l.name + ' ' + g.short : l.name} line={line.join(' · ')} />
+}
+
+/** The logo of a league in front of its colour, with [name] and a [line] under it. */
+export function LeagueHead(p: { league: League; name: string; line: string }): JSX.Element {
   return (
-    <div className={css.header} style={{ background: `linear-gradient(100.8deg, ${colourOf(l)}, #12123a)` }}>
-      <Image src={l.logo(true)} scale="fit" className={css.shade} />
-      <LeagueLogo league={l} size={40} />
+    <div className={css.header} style={{ background: `linear-gradient(100.8deg, ${colourOf(p.league)}, #12123a)` }}>
+      <div className={css.shade}><Image src={p.league.logo(true)} scale="fit" className={css.shadeLogo} /></div>
+      <LeagueLogo league={p.league} size={40} />
       <div className={css.headText}>
-        <div className={css.name}>{group !== null && g !== undefined ? l.name + ' ' + g.short : l.name}</div>
-        {line.length > 0 ? <div className={css.season}>{line.join(' · ')}</div> : null}
+        <div className={css.name}>{p.name}</div>
+        {p.line !== '' ? <div className={css.season}>{p.line}</div> : null}
       </div>
     </div>
   )

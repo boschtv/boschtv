@@ -141,6 +141,28 @@ test('the stats shortcut opens the Stats page, Back returns to its button', asyn
   await expect.poll(() => focusedKey(page)).toBe('s/stats')
 })
 
+test('closing Your sports goes straight back to its button: no other one lights up on the way', async ({ page }) => {
+  await openLive(page)
+  await goToRow(page, 'browse')
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
+  expect(await focusedKey(page)).toBe('s/clubs')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('clubs-panel')).toBeVisible()
+  await page.waitForTimeout(400)
+  await page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as unknown as { seen: string[] }).seen = seen
+    const look = () => document.querySelectorAll('[data-focused][data-key]').forEach((it) => seen.push(it.getAttribute('data-key')!))
+    new MutationObserver(look).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-focused'] })
+  })
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('clubs-panel')).toHaveCount(0)
+  await expect.poll(() => focusedKey(page)).toBe('s/clubs')
+  await page.waitForTimeout(300)
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen)
+  expect(seen.filter((it) => it.startsWith('s/') && it !== 's/clubs')).toEqual([])
+})
+
 test('the search shortcut opens live search over the page, Back closes it', async ({ page }) => {
   await openLive(page)
   await goToRow(page, 'browse')

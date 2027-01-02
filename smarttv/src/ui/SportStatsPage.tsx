@@ -1,5 +1,5 @@
 /** ui/SportStatsPage.kt: the Stats page of Live TV. */
-import { useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { RaceTeam } from '../core/Cameras'
 import { Follows } from '../data/sport/Follows'
 import { LiveSport } from '../data/sport/LiveSport'
@@ -24,7 +24,7 @@ import { LeaguePanel } from './LeaguePanel'
 import { useScoreShown } from './LiveHome'
 import { LeagueLogo } from './Moments'
 import { PanelOver } from './Notifications'
-import { RacePanel } from './RacePanel'
+import { SeasonPanel, type RacePart } from './SeasonPanel'
 import { SymIcon } from './Sym'
 import { Texts, t } from './Texts'
 import { stageName, startText, TournamentPanel } from './TournamentPanel'
@@ -40,8 +40,9 @@ export interface LeagueFacts {
 type Opened =
   | { readonly kind: 'league'; readonly league: League; readonly group: number | null }
   | { readonly kind: 'choosing'; readonly sport: SportKind }
-  | { readonly kind: 'darts' }
-  | { readonly kind: 'race' }
+  /** The match of these two, by name. */
+  | { readonly kind: 'darts'; readonly players: string[] }
+  | { readonly kind: 'race'; readonly part: RacePart }
 
 const CARD_H = 159
 const WAIT = 2_500
@@ -136,26 +137,27 @@ export function SportStatsPage(p: { onBack: () => void }): JSX.Element {
       wasOpen.current = false
       await s.delay(60)
       back.requestFocus()
+      setFrom(null)
     },
     [opened],
   )
   useBackHandler(opened === null, p.onBack)
 
-  const rows = ready ? picked.filter((it) => it !== SportKind.DARTS || worlds !== null) : []
+  const rows = ready ? picked.filter((it) => it !== SportKind.DARTS || (worlds !== null && pairs(worlds).length > 0)) : []
   const row = (i: number): ReactNode => {
     const k = rows[i]!
     const place: Place = (key, isFirst) => (i === 0 && isFirst ? [first] : []).concat(key === from ? [back] : [])
     if (k === SportKind.DARTS) {
       return (
         <StatsRow title={t(nameOf(k))}>
-          <DartsCard t={worlds!} focus={place(k.name, true)} onClick={() => worlds!.event(Date.now()) !== null && open(k.name, { kind: 'darts' })} />
+          <DartsCard t={worlds!} place={place} onOpen={(key, b) => worlds!.event(Date.now()) !== null && open(key, { kind: 'darts', players: b.sides.map((it) => it.name) })} />
         </StatsRow>
       )
     }
     if (k === SportKind.MOTORSPORT) {
       return (
         <StatsRow title={Leagues.f1.name}>
-          <RaceCards board={board} place={place} onOpen={(key) => board !== null && open(key, { kind: 'race' })} />
+          <RaceCards board={board} place={place} onOpen={(key, part) => board !== null && open(key, { kind: 'race', part })} />
         </StatsRow>
       )
     }
@@ -174,31 +176,34 @@ export function SportStatsPage(p: { onBack: () => void }): JSX.Element {
     )
   }
   const darts = opened?.kind === 'darts' ? worlds?.event(Date.now()) ?? null : null
+  const players = opened?.kind === 'darts' ? opened.players : []
   return (
     <>
-      <FocusGroup className={css.page} focus={opened !== null ? { enter: () => Cancel } : { exit: () => Cancel }} data-testid="sport-stats">
+      <FocusGroup className={css.page} focus={opened !== null ? { enter: () => Cancel } : { enter: () => (from !== null ? back : undefined), exit: () => Cancel }} data-testid="sport-stats">
         <div className={'text-headlineMedium ' + css.title}>{t('sport_stats')}</div>
         {ready ? (
-          <WithPivot pivot={ROW_TOP + ROW_TITLE_H + ROW_PAD_TOP}>
-            {/* Below the last row just enough for it and the one before it to fill the page. */}
-            <LazyColumn
-              className={css.rows}
-              count={rows.length}
-              itemKey={(i) => rows[i]!.name}
-              itemSize={(i) => ROW_TITLE_H + ROW_PAD_TOP + (rows[i] === SportKind.DARTS ? CARD_H + 1 : CARD_H) + ROW_PAD_BOTTOM}
-              contentPadding={{ top: ROW_TOP, bottom: 62 }}
-            >
-              {row}
-            </LazyColumn>
-          </WithPivot>
+          <BackTo.Provider value={from !== null ? back : null}>
+            <WithPivot pivot={ROW_TOP + ROW_TITLE_H + ROW_PAD_TOP}>
+              {/* Below the last row just enough for it and the one before it to fill the page. */}
+              <LazyColumn
+                className={css.rows}
+                count={rows.length}
+                itemKey={(i) => rows[i]!.name}
+                itemSize={(i) => ROW_TITLE_H + ROW_PAD_TOP + (rows[i] === SportKind.DARTS ? CARD_H + 1 : CARD_H) + ROW_PAD_BOTTOM}
+                contentPadding={{ top: ROW_TOP, bottom: 62 }}
+              >
+                {row}
+              </LazyColumn>
+            </WithPivot>
+          </BackTo.Provider>
         ) : null}
       </FocusGroup>
       {opened?.kind === 'league' ? <LeaguePanel league={opened.league} facts={facts.get(opened.league.code) ?? null} group={opened.group} mine={own} onDone={close} /> : null}
       {opened?.kind === 'choosing' ? (
         <ChooseLeagues kind={opened.sport} on={new Set(leagues(opened.sport).map((it) => it.code))} clubs={clubs.get(opened.sport) ?? new Map<string, string>()} onDone={close} />
       ) : null}
-      {darts !== null ? <PanelOver onDone={close}><TournamentPanel m={new LiveSport.Match(darts, [])} channels={false} /></PanelOver> : null}
-      {opened?.kind === 'race' && board !== null ? <PanelOver onDone={close}><RacePanel first={board} drivers={[]} /></PanelOver> : null}
+      {darts !== null ? <PanelOver onDone={close}><TournamentPanel m={new LiveSport.Match(darts, [])} channels={false} players={players} /></PanelOver> : null}
+      {opened?.kind === 'race' && board !== null ? <SeasonPanel first={board} part={opened.part} onDone={close} /> : null}
     </>
   )
 }
@@ -229,9 +234,13 @@ interface CardItem {
   readonly node: (focus: FocusRequester[]) => ReactNode
 }
 
+/** The tile the remote goes back to while a panel closes: a row then lets it through instead of sending it to its first tile. */
+const BackTo = createContext<FocusRequester | null>(null)
+
 /** The cards of a sport, side by side. Coming in from another row goes to the first one. */
 function CardRow(p: { items: CardItem[] }): JSX.Element {
   const inner = useFocusRequester()
+  const backTo = useContext(BackTo)
   const { items } = p
   return (
     <WithPivot pivot={EDGE}>
@@ -242,7 +251,7 @@ function CardRow(p: { items: CardItem[] }): JSX.Element {
         itemSize={(i) => items[i]!.size}
         spacing={12}
         contentPadding={{ start: EDGE, end: EDGE, top: RING, bottom: RING }}
-        focus={focusRestorerAroundList(inner)}
+        focus={focusRestorerAroundList(backTo ?? inner)}
       >
         {(i) => items[i]!.node(i === 0 ? [inner] : [])}
       </LazyRow>
@@ -410,28 +419,44 @@ export function colourOf(l: League): string {
 
 // Darts
 
-/** The world championship across the page: the matches around now, with the players. */
-function DartsCard(p: { t: Tournament; focus: FocusRequester[]; onClick: () => void }): JSX.Element {
+/** Its matches with both players known, in the order they are played. */
+const pairs = (tour: Tournament): Bout[] =>
+  sortedBy(([] as Bout[]).concat(...tour.sessions.map((it) => it.bouts)).filter((it) => it.one !== null && it.two !== null), (it) => it.start)
+
+/** The world championship across the page: the matches around now, with the players. Each is a button; coming in goes to the one played now or next. */
+function DartsCard(p: { t: Tournament; place: Place; onOpen: (key: string, b: Bout) => void }): JSX.Element {
   const c = useContainer()
   const tour = p.t
-  const all = sortedBy(([] as Bout[]).concat(...tour.sessions.map((it) => it.bouts)).filter((it) => it.one !== null && it.two !== null), (it) => it.start)
+  const all = pairs(tour)
   const at = all.findIndex((it) => it.state !== EventState.DONE)
   const skip = coerceIn(at - 2, 0, Math.max(all.length - 4, 0))
   const shown = at < 0 ? takeLast(all, 4) : all.slice(skip, skip + 4)
   const names = ([] as string[]).concat(...shown.map((b) => b.sides.map((it) => it.name)))
   const faces = useProduce<Map<string, Face>>(new Map<string, Face>(), async (s, set) => set(await s.guard(c.sport.faces(names))), [names.join('|')])
   const b = all[at]
+  const inner = useFocusRequester()
+  const backTo = useContext(BackTo)
+  const start = b ?? shown[shown.length - 1]
   return (
-    <Tile onClick={p.onClick} focus={{ requester: p.focus }} scale={1} ring={false} color="transparent" focusedColor="transparent" focusRing={CORNER} className={css.darts} testId="stats-darts">
+    <div className={css.darts} data-scrolls-whole="" data-testid="stats-darts">
       <div className={css.dartsIn}>
         <div className={css.dartsHead}>
           <div className={css.dartsName}>{tour.name}</div>
           {b !== undefined ? <div className={css.dartsWhen}>{stageName(b) + ' · ' + (b.state === EventState.LIVE ? t('live_badge') : startText(tour, b))}</div> : null}
         </div>
-        <div className={css.bouts}>{shown.map((it) => <BoutBox key={it.id} b={it} t={tour} faces={faces} />)}</div>
+        <FocusGroup className={css.bouts} focus={focusRestorerAroundList(backTo ?? inner)}>
+          {shown.map((it) => {
+            const key = 'darts ' + it.id
+            return (
+              <Tile key={it.id} onClick={() => p.onOpen(key, it)} focus={{ requester: (it === start ? [inner] : []).concat(p.place(key, it === start)) }} shape={10} scale={1} ring={false} color="rgba(0, 0, 0, 0.24)" focusedColor="rgba(0, 0, 0, 0.4)" focusRing={10} className={css.boutTile} testId="stats-bout">
+                <BoutBox b={it} t={tour} faces={faces} />
+              </Tile>
+            )
+          })}
+        </FocusGroup>
       </div>
       <div className={css.edge} />
-    </Tile>
+    </div>
   )
 }
 
@@ -465,22 +490,21 @@ function Thrower(p: { side: Side; face: Face | undefined; lost: boolean }): JSX.
 
 // Formula 1
 
-function RaceCards(p: { board: RaceBoard | null; place: Place; onOpen: (key: string) => void }): JSX.Element {
+function RaceCards(p: { board: RaceBoard | null; place: Place; onOpen: (key: string, part: RacePart) => void }): JSX.Element {
   const { board } = p
   const red = colourOf(Leagues.f1)
   const days = board?.weekend ?? []
-  const race = days.find((it) => it.f1?.kind === SessionKind.RACE) ?? days[days.length - 1]
-  // Weeks from the next race the season is over, or has yet to begin.
-  const over = race !== undefined && race.state === EventState.PRE && race.start - Date.now() > 40 * 86_400_000
-  const foot = over ? t('sport_stats_final') : undefined
-  const card = (key: string, node: ReactNode): CardItem => ({
+  const race = board?.race ?? null
+  const foot = board?.over === true ? t('sport_stats_final') : undefined
+  const card = (key: string, part: RacePart, node: ReactNode): CardItem => ({
     key,
     size: 233,
-    node: (focus) => <StatsCard colour={red} onClick={() => p.onOpen(key)} focus={focus.concat(p.place(key, key === 'drivers'))} id={key}>{node}</StatsCard>,
+    node: (focus) => <StatsCard colour={red} onClick={() => p.onOpen(key, part)} focus={focus.concat(p.place(key, key === 'drivers'))} id={key}>{node}</StatsCard>,
   })
   const items = [
     card(
       'drivers',
+      'DRIVERS',
       <RaceCard title={t('sport_stats_drivers')} foot={foot}>
         {(board?.standings?.drivers ?? []).slice(0, 3).map((d) => (
           <TableLine key={d.name} rank={d.rank} name={d.name} figure={String(d.points)}><DriverDot name={d.name} team={teamColour(board!.team(d.name))} className="" /></TableLine>
@@ -489,6 +513,7 @@ function RaceCards(p: { board: RaceBoard | null; place: Place; onOpen: (key: str
     ),
     card(
       'teams',
+      'TEAMS',
       <RaceCard title={t('sport_stats_teams')} foot={foot}>
         {(board?.standings?.constructors ?? []).slice(0, 3).map((d) => (
           <TableLine key={d.name} rank={d.rank} name={d.name} figure={String(d.points)}><div className={css.teamDot} style={{ background: teamColour(RaceTeam.of(d.name)) }} /></TableLine>
@@ -496,11 +521,12 @@ function RaceCards(p: { board: RaceBoard | null; place: Place; onOpen: (key: str
       </RaceCard>,
     ),
   ]
-  if (race !== undefined) {
+  if (race !== null) {
     const starts = days.map((it) => it.start)
     items.push(
       card(
         'next',
+        'WEEKEND',
         <RaceCard title={t(race.state === EventState.DONE ? 'sport_stats_last_race' : 'sport_stats_next_race')} foot={span(Math.min(...starts), Math.max(...starts))}>
           <Lines max={2} className={css.prix}>{race.f1?.grandPrix ?? ''}</Lines>
           {race.f1?.circuit != null ? <div className={css.circuit}>{race.f1.circuit}</div> : null}
