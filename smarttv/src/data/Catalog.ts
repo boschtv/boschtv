@@ -9,6 +9,7 @@ import { Titles } from '../core/Text'
 import { JsonObj, asObj } from '../core/Json'
 import { KEnum, maskOr, maskHas } from '../core/Kt'
 import { distinctBy, sortedBy, sumOf, take } from '../kit/collections'
+import { MutableStateFlow } from '../kit/flow'
 import { toIntOrNull, toLongOrNull } from '../kit/strings'
 import { Cancelled, Mutex, TimeSlicer, delay, orNull } from '../kit/scope'
 import type { AppDatabase } from './db/AppDatabase'
@@ -23,6 +24,7 @@ import { WhatsNew } from './NewEpisodes'
 import { Watching } from './Watching'
 import { genreBase } from './Ranking'
 import { SHARPER } from './Sync'
+import { FOR_CHILDREN, type RealName } from './SeriesName'
 import { Wanted, yearChoices, type Years } from './Wanted'
 
 /** One tile. Everything a row, grid or the hero needs is in here, so focusing a tile never hits the network. */
@@ -290,6 +292,14 @@ export class Catalog {
 
   /** Fills in what the provider left out of an episode list (name, picture, description); set by the app when it can. */
   completeEpisodes: ((episodes: EpisodeEntity[]) => Promise<EpisodeEntity[]>) | null = null
+  /** What a series is really called, judged by the titles of its episodes (SeriesName); set by the app when it can. */
+  realName: ((t: TitleEntity, episodes: readonly string[]) => Promise<RealName | null>) | null = null
+  /** TMDB's names for series it knows by another one than the provider, by key; set by the app when it can. */
+  otherNames: ((keys: readonly string[]) => Promise<ReadonlyMap<string, readonly string[]>>) | null = null
+  /** Told when a series goes by its real name from now on ([realName]). */
+  onRenamed: ((key: string) => void) | null = null
+  /** Goes up when a series has its real name and what belongs to it: results on screen are looked up again. */
+  readonly renamed = new MutableStateFlow(0)
   /** Told when the list of series [key] was read again and has episodes it did not have, whoever asked for it. */
   newEpisodes: ((key: string, added: readonly EpisodeEntity[]) => void) | null = null
 
@@ -329,8 +339,38 @@ export class Catalog {
 
   /** What the search page shows for [w]. */
   async find(w: Wanted, limit: number = 60, offset: number = 0): Promise<Card[]> {
-    return w.named ? (await this.named(w)).slice(offset, offset + limit) : this.cards(w.query(limit, offset))
+    return w.named ? (await this.named(w)).slice(offset, offset + limit) : this.withOtherNames(await this.cards(w.query(limit, offset)), w.text)
   }
+
+  /** A series found by TMDB's name for it shows that one, with the provider's behind it: "Money Heist (Haus des Geldes)". */
+  private async withOtherNames(found: Card[], text: string): Promise<Card[]> {
+    const typed = Titles.fold(text)
+    const odd = new Set(found.filter((c) => c.kind !== KIND_MOVIE && typed !== '' && Titles.fold(c.title).indexOf(typed) < 0))
+    if (odd.size === 0 || !this.otherNames) return found
+    const names = await this.otherNames(Array.from(odd).map((c) => c.key))
+    return found.map((c) => {
+      const n = odd.has(c) ? names.get(c.key)?.find((it) => Titles.fold(it).indexOf(typed) >= 0) : undefined
+      return n === undefined ? c : c.copy({ title: `${n} (${c.title})` })
+    })
+  }
+
+  private readonly settled = new Set<string>()
+
+  /**
+   * Reads the episodes of the series among [found] that TMDB has another name for, as those tell which name is
+   * right ([realName]): without opening them first. The first few, and each once per session.
+   */
+  async settleNames(found: readonly Card[]): Promise<void> {
+    const series = found.filter((it) => it.kind !== KIND_MOVIE && !this.settled.has(it.key)).slice(0, 20)
+    if (series.length === 0 || !this.otherNames) return
+    const names = await this.otherNames(series.map((it) => it.key))
+    for (const c of series.filter((it) => (names.get(it.key) ?? []).length > 0).slice(0, 3)) {
+      if (this.settled.has(c.key)) continue
+      this.settled.add(c.key)
+      await this.detail(c.key)
+    }
+  }
+
   async total(w: Wanted): Promise<number> {
     return w.named ? (await this.named(w)).length : this.count(w.query())
   }
@@ -591,6 +631,7 @@ export class Catalog {
     const root = await this.client.obj(src, 'get_series_info', [['series_id', String(t.sourceId)]])
     if (!root) return
     const out: EpisodeEntity[] = []
+    const written: string[] = []
     // The seasons' own air dates, for episodes that have none: [{"season_number": 5, "air_date": "2001-06-20"}].
     const seasonYears = new Map<number, number>()
     const seasons = root.map['seasons']
@@ -619,6 +660,7 @@ export class Catalog {
           if (f !== null && f.resolution !== null) sample = f
         }
         const season = e.int('season') ?? seasonHint
+        written.push(e.str('title') ?? '')
         out.push({
           id, titleKey: t.key, season, number,
           name: Titles.episode(e.str('title'), number, episodeName), container: e.str('container_extension'),
@@ -632,6 +674,8 @@ export class Catalog {
     }
     this.eachSeasonList(root.map['episodes'], add)
     if (this.allVersions(t).length > 1) this.sample(t.sourceId, sample)
+    const ask = this.realName
+    const real = ask ? await orNull(() => ask(t, written)) : null
     const fill = this.completeEpisodes
     const complete = (fill ? await orNull(() => fill(out)) : null) ?? out
     const had = await this.dao.episodes(t.key)
@@ -645,6 +689,9 @@ export class Catalog {
     const info = root.obj('info')
     if (info !== null) await this.saveInfo(t.key, info, 0)
     else await this.dao.touchDetail(t.key, Date.now())
+    // That page is about the series whose name it was listed by.
+    if (real !== null) await this.dao.realName(t.key, real.name, Titles.fold(real.name), real.year, FOR_CHILDREN)
+    if (real !== null && real.name !== t.name) this.onRenamed?.(t.key)
     if (added.length > 0) this.newEpisodes?.(t.key, added)
   }
 

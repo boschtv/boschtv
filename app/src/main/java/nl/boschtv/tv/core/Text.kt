@@ -130,6 +130,7 @@ object Titles {
     private val rank = Regex("""^\d{1,3}\.(?:\s+|(?=\p{L}))(?=\S)""")
     private val spaces = Regex("""\s{2,}""")
     private val episodeCode = Regex("""(?i)^.*?\bS\d{1,3}\s?E\d{1,4}\b\s*[-–:]?\s*""")
+    private val episodeCodeOnly = Regex("""(?i)\bS\d{1,3}\s?E\d{1,4}\b""")
     private val marks = Regex("""\p{Mn}+""")
     private val nonAlnum = Regex("""[^a-z0-9]+""")
     private val anyScript = Regex("""[^\p{L}\p{Nd}]+""")
@@ -184,6 +185,13 @@ object Titles {
         val tail = if (episodeCode.containsMatchIn(base)) episodeCode.replace(base, "") else clean(base).name
         val t = spaces.replace(junk.replace(tail, " "), " ").trim()
         return t.ifBlank { fallback(number) }
+    }
+
+    /** "┃NL┃ Show (2026) - S01E02 - The title" -> "Show"; null when the title does not say which series it is of. */
+    fun seriesOfEpisode(raw: String): String? {
+        val code = episodeCodeOnly.find(raw) ?: return null
+        val before = raw.substring(0, code.range.first).trim().trimEnd('-', '–', ':', '|', '.', ' ')
+        return if (before.isEmpty()) null else clean(before).name
     }
 
     private val placeholderEpisode = Regex("""^(?:episode|episodio|episodi|aflevering|afl|folge|capitulo|chapter|part|deel|ep|e|قسمت|الحلقة|حلقة|bolum|серия|серія|епизод|эпизод|επεισοδιο)?\s*\d+$""")

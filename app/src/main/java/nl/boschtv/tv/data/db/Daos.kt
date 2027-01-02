@@ -39,6 +39,19 @@ interface CatalogDao {
             "enriched = 0, detailAt = 0, tmdbAt = CASE WHEN tBackdrop IS NULL THEN 0 ELSE tmdbAt END WHERE `key` IN (:keys)"
     )
     suspend fun forgetDetail(keys: List<String>)
+    /**
+     * The series goes by [name] from now on: its own, where the provider lists it under another one's
+     * ([nl.boschtv.tv.data.SeriesName]). What the provider says about it is about that other one. [keep]: the
+     * genres that stay, as they come from the folder it is in. TMDB is asked for a description it has no more.
+     */
+    @Query(
+        "UPDATE titles SET name = :name, search = :search, year = :year, pPlot = NULL, dPlot = NULL, actors = NULL, director = NULL, trailer = NULL, " +
+            "pGenres = pGenres & :keep, dGenres = 0, genres = (pGenres & :keep) | tGenres, tmdbAt = CASE WHEN lPlot IS NULL OR tBackdrop IS NULL THEN 0 ELSE tmdbAt END WHERE `key` = :key"
+    )
+    suspend fun realName(key: String, name: String, search: String, year: Int?, keep: Long)
+    /** Series TMDB's answer was refused for, or that it had nothing for: asked again. */
+    @Query("UPDATE titles SET tmdbAt = 0 WHERE `key` LIKE 's:t%' AND tmdbAt > 0 AND tBackdrop IS NULL AND lPlot IS NULL AND COALESCE(tCard, '') = ''")
+    suspend fun askRefusedSeriesAgain()
     /** What is stored, by fingerprint: what a catalog update compares against. */
     @Query("SELECT `key`, coreHash FROM titles") suspend fun hashes(): List<KeyHash>
     @Query("DELETE FROM titles WHERE `key` IN (:keys)") suspend fun deleteTitles(keys: List<String>)
@@ -291,6 +304,8 @@ interface TrendDao {
     @Query("DELETE FROM trending WHERE listId = :listId") suspend fun clear(listId: String)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(items: List<TrendEntity>)
     @Query("SELECT titleKey FROM trending WHERE listId = :listId ORDER BY rank") suspend fun keys(listId: String): List<String>
+    /** The lists whose name begins with [prefix], such as "real:" ([nl.boschtv.tv.data.Trends.realName]). */
+    @Query("SELECT * FROM trending WHERE listId LIKE :prefix || '%'") suspend fun startingWith(prefix: String): List<TrendEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveCollections(items: List<CollectionEntity>)
     @Query("SELECT * FROM collections WHERE titleKey IN (:keys)") suspend fun collections(keys: List<String>): List<CollectionEntity>
 }

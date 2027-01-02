@@ -45,6 +45,9 @@ import nl.boschtv.tv.data.xtream.Source
 import nl.boschtv.tv.data.xtream.XtreamClient
 import java.util.concurrent.TimeUnit
 
+/** What is for children: films of these kinds are dubbed in countries that keep the sound of every other film. */
+internal val FOR_CHILDREN = Genre.KIDS.bit or Genre.FAMILY.bit or Genre.ANIMATION.bit
+
 /**
  * How the catalog update reads the provider's lists: names, labels, languages, genres, versions. Raise it
  * when a change makes the same list come out differently, so every TV redoes its catalog right after
@@ -523,9 +526,6 @@ class SyncManager(
 
     private val MAX_COPIES = 4
 
-    /** Films of these kinds are dubbed in countries that keep the sound of every other film. */
-    private val FOR_CHILDREN = Genre.KIDS.bit or Genre.FAMILY.bit or Genre.ANIMATION.bit
-
     /** Same title seen again (other category, other language, other quality): keep the best, merge signals. */
     private fun merge(a: Candidate, b: Candidate) {
         // Every other listing stays: a film's as versions to choose, a series' as files to fall back on when an
@@ -557,6 +557,7 @@ class SyncManager(
      */
     private suspend fun store(items: Collection<Candidate>, gen: Long, stored: Map<String, Long>, seen: MutableSet<String>, cleanParted: Boolean, onPart: (Float) -> Unit): Int {
         val parted = items.filter { it.parted }.mapTo(HashSet()) { it.key }
+        val real = if (items.any { it.kind != KIND_MOVIE }) realNames(db.trends().startingWith("real:")) else emptyMap()
         var written = 0
         var done = 0
         items.asSequence().map { c ->
@@ -570,7 +571,11 @@ class SyncManager(
                     else seriesAlts(c.listing(), c.copies, MAX_COPIES))
                     .takeIf { it.isNotEmpty() }?.joinToString("\n"),
                 pPlot = c.plot, pBackdrop = c.backdrop, gen = gen,
-            ).let { it.copy(coreHash = it.fingerprint()) }
+            ).let { it.copy(coreHash = it.fingerprint()) }.let { core ->
+                // Listed under another series' name, and its episodes told which one it is. The fingerprint stays the provider's own.
+                val name = real[core.key]?.takeIf { it.sourceId == core.sourceId }?.real ?: return@let core
+                core.copy(name = name.name, search = Titles.fold(name.name), year = name.year, pPlot = null, pGenres = core.pGenres and FOR_CHILDREN)
+            }
         }.filter { core -> seen += core.key; stored[core.key] != core.coreHash || (cleanParted && core.key in parted) }.chunked(400).forEach { chunk ->
             written += chunk.size
             db.withTransaction {

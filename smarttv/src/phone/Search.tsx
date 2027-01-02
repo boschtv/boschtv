@@ -44,6 +44,7 @@ export function SearchTab(p: { toTop: number }): JSX.Element {
   const only = w.typed && w.parts.length === 0
   const live = only ? hits : null
   const text = useRef(w.text)
+  const renamed = useFlow(c.catalog.renamed)
   useLaunched(
     async (s) => {
       const typed = w.text !== text.current
@@ -51,9 +52,13 @@ export function SearchTab(p: { toTop: number }): JSX.Element {
       if (!w.asked) return setFound(null)
       if (typed) await s.delay(180)
       const it = await s.guard(orNull(() => look(c.catalog, w)))
-      if (it) setFound(it)
+      if (!it) return
+      setFound(it)
+      // Not for what is found on the way to the word that is being typed.
+      await s.delay(600)
+      if (w.typed) await orNull(() => c.catalog.settleNames(it.cards))
     },
-    [w.id],
+    [w.id, renamed],
   )
   const further = useRef<Found | null>(null)
   const more = (f: Found) => {

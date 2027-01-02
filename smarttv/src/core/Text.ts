@@ -182,6 +182,7 @@ const persianYears = new Regex('^(1[34]\\d{2})(?:\\s*[~-]\\s*(1[34]\\d{2}))?\\s+
 const rank = new Regex('^\\d{1,3}\\.(?:\\s+|(?=\\p{L}))(?=\\S)')
 const spaces = new Regex('\\s{2,}')
 const episodeCode = new Regex(`(?i)^.*?${BS}S\\d{1,3}\\s?E\\d{1,4}${BE}\\s*[-–:]?\\s*`)
+const episodeCodeOnly = new Regex(`(?i)${BS}S\\d{1,3}\\s?E\\d{1,4}${BE}`)
 const marks = new Regex('\\p{Mn}+')
 const nonAlnum = new Regex('[^a-z0-9]+')
 const anyScript = new Regex('[^\\p{L}\\p{Nd}]+')
@@ -259,6 +260,14 @@ export const Titles = {
     const tail = episodeCode.containsMatchIn(base) ? episodeCode.replace(base, '') : Titles.clean(base).name
     const t = trim(spaces.replace(junk.replace(tail, ' '), ' '))
     return ifBlank(t, () => fallback(number))
+  },
+
+  /** "┃NL┃ Show (2026) - S01E02 - The title" -> "Show"; null when the title does not say which series it is of. */
+  seriesOfEpisode(raw: string): string | null {
+    const code = episodeCodeOnly.find(raw)
+    if (code === null) return null
+    const before = trim(raw.slice(0, raw.indexOf(code.value))).replace(/[-–:|. ]+$/, '')
+    return before === '' ? null : Titles.clean(before).name
   },
 
   /** "Episodio 3", "Aflevering 3", "E03", "3": a name that says no more than the episode's number. */

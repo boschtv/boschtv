@@ -7,7 +7,7 @@ import { Country } from '../core/Country'
 import { JsonObj } from '../core/Json'
 import { Language } from '../core/Language'
 import { Mark, Tags, Titles } from '../core/Text'
-import { maskHas, maskOfBits, maskOr } from '../core/Kt'
+import { maskAnd, maskHas, maskOr } from '../core/Kt'
 import { MutableStateFlow } from '../kit/flow'
 import { distinctBy, sortedBy } from '../kit/collections'
 import { isBlank, toIntOrNull } from '../kit/strings'
@@ -22,6 +22,7 @@ import {
 import { AuthException, type Source, type XtreamClient } from './xtream/Xtream'
 import type { Prefs } from './Prefs'
 import { COPY, MAIN, SAME } from './Catalog'
+import { FOR_CHILDREN, type ListedReal, realNames } from './SeriesName'
 
 /**
  * How the catalog update reads the provider's lists: names, labels, languages, genres, versions. Raise it
@@ -291,9 +292,6 @@ interface LiveResult {
 }
 
 const MAX_COPIES = 4
-
-/** Films of these kinds are dubbed in countries that keep the sound of every other film. */
-const FOR_CHILDREN = maskOfBits(Genre.KIDS.bit, Genre.FAMILY.bit, Genre.ANIMATION.bit)
 
 /** Whole numbers the way `NumberFormat.getIntegerInstance()` writes them for this TV's language. */
 export function formatInt(n: number): string {
@@ -750,6 +748,7 @@ export class SyncManager {
    */
   private async store(items: readonly Candidate[], gen: number, stored: ReadonlyMap<string, number>, seen: Set<string>, cleanParted: boolean, onPart: (part: number) => void): Promise<number> {
     const parted = new Set(items.filter((c) => c.parted).map((c) => c.key))
+    const real = items.some((c) => c.kind !== KIND_MOVIE) ? realNames(await this.db.trends().startingWith('real:')) : new Map<string, ListedReal>()
     let written = 0
     let chunk: TitleCore[] = []
     const slice = new TimeSlicer(this.budget)
@@ -791,7 +790,11 @@ export class SyncManager {
         alts: lines.length > 0 ? lines.join('\n') : null,
         pPlot: c.plot, pBackdrop: c.backdrop, gen,
       })
-      const core = { ...core0, coreHash: fingerprint(core0) }
+      // Listed under another series' name, and its episodes told which one it is. The fingerprint stays the provider's own.
+      const r = real.get(c.key)
+      const own = r !== undefined && r.sourceId === c.sourceId
+        ? { name: r.real.name, search: Titles.fold(r.real.name), year: r.real.year, pPlot: null, pGenres: maskAnd(c.genres, FOR_CHILDREN) } : {}
+      const core = { ...core0, coreHash: fingerprint(core0), ...own }
       seen.add(core.key)
       if (stored.get(core.key) === core.coreHash && !(cleanParted && parted.has(core.key))) continue
       chunk.push(core)

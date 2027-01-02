@@ -82,6 +82,16 @@ class AppContainer(private val app: Application) {
     val homeRows = java.util.concurrent.ConcurrentHashMap<String, List<nl.boschtv.tv.data.HomeRow>>()
     val episodePhotos = nl.boschtv.tv.data.EpisodePhotos(scope, trends::completeEpisodes, catalog::saveEpisodes)
     init {
+        catalog.realName = trends::realName
+        catalog.otherNames = trends::namesAt
+        catalog.onRenamed = { key ->
+            scope.launch {
+                // Its own poster and description first: what is shown again then is right at once.
+                runCatching { trends.lookUpOne(key) }
+                catalog.renamed.value++
+                sync.version.value++
+            }
+        }
         catalog.completeEpisodes = { trends.completeEpisodes(episodePhotos.without(it)) }
         catalog.newEpisodes = { key, added -> scope.launch { runCatching { calendar.arrived(key, added) } } }
     }

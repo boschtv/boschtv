@@ -340,6 +340,11 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
      */
     suspend fun lookUp(max: Int, onBatch: suspend () -> Unit = {}): Int = withContext(Dispatchers.IO) {
         if (!enabled) return@withContext 0
+        // Once: the series refused before now were not kept by TMDB's name ([namesAt]).
+        if (db.trends().keys(NAMES_ASKED).isEmpty()) {
+            db.catalog().askRefusedSeriesAgain()
+            store(NAMES_ASKED, listOf("1"))
+        }
         var done = 0
         var left = max
         while (left > 0) {
@@ -362,6 +367,7 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
         done
     }
 
+    private val NAMES_ASKED = "asked:names"
     private val TMDB_FRESH_MS = 30L * 24 * 3600_000
     /** One TMDB had nothing for, or whose answer was for another name than the provider's: both can be put right any day. */
     private val TMDB_NOTHING_MS = 3600_000L
@@ -447,10 +453,51 @@ class Trends(private val db: AppDatabase, private val http: OkHttpClient, privat
             if (!Titles.sameTitle(name, names)) {
                 val en = if (locale.startsWith("en")) null
                     else runCatching { item("$type/${m.groupValues[2]}?language=en-US") }.getOrNull()?.let { it.str("title") ?: it.str("name") }
-                if (!Titles.sameTitle(name, names + en)) return fetchByName(key, locale)
+                if (!Titles.sameTitle(name, names + en)) {
+                    if (type == "tv") keepNames(key, (names + en).filterNotNull().filter { it.isNotBlank() }, o.str("first_air_date")?.take(4)?.toIntOrNull())
+                    return fetchByName(key, locale)
+                }
             }
         }
         return foundIn(o, key, type, m.groupValues[2], locale)
+    }
+
+    /**
+     * What TMDB calls a series the provider has another name for: it can be found by both, and the titles of its
+     * episodes may tell that TMDB's is the right one ([realName]), so those are read again.
+     */
+    private suspend fun keepNames(key: String, names: List<String>, year: Int?) {
+        if (names.isEmpty()) return
+        val new = db.trends().keys("names:$key").isEmpty()
+        store("names:$key", listOf((listOf(year?.toString().orEmpty()) + names.distinct()).joinToString("\n")))
+        store("named:$key", names.map(Titles::fold).filter { it.isNotEmpty() })
+        if (new) db.catalog().expireDetail(listOf(key))
+    }
+
+    /** TMDB's names for the series among [keys] it knows by another one than the provider. */
+    suspend fun namesAt(keys: List<String>): Map<String, List<String>> = withContext(Dispatchers.IO) {
+        keys.associateWith { key -> db.trends().keys("names:$key").firstOrNull()?.split('\n')?.drop(1).orEmpty() }
+    }
+
+    /**
+     * What [t] is really called when the provider lists it under another series' name: [episodes], the titles of its
+     * episodes as the provider wrote them, name the series its TMDB number is of. Null when its name is fine or
+     * nothing tells. Kept for the catalog updates to come, for as long as it is the same entry of the provider.
+     */
+    suspend fun realName(t: TitleEntity, episodes: List<String>): SeriesName.Real? = withContext(Dispatchers.IO) {
+        if (!enabled || t.kind == KIND_MOVIE || tmdbKey.find(t.key) == null) return@withContext null
+        realNames(db.trends().startingWith("real:${t.key}"))[t.key]?.let { if (it.sourceId == t.sourceId) return@withContext it.real }
+        val listed = listedName(t).orEmpty()
+        val said = SeriesName.inEpisodes(episodes) ?: return@withContext null
+        if (FilmByName.same(said, listed)) return@withContext null
+        lookUpOne(t.key)
+        val known = db.trends().keys("names:${t.key}").firstOrNull()?.split('\n') ?: return@withContext null
+        val names = known.drop(1)
+        // The list was put right since.
+        if (names.isEmpty() || Titles.sameTitle(listed, names) || !SeriesName.fits(said, names)) return@withContext null
+        val real = SeriesName.Real(names.first() + t.name.removePrefix(listed), known.first().toIntOrNull())
+        store("real:${t.key}", listOf("${t.sourceId}\n${real.year ?: ""}\n${real.name}"))
+        real
     }
 
     private fun listedName(t: TitleEntity?): String? = t?.name?.removeSuffix(" (NL gesproken)")
@@ -750,3 +797,12 @@ fun youtubeId(raw: String): String? {
     if (Regex("""^[A-Za-z0-9_-]{11}$""").matches(v)) return v
     return Regex("""(?:v=|youtu\.be/|embed/|shorts/)([A-Za-z0-9_-]{11})""").find(v)?.groupValues?.get(1)
 }
+
+/** A series' real name, and the provider's entry (its number there) it was found for. */
+internal class ListedReal(val sourceId: Long, val real: SeriesName.Real)
+
+/** The lists [Trends.realName] keeps, by title key. */
+internal fun realNames(rows: List<TrendEntity>): Map<String, ListedReal> = rows.mapNotNull { r ->
+    val (id, year, name) = r.titleKey.split('\n').takeIf { it.size == 3 } ?: return@mapNotNull null
+    r.listId.removePrefix("real:") to ListedReal(id.toLongOrNull() ?: return@mapNotNull null, SeriesName.Real(name, year.toIntOrNull()))
+}.toMap()

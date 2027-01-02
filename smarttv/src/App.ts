@@ -163,6 +163,15 @@ export class AppContainer {
     this.recommender = new Recommender(this.catalog, this.library, this.trends, this.calendar, this.scope, () => SeriesList.parse(filmSeries))
     this.homeCache = new HomeCache(store)
     this.episodePhotos = new EpisodePhotos((eps) => this.trends.completeEpisodes(eps), (eps) => this.catalog.saveEpisodes(eps))
+    this.catalog.realName = (t, episodes) => this.trends.realName(t, episodes)
+    this.catalog.otherNames = (keys) => this.trends.namesAt(keys)
+    this.catalog.onRenamed = (key) => {
+      // Its own poster and description first: what is shown again then is right at once.
+      void orNull(() => this.trends.lookUpOne(key)).then(() => {
+        this.catalog.renamed.value++
+        this.sync.version.value++
+      })
+    }
     this.catalog.completeEpisodes = (episodes) => this.trends.completeEpisodes(this.episodePhotos.without(episodes))
     this.catalog.newEpisodes = (key, added) => void orNull(() => this.calendar.arrived(key, added))
     this.epg = new Epg(db, this.client, prefs, new ExtraGuide(http, store, guideRelay(http, BuildConfig.SYNC_URL, BuildConfig.SYNC_APP_KEY)))

@@ -25,6 +25,7 @@ import { Watching } from './Watching'
 import { SeriesList } from './SeriesList'
 import { EpisodeDates, parseDay, today, type AirDate, type MazeDate } from './EpisodeDates'
 import { type Candidate, FilmByName } from './FilmByName'
+import { type RealName, SeriesName, realNames } from './SeriesName'
 import { FightNight } from './sport/FightNight'
 
 /** A film on TV with its picture, as LiveArt.Art in Kotlin. */
@@ -89,6 +90,7 @@ const notTheService = new Regex(`amazon channel|apple tv channel|roku|with ads|$
 
 const tmdbKey = new Regex('^([ms]):t(\\d+)')
 
+const NAMES_ASKED = 'asked:names'
 const TMDB_FRESH_MS = 30 * 24 * 3600_000
 /** One TMDB had nothing for, or whose answer was for another name than the provider's: both can be put right any day. */
 const TMDB_NOTHING_MS = 3600_000
@@ -505,6 +507,11 @@ export class Trends {
    */
   async lookUp(max: number, onBatch: () => Promise<void> = async () => {}): Promise<number> {
     if (!this.enabled) return 0
+    // Once: the series refused before now were not kept by TMDB's name ([namesAt]).
+    if ((await this.db.trends().keys(NAMES_ASKED)).length === 0) {
+      await this.db.catalog().askRefusedSeriesAgain()
+      await this.storeList(NAMES_ASKED, ['1'])
+    }
     let done = 0
     let left = max
     while (left > 0) {
@@ -625,10 +632,56 @@ export class Trends {
       if (!Titles.sameTitle(name, names)) {
         const en = locale.indexOf('en') === 0 ? null
           : await orNull(() => this.item(`${type}/${m.groupValues[2]}?language=en-US`)).then((r) => (r ? r.str('title') ?? r.str('name') : null))
-        if (!Titles.sameTitle(name, [...names, en])) return this.fetchByName(key, locale)
+        if (!Titles.sameTitle(name, [...names, en])) {
+          const began = parseInt((o.str('first_air_date') ?? '').slice(0, 4), 10)
+          if (type === 'tv') await this.keepNames(key, [...names, en].filter((n): n is string => n !== null && !isBlank(n)), isNaN(began) ? null : began)
+          return this.fetchByName(key, locale)
+        }
       }
     }
     return this.foundIn(o, key, type, m.groupValues[2]!, locale)
+  }
+
+  /**
+   * What TMDB calls a series the provider has another name for: it can be found by both, and the titles of its
+   * episodes may tell that TMDB's is the right one ([realName]), so those are read again.
+   */
+  private async keepNames(key: string, names: string[], year: number | null): Promise<void> {
+    if (names.length === 0) return
+    const isNew = (await this.db.trends().keys(`names:${key}`)).length === 0
+    await this.storeList(`names:${key}`, [[`${year ?? ''}`, ...distinct(names)].join('\n')])
+    await this.storeList(`named:${key}`, names.map((n) => Titles.fold(n)).filter((n) => n !== ''))
+    if (isNew) await this.db.catalog().expireDetail([key])
+  }
+
+  /** TMDB's names for the series among [keys] it knows by another one than the provider. */
+  async namesAt(keys: readonly string[]): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>()
+    for (const key of keys) out.set(key, ((await this.db.trends().keys(`names:${key}`))[0] ?? '').split('\n').slice(1))
+    return out
+  }
+
+  /**
+   * What [t] is really called when the provider lists it under another series' name: [episodes], the titles of its
+   * episodes as the provider wrote them, name the series its TMDB number is of. Null when its name is fine or
+   * nothing tells. Kept for the catalog updates to come, for as long as it is the same entry of the provider.
+   */
+  async realName(t: TitleEntity, episodes: readonly string[]): Promise<RealName | null> {
+    if (!this.enabled || t.kind === KIND_MOVIE || tmdbKey.find(t.key) === null) return null
+    const had = realNames(await this.db.trends().startingWith(`real:${t.key}`)).get(t.key)
+    if (had !== undefined && had.sourceId === t.sourceId) return had.real
+    const listed = listedName(t)
+    const said = SeriesName.inEpisodes(episodes)
+    if (said === null || FilmByName.same(said, listed)) return null
+    await this.lookUpOne(t.key)
+    const known = ((await this.db.trends().keys(`names:${t.key}`))[0] ?? '').split('\n')
+    const names = known.slice(1)
+    // The list was put right since.
+    if (names.length === 0 || Titles.sameTitle(listed, names) || !SeriesName.fits(said, names)) return null
+    const year = parseInt(known[0]!, 10)
+    const real = { name: names[0]! + t.name.slice(listed.length), year: isNaN(year) ? null : year }
+    await this.storeList(`real:${t.key}`, [`${t.sourceId}\n${real.year ?? ''}\n${real.name}`])
+    return real
   }
 
   /** With the images in the same request, in TMDB's own order by votes: backdrops without text, and the title logos in the viewer's language or English. */
