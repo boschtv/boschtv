@@ -120,5 +120,9 @@ How they are made:
   signed ad hoc it would ask for the keychain after every update. With these fuses Playwright cannot drive a
   packaged app (it needs the inspector); start one with `--remote-debugging-port` and connect over CDP to
   look inside.
-- The app does not update itself yet: a new version is installed over the old one, which keeps what the app
+- The app updates itself (`update.js`), without Electron's own updater, which needs Apple's paid certificate on
+  a Mac. A release carries `desktop.json` with the sha256 of each package; the app downloads its package, checks
+  it and replaces itself. Only a packaged app looks, at the releases of the repo in `local.properties`'
+  `update.url`; `UPDATE_BASE=http://127.0.0.1:8000/releases node scripts/package.mjs mac` makes one that looks
+  elsewhere, for a test. A new version keeps what the app
   stored (`~/Library/Application Support/BoschTV`, `%APPDATA%\BoschTV`, `~/.config/BoschTV`).

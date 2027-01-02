@@ -1,7 +1,7 @@
 // Wraps the desktop build (smarttv/dist/desktop) as the files people install, with electron-builder:
 //
 //   node scripts/package.mjs              all of them
-//   node scripts/package.mjs mac linux    only these (mac, win, linux)
+//   node scripts/package.mjs mac linux    only these (mac, win, linux, or one processor: mac-arm64)
 //
 // Into smarttv/dist/desktop-release/, with fixed names, as a release carries them:
 //
@@ -34,7 +34,14 @@ const smarttv = join(here, '..', '..')
 const web = join(smarttv, 'dist', 'desktop')
 const work = join(smarttv, 'dist', 'desktop-builder')
 const out = join(smarttv, 'dist', 'desktop-release')
-const version = /^versionName=(.*)$/m.exec(readFileSync(join(smarttv, '..', 'version.properties'), 'utf8'))?.[1]?.trim() ?? '0.0.0'
+// PACKAGE_VERSION and PACKAGE_DATA_NAME (the folder the app keeps its things in) are for scripts/try-update.mjs.
+const version = process.env.PACKAGE_VERSION ?? /^versionName=(.*)$/m.exec(readFileSync(join(smarttv, '..', 'version.properties'), 'utf8'))?.[1]?.trim() ?? '0.0.0'
+// Where the app looks for a new version (update.js): the releases of the repo in local.properties' update.url, as
+// the TV apps do (vite.config.ts). Without one the app does not look. UPDATE_BASE overrides it (empty: off).
+const local = join(smarttv, '..', 'local.properties')
+const updates =
+  process.env.UPDATE_BASE ??
+  (existsSync(local) ? (/^update\.url=(https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/releases)\//m.exec(readFileSync(local, 'utf8'))?.[1] ?? '') : '')
 
 const { Arch, Platform } = builder
 
@@ -75,9 +82,9 @@ function settings(b, exe) {
     appId: 'nl.boschtv.desktop',
     productName: 'BoschTV',
     copyright: 'BoschTV contributors, GPL-3.0 licence',
-    extraMetadata: { version, homepage: 'https://github.com/boschtv/boschtv', author: 'BoschTV contributors' },
+    extraMetadata: { version, updates, ...(process.env.PACKAGE_DATA_NAME ? { productName: process.env.PACKAGE_DATA_NAME } : {}), homepage: 'https://github.com/boschtv/boschtv', author: 'BoschTV contributors' },
     directories: { output: join(work, `${b.os}-${b.arch}`), buildResources: 'icons' },
-    files: ['main.js', 'relay.js', 'transcode.js', 'preload.js', 'package.json'],
+    files: ['main.js', 'relay.js', 'transcode.js', 'update.js', 'preload.js', 'package.json'],
     extraResources: [
       { from: web, to: 'web' },
       { from: exe, to: exeName },
@@ -136,8 +143,8 @@ const ARCHES = { arm64: Arch.arm64, x64: Arch.x64 }
 
 const asked = process.argv.slice(2).filter((a) => !a.startsWith('-'))
 for (const a of asked) {
-  if (!(a in PLATFORMS)) {
-    console.error('Usage: node scripts/package.mjs [mac] [win] [linux]')
+  if (!(a in PLATFORMS) && !BUILDS.some((b) => `${b.os}-${b.arch}` === a)) {
+    console.error('Usage: node scripts/package.mjs [mac] [win] [linux] [mac-arm64] …')
     process.exit(1)
   }
 }
@@ -145,7 +152,7 @@ if (!existsSync(join(web, 'index.html'))) {
   console.error('smarttv/dist/desktop/index.html is missing: run `npm run build -- desktop` in smarttv/ first.')
   process.exit(1)
 }
-const builds = BUILDS.filter((b) => asked.length === 0 || asked.includes(b.os))
+const builds = BUILDS.filter((b) => asked.length === 0 || asked.includes(b.os) || asked.includes(`${b.os}-${b.arch}`))
 // Only the files of this run: a build that failed quietly must not pass for one that worked.
 rmSync(out, { recursive: true, force: true })
 rmSync(work, { recursive: true, force: true })

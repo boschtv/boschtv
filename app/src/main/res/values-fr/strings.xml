@@ -45,6 +45,10 @@
     <string name="open_homebrew">Ouvrir Homebrew Channel</string>
     <string name="homebrew_failed">Impossible d\'ouvrir Homebrew Channel. Le guide d\'installation sur GitHub (boschtv/boschtv) explique comment mettre à jour.</string>
     <string name="update_reinstall">Installez-le comme la première fois, par exemple avec Apps2Samsung.</string>
+    <string name="update_restarts">BoschTV redémarre tout seul une fois prêt. Si une lecture est en cours, il attend la fin.</string>
+    <string name="update_refused_desktop">Cet ordinateur n\'a pas laissé BoschTV se remplacer. Ouvrez le fichier d\'installation et installez-le par-dessus l\'ancienne version.</string>
+    <string name="open_installer">Ouvrir le fichier d\'installation</string>
+    <string name="installer_failed">Impossible d\'ouvrir le fichier d\'installation. Téléchargez à nouveau BoschTV sur GitHub (boschtv/boschtv).</string>
     <string name="choose_service">Choisir un service de streaming</string>
     <string name="what_to_watch">Que voulez-vous regarder ?</string>
     <string name="catalog_updating">Mise à jour du catalogue… %1$d %%</string>

@@ -101,6 +101,13 @@ export interface Platform {
  */
 export interface SelfUpdate {
   readonly installs: boolean
+  /** True for the desktop app: it restarts by itself, and [openStore] opens the downloaded installer. */
+  readonly computer?: boolean
+  /**
+   * Looks for a new version itself (the desktop app's main process); null when this is the newest, rejects
+   * when it could not ask. Absent: the app reads the TVs' list (system/Updater).
+   */
+  find?(): Promise<{ versionName: string; notes: string | null } | null>
   /**
    * Downloads [url], checks that its sha256 is [sha256] and installs it. [progress] gets 0..1 while it
    * downloads, then [onInstalling] once the TV has the file. The TV ends the app while it installs, so a

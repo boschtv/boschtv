@@ -24,6 +24,8 @@
 # change, so
 #   https://github.com/<repo>/releases/latest/download/boschtv-lg.ipk
 # is always the newest one; docs/install/ links to them.
+# desktop.json tells the desktop app about it (tools/desktop-release.py); without it, as after --android-only, that
+# app cannot look for a new version until the next full release.
 # It also writes docs/install/lg.json, the app list LG's Homebrew Channel reads (tools/lg-homebrew.py). They need Node.js and, for the fonts, Python with
 # fonttools and brotli (smarttv/README.md). Nothing is published when their checks or builds fail.
 set -euo pipefail
@@ -87,7 +89,7 @@ echo "dist/ ready: boschtv.apk ($(du -h dist/boschtv.apk | cut -f1)), $(ls dist/
 # The other TVs. Checked like the Android app is (its unit tests ran above), then one package per TV.
 TVS=()
 DESKTOP=(boschtv-mac-apple-silicon.dmg boschtv-mac-intel.dmg boschtv-windows.exe boschtv-linux.AppImage boschtv-linux.deb)
-rm -f dist/boschtv-lg.ipk dist/boschtv-lg.manifest.json dist/boschtv-samsung.wgt dist/boschtv-vidaa.zip
+rm -f dist/desktop.json dist/boschtv-lg.ipk dist/boschtv-lg.manifest.json dist/boschtv-samsung.wgt dist/boschtv-vidaa.zip
 for f in "${DESKTOP[@]}"; do rm -f "dist/$f"; done
 if [ -z "$ONLY" ]; then
     echo "Building the LG, Samsung, VIDAA and desktop packages…"
@@ -104,6 +106,9 @@ if [ -z "$ONLY" ]; then
     # version.properties, then TVs that added the list offer this version.
     python3 tools/lg-homebrew.py "$NAME" dist/boschtv-lg.ipk "$REPO"
     TVS+=("dist/boschtv-lg.manifest.json")
+    # What the desktop app reads to bring itself up to date.
+    python3 tools/desktop-release.py "$NAME" "$NOTES" dist
+    TVS+=("dist/desktop.json")
     echo "dist/ ready: $(for f in "${TVS[@]}"; do printf '%s (%s) ' "${f#dist/}" "$(du -h "$f" | cut -f1)"; done)"
 else
     echo "Leaving the LG, Samsung, VIDAA and desktop packages out of this release (--android-only)."

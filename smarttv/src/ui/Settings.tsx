@@ -463,7 +463,7 @@ function AppUpdate(): JSX.Element {
   return (
     <>
       <ChoiceRow
-        text={refused ? t('open_homebrew') : offer ? t('update_to', offer.versionName) : t('check_updates')}
+        text={refused ? t(c.updater.texts.open) : offer ? t('update_to', offer.versionName) : t('check_updates')}
         selected={false}
         onClick={() =>
           scope.launch(async () => {
@@ -476,7 +476,7 @@ function AppUpdate(): JSX.Element {
         detail={status}
       />
       {refused || named ? (
-        <span className={'text-note lines ' + css.muted + ' ' + css.side}>{t(named ? 'update_reinstall' : storeFailed ? 'homebrew_failed' : 'update_refused')}</span>
+        <span className={'text-note lines ' + css.muted + ' ' + css.side}>{t(named ? 'update_reinstall' : storeFailed ? c.updater.texts.openFailed : c.updater.texts.refused)}</span>
       ) : null}
     </>
   )

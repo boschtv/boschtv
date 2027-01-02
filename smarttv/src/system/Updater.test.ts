@@ -147,3 +147,27 @@ describe('Updater', () => {
     expect(u.state.value).toBeInstanceOf(UpdaterAvailable)
   })
 })
+
+describe('an app that looks for itself (desktop)', () => {
+  const own = (find: SelfUpdate['find']): SelfUpdate => ({ ...tv(true), find })
+
+  it('needs no list, and shows the release notes', async () => {
+    const http = fakeHttp(() => null)
+    const u = new Updater(http, own(async () => ({ versionName: '2.50.0', notes: 'New' })), '', '2.49.2')
+    expect(u.enabled).toBe(true)
+    await u.check()
+    expect(u.state.value).toMatchObject({ kind: 'available', versionName: '2.50.0', notes: 'New' })
+    expect(http.asked).toEqual([])
+  })
+
+  it('is up to date when it finds none, and says so when it could not ask', async () => {
+    const newest = new Updater(fakeHttp(() => null), own(async () => null), '', '2.49.2')
+    await newest.check()
+    expect(newest.state.value).toBeInstanceOf(UpdaterUpToDate)
+    const offline = new Updater(fakeHttp(() => null), own(async () => Promise.reject(new Error('offline'))), '', '2.49.2')
+    await offline.check()
+    expect(offline.state.value).toBe(UpdaterState.Idle)
+    await offline.check(true)
+    expect(offline.state.value).toBeInstanceOf(UpdaterFailed)
+  })
+})
