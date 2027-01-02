@@ -28,7 +28,7 @@ What this folder adds, and nothing more:
 | File | What it does |
 |---|---|
 | `main.js` | The window; serves the page from `boschtv://app/` (never `file://`: see below); keeps the computer awake while a video plays; quits. |
-| `transcode.js` | Films with sound Chromium cannot play (Dolby AC-3 and E-AC-3, DTS, TrueHD), or with more than one sound track: ffmpeg copies the picture and makes the chosen sound track AAC, as fragmented MP4 that the page feeds to the video element (`src/player/engine/TranscodingEngine.ts`). The page asks `boschtv-relay://transcode/…`. |
+| `transcode.js` | Films with sound Chromium cannot play (Dolby AC-3 and E-AC-3, DTS, TrueHD), with more than one sound track, or with subtitles in the file: ffmpeg copies the picture, makes the chosen sound track AAC and writes the subtitles as text, as fragmented MP4 that the page feeds to the video element (`src/player/engine/TranscodingEngine.ts`). The page asks `boschtv-relay://transcode/…`. |
 | `relay.js` | Fetches a provider's plain-HTTP addresses for the page and passes the answers on with CORS headers: the same contract as `scripts/dev-proxy.mjs` and LG's `platforms/webos/service/relay.js`. The page asks `boschtv-relay://fetch/?url=<address>` (`src/platform/desktop.ts`). No network port is opened. |
 | `preload.js` | The only things the page may ask of the main process (`window.boschtvDesktop`); the page itself runs sandboxed, with context isolation. |
 | `scripts/package.mjs` | The packages people install, with electron-builder (below). |
@@ -51,7 +51,7 @@ with a profile of its own (`BOSCHTV_USER_DATA`), and checks Home, the relay and 
 switching channels lets go of a line that allows one stream). It is skipped when Electron is not installed here
 or the desktop build is missing.
 
-## Sound
+## Sound and subtitles
 
 Electron plays H.264, HEVC (also 10-bit) and AV1 pictures, and AAC, MP3, Opus and FLAC sound, but not Dolby
 (AC-3, E-AC-3) or DTS sound: measured on Electron 45 (Chromium 156) on macOS. It also plays only a file's first
@@ -59,6 +59,11 @@ sound track. So a film with other sound, or with more than one track, plays thro
 (from [ffmpeg-static](https://www.npmjs.com/package/ffmpeg-static)) reads the file from the provider, copies the
 picture untouched and turns only the chosen sound track into stereo AAC, the way the Google TV app decodes Dolby
 in software for Bluetooth headphones. That costs little processor time.
+
+Chromium reads no subtitles from a film's file either. So a film that has them goes the same way: the same ffmpeg,
+over the same connection, writes every text track (SRT, ASS, MP4 text) as SRT to a pipe of its own, and the page
+gets the lines as they come (`/text`) and draws them itself. Picture subtitles (PGS from Blu-rays, VobSub from
+DVDs) are left out of the player's list; subtitles found online stand in for those.
 
 - The page's clock is the film's: ffmpeg starts a copied picture on the keyframe before the asked point, reports
   where that is (`/start`), and the page shifts the stream there (`SourceBuffer.timestampOffset`). A seek inside

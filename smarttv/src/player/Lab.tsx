@@ -129,7 +129,7 @@ export function Lab(): JSX.Element {
           <Row name="Buffered" id="lab-buffered" value={String(buffered)} />
           <Row name="Live window" id="lab-window" value={window_ ? `${window_.startMs}–${window_.endMs}` : 'none'} />
           <Row name="First frames" id="lab-frames" value={String(frames)} />
-          <Row name="Picture" id="lab-format" value={format ? `${format.width}×${format.height} ${format.frameRate || '?'} fps ${format.codec ?? ''}` : 'none'} />
+          <Row name="Picture" id="lab-format" value={format ? `${format.width}×${format.height} ${format.frameRate || '?'} fps ${format.codec ?? ''}${format.fileBitrate ? ` ${Math.round(format.fileBitrate / 1000)} kbps` : ''}` : 'none'} />
           <Row name="Sound" id="lab-audio" value={tracks.audio.map(describe).join(' | ') || 'none'} />
           <Row name="Video" id="lab-videotracks" value={tracks.video.map(describe).join(' | ') || 'none'} />
           <Row name="Subtitles" id="lab-text" value={tracks.text.map(describe).join(' | ') || 'none'} />
