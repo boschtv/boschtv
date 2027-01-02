@@ -3,10 +3,11 @@ import { Language } from '../../core/Language'
 import { maskOr } from '../../core/Kt'
 import type { ContentPrefs } from '../../core/Taxonomy'
 import { distinctBy, mapNotNull, sortedBy, sortedByDescending } from '../../kit/collections'
+import { MutableStateFlow, type StateFlow } from '../../kit/flow'
 import { TimeSlicer, orNull } from '../../kit/scope'
 import { isBlank, substringBefore, toIntOrNull, toLongOrNull } from '../../kit/strings'
 import type { AppDatabase } from '../db/AppDatabase'
-import type { Airing } from '../db/Entities'
+import type { Airing, ProgrammeEntity } from '../db/Entities'
 import { Latest } from '../Latest'
 import type { LiveChannel, LiveChannels, Snapshot } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
@@ -18,6 +19,7 @@ import type { Espn } from './Espn'
 import { EventChannels } from './EventChannels'
 import type { F1Api } from './F1Api'
 import { FightNight } from './FightNight'
+import { FinishedEarly } from './FinishedEarly'
 import { Follows, type Follow } from './Follows'
 import { Game, type GameStats } from './Game'
 import { GuideItem, MatchFinder, type EventVersion } from './MatchFinder'
@@ -64,6 +66,13 @@ export class LiveSport {
   /** The day's events worth showing, best first (the clubs and drivers you follow before all else), each with the channels that carry it. Never throws. */
   async today(now: number = Date.now()): Promise<LiveSport.Match[]> {
     return Follows.first(await this.day.get(now), this.follows(), (it: LiveSport.Match) => it.event)
+  }
+
+  private readonly finished = new MutableStateFlow<LiveSport.Finished[]>([])
+
+  /** The programmes that are finished before their time (FinishedEarly), as of today's list. */
+  get over(): StateFlow<LiveSport.Finished[]> {
+    return this.finished
   }
 
   /** Whether today's list could be made the last time: if not, ask again soon. */
@@ -123,13 +132,17 @@ export class LiveSport {
       again.push(...MatchFinder.repeats(played, guide.slice(i, i + 1000)))
     }
     return mapNotNull(again, ([item, e]) => {
-      const ch = snap.byFamily.get(item.channelKey) ?? this.channelById(snap, item.channelKey)
+      const ch = this.channelOf(item.channelKey, snap)
       return ch === null ? null : new LiveSport.Repeat(e, ch, item.start, item.stop)
     })
   }
 
   private without(): number {
     return maskOr(maskOr(GuideGenre.ADULT, GuideGenre.KIDS), GuideGenre.NEWS)
+  }
+
+  private channelOf(key: string, snap: Snapshot): LiveChannel | null {
+    return snap.byFamily.get(key) ?? this.channelById(snap, key)
   }
 
   private channelById(snap: { of(id: number): LiveChannel | null }, key: string): LiveChannel | null {
@@ -291,11 +304,20 @@ export class LiveSport {
     const taken = tournaments.filter((it) => it.kind === SportKind.FIGHTING)
     const nights = FightNight.nights(await slice.filter(guide, (it) => FightNight.maybe(it, taken, now)), taken, now)
     const events = nights.length === 0 ? scoreboard : SportRanking.rank(scoreboard.concat(mapNotNull(nights, (it) => it.event(now))), now)
-    if (events.length === 0) return []
+    if (events.length === 0) {
+      this.finished.value = []
+      return []
+    }
     const viewer = content.home === Language.FLEMISH ? 'nl-BE' : content.home.iso
     const then = content.steps.slice(1).map((it) => it.iso)
     // Matches no programme names, only their league (a full round on one night): its channels, marked as a guess.
     const versions = await MatchFinder.inTurns(events, guide, viewer, then, slice)
+    const over = await FinishedEarly.find(FinishedEarly.events(today, tournaments, now), events, versions, guide, now, slice)
+    const finished = await Promise.all(over.map(async ({ event, item }): Promise<LiveSport.Finished | null> => {
+      const ch = this.channelOf(item.channelKey, snap)
+      return ch === null ? null : { event, family: ch.family, start: item.start, stop: item.stop, next: await this.after(ch, item) }
+    }))
+    this.finished.value = mapNotNull(finished, (it) => it)
     const found = mapNotNull(events, (e) => {
       const all = this.onChannels(versions.get(e.id) ?? [], snap)
       if (all.length === 0) return null
@@ -312,10 +334,20 @@ export class LiveSport {
     return new TimeSlicer().map(await this.db.channels().airings(from, to, 0, this.without(), 60_000), (a) => guideItem(a, content))
   }
 
+  /** What the guide has after [item], from what is stored: nothing is asked of the provider. A second part under the same name is no other programme. */
+  private async after(ch: LiveChannel, item: GuideItem): Promise<ProgrammeEntity | null> {
+    for (const copy of ch.copies) {
+      const next = (await this.db.channels().programmes(copy.id, item.stop - 60_000, 6))
+        .find((it) => it.start >= item.stop - 60_000 && (it.title !== item.title || it.subtitle !== item.subtitle))
+      if (next !== undefined) return next
+    }
+    return null
+  }
+
   private onChannels(list: EventVersion[], snap: Snapshot): LiveSport.Version[] {
     return distinctBy(
       mapNotNull(list, (v) => {
-        const ch = snap.byFamily.get(v.channelKey) ?? this.channelById(snap, v.channelKey)
+        const ch = this.channelOf(v.channelKey, snap)
         return ch === null ? null : new LiveSport.Version(ch, v.language, v.start, v.stop, v.guess, v.switching, v.stop, v.image)
       }),
       (it) => it.channel.family,
@@ -357,6 +389,20 @@ export class LiveSport {
 export namespace LiveSport {
   /** A channel this close to its start is as good as on. */
   const SOON = 10 * 60_000
+
+  /** What is on a channel ([family]) from [start] to [stop] by the guide, while the match or session it shows is over; [next]: what the guide has after it. */
+  export interface Finished {
+    event: SportEvent
+    family: string
+    start: number
+    stop: number
+    next: ProgrammeEntity | null
+  }
+
+  /** What is finished on [family] of the programme on from [start] to [stop]. */
+  export function finishedOn(list: readonly Finished[], family: string, start: number, stop: number): Finished | null {
+    return list.find((it) => it.family === family && it.start < stop && it.stop > start) ?? null
+  }
 
   /** [guess]: the guide names only the league; the match may be on this channel or another of the round's. */
   export class Version {

@@ -13,6 +13,7 @@ import nl.boschtv.tv.data.LiveChannels
 import nl.boschtv.tv.data.Prefs
 import nl.boschtv.tv.data.db.Airing
 import nl.boschtv.tv.data.db.AppDatabase
+import nl.boschtv.tv.data.db.ProgrammeEntity
 
 /**
  * Today's matches and races (ESPN) with the channels that show them (the guide): one match, many
@@ -69,6 +70,13 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
 
     /** The day's events worth showing, best first (the clubs and drivers you follow before all else), each with the channels that carry it. Never throws. */
     suspend fun today(now: Long = System.currentTimeMillis()): List<Match> = Follows.first(day.get(now), follows()) { it.event }
+
+    /** What is on a channel ([family]) from [start] to [stop] by the guide, while the match or session it shows is over; [next]: what the guide has after it. */
+    data class Finished(val event: SportEvent, val family: String, val start: Long, val stop: Long, val next: ProgrammeEntity?)
+
+    private val finished = kotlinx.coroutines.flow.MutableStateFlow(emptyList<Finished>())
+    /** The programmes that are finished before their time ([FinishedEarly]), as of today's list. */
+    val over: kotlinx.coroutines.flow.StateFlow<List<Finished>> = finished
 
     /** Whether today's list could be made the last time: if not, ask again soon. */
     val settled: Boolean get() = day.settled
@@ -215,12 +223,16 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         val guide = snap.all.mapNotNull { EventChannels.read(it.family, it.main.name, content.countryOf(it.family)?.code, now) } + guide(from, to, content)
         val nights = FightNight.nights(guide, tournaments.filter { it.kind == SportKind.FIGHTING }, now)
         val events = if (nights.isEmpty()) scoreboard else SportRanking.rank(scoreboard + nights.mapNotNull { it.event(now) }, now)
-        if (events.isEmpty()) { android.util.Log.i("BoschTV", "sport: no events"); return@coroutineScope emptyList() }
+        if (events.isEmpty()) { finished.value = emptyList(); android.util.Log.i("BoschTV", "sport: no events"); return@coroutineScope emptyList() }
         val viewer = if (content.home == Language.FLEMISH) "nl-BE" else content.home.iso
         val then = content.steps.drop(1).map { it.iso }
         // Matches no programme names, only their league (a full round on one night): its channels, marked as a guess.
         val versions = MatchFinder.all(events, guide, viewer, then)
         android.util.Log.i("BoschTV", "sport: ${events.size} events, ${guide.size} programmes, ${versions.size} shown")
+        finished.value = FinishedEarly.find(FinishedEarly.events(today, tournaments, now), events, versions, guide, now).mapNotNull { (e, item) ->
+            val ch = snap.byFamily[item.channelKey] ?: item.channelKey.toLongOrNull()?.let(snap::of) ?: return@mapNotNull null
+            Finished(e, ch.family, item.start, item.stop, after(ch, item))
+        }
         val found = events.mapNotNull { e ->
             val all = onChannels(versions[e.id].orEmpty(), snap).ifEmpty { return@mapNotNull null }
             val (maybe, sure) = all.partition { it.guess }
@@ -234,6 +246,11 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
         db.channels().airings(from, to, 0L, GuideGenre.ADULT or GuideGenre.KIDS or GuideGenre.NEWS, 60_000).map { a ->
             GuideItem(a.family.ifEmpty { a.channelId.toString() }, a.channelName, content.countryOf(a.family)?.code, a.start, a.stop, a.title, a.subtitle, a.description, a.categories?.replace('|', ' '), image = a.image)
         }
+
+    /** What the guide has after [item], from what is stored: nothing is asked of the provider. A second part under the same name is no other programme. */
+    private suspend fun after(ch: LiveChannel, item: GuideItem): ProgrammeEntity? = ch.copies.firstNotNullOfOrNull { copy ->
+        db.channels().programmes(copy.id, item.stop - 60_000L, 6).firstOrNull { it.start >= item.stop - 60_000L && (it.title != item.title || it.subtitle != item.subtitle) }
+    }
 
     private fun onChannels(list: List<EventVersion>, snap: LiveChannels.Snapshot): List<Version> = list.mapNotNull { v ->
         val ch = snap.byFamily[v.channelKey] ?: v.channelKey.toLongOrNull()?.let(snap::of) ?: return@mapNotNull null
@@ -260,6 +277,10 @@ class LiveSport(private val espn: Espn, private val f1: F1Api, private val darts
     }
 
     companion object {
+        /** What is finished on [family] of the programme on from [start] to [stop]. */
+        fun finishedOn(list: List<Finished>, family: String?, start: Long, stop: Long): Finished? =
+            if (family == null) null else list.firstOrNull { it.family == family && it.start < stop && it.stop > start }
+
         /** A channel this close to its start is as good as on. */
         private const val SOON = 10 * 60_000L
 

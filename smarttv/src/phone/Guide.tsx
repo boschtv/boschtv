@@ -5,6 +5,7 @@ import { useConst, useFlow, useProduce } from '../kit/hooks'
 import { GROUP_ALL, GROUP_FAVORITES } from '../player/LiveSession'
 import { floorHalfHour, HALF_HOUR, hm } from '../player/TimelineClock'
 import { useContainer } from '../ui/Components'
+import { useFinished } from '../ui/Finished'
 import { t } from '../ui/Texts'
 import { Chip, Empty, Loading, Progress } from './parts'
 import css from './Guide.module.css'
@@ -290,13 +291,14 @@ function ListRow(p: { ch: LiveChannel; store: Schedules; now: number; playing: b
   )
   const list = useSchedule(store, ch.family)
   const { cur, next } = nowAndNext(list ?? [], p.now)
+  const over = useFinished(ch.family, cur?.start, cur?.stop)
   return (
     <button ref={ref} className={css.row} data-testid="guide-row" data-family={ch.family} aria-current={p.playing ? 'true' : undefined} onClick={() => p.onChannel(ch)}>
       <ChannelMark ch={ch} className={css.rowMark} />
       <span className={css.rowText}>
         <span className={css.rowName + (p.playing ? ' ' + css.playing : '')}>{ch.name}</span>
-        <span className={css.rowNow}>{cur?.title ?? ''}</span>
-        {cur != null ? <Progress value={(p.now - cur.start) / Math.max(cur.stop - cur.start, 1)} className={css.rowProgress} /> : null}
+        <span className={css.rowNow}>{(over != null ? t('race_done') + ' · ' : '') + (cur?.title ?? '')}</span>
+        {cur != null && over == null ? <Progress value={(p.now - cur.start) / Math.max(cur.stop - cur.start, 1)} className={css.rowProgress} /> : null}
         <span className={css.rowNext}>{next != null ? hm(next.start) + ' ' + next.title : ''}</span>
       </span>
     </button>

@@ -135,7 +135,7 @@ fun ProgrammePage(
 
         Column(Modifier.padding(start = EDGE, top = 56.dp).fillMaxWidth(0.55f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (live) LiveBadge()
+                if (live) { if (finishedOn(channel.family, a.start, a.stop) != null) nl.boschtv.tv.player.Tag(stringResource(R.string.race_done)) else LiveBadge() }
                 Text("${channel.name} · ${dayTime(a.start)} – ${hm(a.stop)}".uppercase(), style = MaterialTheme.typography.labelSmall, color = Ink.AccentSoft, maxLines = 1)
             }
             Text(a.title, style = MaterialTheme.typography.displayMedium, color = Ink.Text, maxLines = if (others.isEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis)

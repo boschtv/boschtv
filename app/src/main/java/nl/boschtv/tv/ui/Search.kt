@@ -449,8 +449,9 @@ private fun AiringTile(h: LiveSearch.Hit, modifier: Modifier, onClick: () -> Uni
     val a = h.airing
     val now = System.currentTimeMillis()
     val onNow = a.start <= now && a.stop > now
-    val line = if (onNow) stringResource(R.string.on_now_until, hm(a.stop)) else "${dayTime(a.start)} · ${h.channel.name}"
-    LiveTile(h.channel.logo ?: a.logo, h.channel.name, a.title, line, if (onNow) (now - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1) else null, modifier, onClick)
+    val over = finishedOn(h.channel.family, a.start, a.stop)?.takeIf { onNow }
+    val line = if (over != null) listOfNotNull(stringResource(R.string.race_done), over.nextLine()).joinToString(" · ") else if (onNow) stringResource(R.string.on_now_until, hm(a.stop)) else "${dayTime(a.start)} · ${h.channel.name}"
+    LiveTile(h.channel.logo ?: a.logo, h.channel.name, a.title, line, if (onNow && over == null) (now - a.start).toFloat() / (a.stop - a.start).coerceAtLeast(1) else null, modifier, onClick)
 }
 
 /** One filter, in the panel at the right: every choice with how many titles it gives. */

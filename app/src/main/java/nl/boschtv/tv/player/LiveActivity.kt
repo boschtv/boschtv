@@ -1198,6 +1198,9 @@ private fun Banner(ch: LiveChannel, s: LiveState, repeatAt: Long? = null, race: 
                     if (s.versions.size > 1) s.version?.let { Tag(it.label) }
                     if (ch.family in s.favorites) Icon(Sym.Star.vector(true), null, Modifier.size(20.dp), tint = Ink.Accent)
                     if (s.replay == null && repeatAt != null && repeatAt == s.programmes.getOrNull(0)?.start) Tag(stringResource(R.string.repeat))
+                    // The guide still has it on, the match or session is over.
+                    val on = s.programmes.getOrNull(0)
+                    if (s.replay == null && !s.behind && nl.boschtv.tv.ui.finishedOn(ch.family, on?.start, on?.stop) != null) Tag(stringResource(R.string.race_done))
                 }
                 val now = s.programmes.getOrNull(0)
                 camera?.let { Text(listOfNotNull(nl.boschtv.tv.ui.spotLine(race, race?.spot(it.driver)), it.team?.title).joinToString("  ·  "), style = MaterialTheme.typography.titleLarge, color = Ink.Soft, maxLines = 1, overflow = TextOverflow.Ellipsis) }

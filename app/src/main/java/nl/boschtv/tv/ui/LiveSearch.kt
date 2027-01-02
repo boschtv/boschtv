@@ -114,6 +114,7 @@ fun AiringHitRow(h: LiveSearch.Hit, onClick: () -> Unit, modifier: Modifier = Mo
     val a = h.airing
     val now = System.currentTimeMillis()
     val onNow = a.start <= now && a.stop > now
+    val over = finishedOn(h.channel.family, a.start, a.stop)?.takeIf { onNow }
     Tile(onClick, modifier.fillMaxWidth().height(64.dp), scale = 1.02f, color = Ink.Surface, focusedColor = Ink.Text, ring = false, focusedContent = Ink.Bg) {
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(52.dp, 32.dp), contentAlignment = Alignment.Center) {
@@ -121,12 +122,12 @@ fun AiringHitRow(h: LiveSearch.Hit, onClick: () -> Unit, modifier: Modifier = Mo
                 if (!logo.isNullOrBlank()) AsyncImage(logo, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
             Row(Modifier.width(170.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onNow) LiveBadge()
-                Text(if (onNow) "${hm(a.start)} – ${hm(a.stop)}" else dayTime(a.start), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                if (onNow && over == null) LiveBadge()
+                Text(if (over != null) stringResource(R.string.race_done) else if (onNow) "${hm(a.start)} – ${hm(a.stop)}" else dayTime(a.start), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
             Column(Modifier.weight(1f)) {
                 Text(a.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(a.subtitle?.takeIf { it.isNotBlank() } ?: a.episode, h.channel.name).joinToString(" · "),
+                Text(listOfNotNull(a.subtitle?.takeIf { it.isNotBlank() } ?: a.episode, h.channel.name, over?.nextLine()).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

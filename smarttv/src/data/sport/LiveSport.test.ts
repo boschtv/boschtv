@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ContentPrefs } from '../../core/Taxonomy'
 import type { AppDatabase } from '../db/AppDatabase'
-import type { Airing } from '../db/Entities'
+import type { Airing, ProgrammeEntity } from '../db/Entities'
 import type { LiveChannel, LiveChannels } from '../LiveChannels'
 import type { Prefs } from '../Prefs'
 import type { Espn } from './Espn'
@@ -18,13 +18,13 @@ const NOW = at('2026-12-09T20:53:00Z')
 const events = EspnParser.soccer(fixture('champions-league.json'))
 const arsenal = events.find((it) => it.id === '401915367')!
 
-const channel = (family: string, name: string, archive: boolean = false) => ({ family, name, archive, main: { name } }) as unknown as LiveChannel
+const channel = (family: string, name: string, archive: boolean = false) => ({ family, name, archive, main: { name }, copies: [{ id: 1 }] }) as unknown as LiveChannel
 
 function airing(family: string, name: string, title: string, subtitle: string | null, from: string, to: string, id: number = 1): Airing {
   return { channelId: id, channelName: name, logo: null, family, start: at(from), stop: at(to), title, description: null, subtitle, categories: 'Sport|Voetbal', genres: 0, episode: null, image: null, year: null }
 }
 
-function make(opts: { guide?: Airing[]; channels?: LiveChannel[]; espn?: Partial<Espn> } = {}) {
+function make(opts: { guide?: Airing[]; channels?: LiveChannel[]; espn?: Partial<Espn>; after?: Partial<ProgrammeEntity>[] } = {}) {
   const channels = opts.channels ?? [channel('0/ziggo-sport-2', 'Ziggo Sport 2', true), channel('2/tnt-1', 'TNT Sports 1')]
   const airings = vi.fn(async (_from: number, _to: number, _genres: number, _without: number, _limit: number) =>
     opts.guide ?? [
@@ -34,7 +34,7 @@ function make(opts: { guide?: Airing[]; channels?: LiveChannel[]; espn?: Partial
   const espn = { events: vi.fn(async () => events), summary: vi.fn(async () => null), tournaments: vi.fn(async () => []), ...opts.espn } as unknown as Espn
   const f1 = { lastRace: async () => null, season: async () => [] } as unknown as F1Api
   const darts = { worlds: async () => null } as unknown as Darts
-  const db = { channels: () => ({ airings }) } as unknown as AppDatabase
+  const db = { channels: () => ({ airings, programmes: async () => opts.after ?? [] }) } as unknown as AppDatabase
   const live = {
     async snapshot() {
       return { all: channels, byFamily: new Map(channels.map((it) => [it.family, it])), of: () => null }
@@ -57,6 +57,22 @@ describe('LiveSport', () => {
     expect(m.onAir(NOW)).toBe(true)
     // Only the matches a channel shows are left.
     expect(today.map((it) => it.event.id)).toEqual([arsenal.id])
+  })
+
+  it('says what is finished before the guide does, and what comes next', async () => {
+    const done = events.map((it) => (it.id === arsenal.id ? it.copy({ state: EventState.DONE }) : it))
+    const same = { start: at('2026-12-09T22:00:00Z'), title: 'UEFA Champions League', subtitle: 'Arsenal - Real Madrid' }
+    const next = { start: at('2026-12-09T22:30:00Z'), title: 'World\'s Strongest Man', subtitle: null }
+    const { sport } = make({ espn: { events: vi.fn(async () => done) }, after: [same, next] })
+    await sport.today(at('2026-12-09T21:55:00Z'))
+    const on = sport.over.value.find((it) => it.family === '0/ziggo-sport-2')!
+    expect([on.start, on.stop, on.next?.title]).toEqual([at('2026-12-09T20:00:00Z'), at('2026-12-09T22:00:00Z'), 'World\'s Strongest Man'])
+    expect(LiveSport.finishedOn(sport.over.value, '0/ziggo-sport-2', on.start, on.stop)).toBe(on)
+    expect(LiveSport.finishedOn(sport.over.value, '0/ziggo-sport-2', on.stop, on.stop + 1)).toBe(null)
+    // Still being played: nothing is finished, whatever the clock says.
+    const { sport: playing } = make()
+    await playing.today(NOW)
+    expect(playing.over.value).toEqual([])
   })
 
   it('keeps the score of a match that is on no channel up to date', async () => {
