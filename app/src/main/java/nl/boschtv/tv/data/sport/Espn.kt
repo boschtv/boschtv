@@ -85,6 +85,25 @@ class Espn(http: OkHttpClient) {
         cached("$SITE/${path(league)}/summary?event=${event.id}", { ttl }) { Game.read(it, league.kind) }
     }
 
+    /** One fight of the UFC night [t]; null for another night or when ESPN has nothing about it. */
+    suspend fun fight(t: Tournament, b: Bout): Fight? = withContext(Dispatchers.IO) {
+        val ids = b.card?.fighters?.takeIf { t.id.startsWith("ufc.") } ?: return@withContext null
+        val at = "$FIGHTS/leagues/ufc/events/${t.id.removePrefix("ufc.")}/competitions/${b.id}"
+        val ttl = if (b.state == EventState.LIVE) LIVE else 30 * MINUTE
+        val begun = b.state != EventState.PRE
+        coroutineScope {
+            fun who(id: String) = async { cached("$FIGHTS/athletes/$id", { 24 * HOUR }) { UfcParser.fighter(it) } }
+            fun did(id: String) = async { if (begun) cached("$at/competitors/$id/statistics", { ttl }) { UfcParser.numbers(it) } else null }
+            val one = who(ids.first)
+            val two = who(ids.second)
+            val a = did(ids.first)
+            val z = did(ids.second)
+            val end = if (begun) cached("$at/status", { ttl }) { UfcParser.end(it) } else null
+            val numbers = a.await()?.let { x -> z.await()?.let { x to it } }
+            Fight(one.await(), two.await(), end, numbers).takeIf { it != Fight() }
+        }
+    }
+
     /** The clubs of [league], by name, to follow one; empty when ESPN can't be reached. */
     suspend fun teams(league: League): List<Team> = withContext(Dispatchers.IO) {
         cached("$SITE/${path(league)}/teams?limit=200", { 24 * HOUR }) { EspnParser.teams(it).ifEmpty { null } }.orEmpty()
@@ -156,6 +175,8 @@ class Espn(http: OkHttpClient) {
         const val SITE = "https://site.api.espn.com/apis/site/v2/sports"
         // Tables live under /apis/v2: the same path under /apis/site/v2 answers 404.
         const val CORE = "https://site.api.espn.com/apis/v2/sports"
+        /** What is known about one fight: how it ended, the numbers and the fighters themselves. */
+        const val FIGHTS = "https://sports.core.api.espn.com/v2/sports/mma"
         const val MINUTE = 60_000L
         const val HOUR = 60 * MINUTE
         const val LIVE = MINUTE

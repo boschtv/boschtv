@@ -177,7 +177,7 @@ private fun LazyListScope.session(t: Tournament, s: Session?, onOpen: (Bout) -> 
 }
 
 /** Lines that fill a whole panel elsewhere, here with the margin of a match panel and a little room between them. */
-private fun LazyListScope.cards(what: LazyListScope.() -> Unit) {
+internal fun LazyListScope.cards(what: LazyListScope.() -> Unit) {
     val outer = this
     object : LazyListScope by outer {
         override fun item(key: Any?, contentType: Any?, content: @Composable androidx.compose.foundation.lazy.LazyItemScope.() -> Unit) =

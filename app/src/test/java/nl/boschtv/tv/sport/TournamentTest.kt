@@ -10,6 +10,7 @@ import nl.boschtv.tv.data.sport.MatchFinder
 import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.data.sport.Stage
 import nl.boschtv.tv.data.sport.Tournament
+import nl.boschtv.tv.data.sport.Trade
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -158,7 +159,7 @@ class TournamentTest {
 
     @Test fun photosOfPlayers() {
         fun json(s: String) = nl.boschtv.tv.core.JsonObj(com.squareup.moshi.Moshi.Builder().build().adapter(Any::class.java).fromJson(s) as Map<String, Any?>)
-        val found = DartsParser.photos(listOf("Ross Smith", "Ann Other", "Luke Littler"), json("""{"query":{"redirects":[{"from":"Luke Littler","to":"Luke J. Littler"}],"pages":[
+        val found = DartsParser.photos(listOf("Ross Smith", "Ann Other", "Luke Littler"), Trade.DARTS, json("""{"query":{"redirects":[{"from":"Luke Littler","to":"Luke J. Littler"}],"pages":[
             {"title":"Ross Smith","description":"Topics referred to by the same term"},
             {"title":"Ross Smith (darts player)","description":"English darts player","pageimage":"Ross_S.jpg","thumbnail":{"source":"r.jpg"}},
             {"title":"Ann Other","description":"Painter","pageimage":"A.jpg","thumbnail":{"source":"a.jpg"}},

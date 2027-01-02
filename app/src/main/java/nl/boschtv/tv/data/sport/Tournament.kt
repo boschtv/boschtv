@@ -22,12 +22,19 @@ data class Side(
     val seed: Int? = null,
 ) {
     /** The surname, for where there is little room: "van Gerwen", "Oliveira". */
-    val last: String get() = name.split(' ').let { w -> w.drop(w.indexOfFirst { it.first().isLowerCase() }.takeIf { it > 0 } ?: (w.size - 1)).joinToString(" ") }
+    val last: String get() = name.split(' ').let { w ->
+        // "Mayweather Jr." keeps the name it belongs to.
+        val end = if (w.size > 2 && w.last().trimEnd('.').lowercase() in later) 2 else 1
+        w.drop(w.indexOfFirst { it.firstOrNull()?.isLowerCase() == true }.takeIf { it > 0 } ?: (w.size - end)).joinToString(" ")
+    }
+
+    private companion object { val later = setOf("jr", "sr", "ii", "iii") }
 }
 
 /**
  * One match of a tournament or one fight of a night. A side is null as long as nobody knows who it will be.
- * [group] tells two draws apart, or is a fight's weight class ("Women's Singles", "Featherweight"); [court] is where.
+ * [group] tells two draws apart, or is a fight's weight class ("Women's Singles", "Featherweight"); [court] is where,
+ * and [card] what only a fight has.
  */
 data class Bout(
     val id: String,
@@ -39,6 +46,7 @@ data class Bout(
     val two: Side?,
     val group: String? = null,
     val court: String? = null,
+    val card: OnCard? = null,
 ) {
     val sides: List<Side> get() = listOfNotNull(one, two)
 }
@@ -72,6 +80,9 @@ data class Run(val name: String, val played: List<Played>) {
 
 /** A photo that is free to use, for who names [by] and its [licence] with it. */
 data class Face(val url: String, val by: String, val licence: String)
+
+/** What Wikipedia calls them, to tell one from another with the same name; [about] is in the description of each. */
+enum class Trade(val title: String, val about: String) { DARTS("darts player", "darts player"), BOXER("boxer", "box") }
 
 /** A player's tournament so far: the matches they [won] and their average over all of them. */
 data class PlayerForm(val name: String, val played: Int, val won: Int, val average: Double)

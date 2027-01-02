@@ -140,16 +140,25 @@ object EspnParser {
     private fun bout(c: JsonObj, stage: Stage, round: Int, group: String?): Bout? {
         val status = c.obj("status")
         val state = state(status?.obj("type")) ?: return null
-        val sides = c.list("competitors").mapNotNull { it.asObj() }.sortedBy { it.int("order") ?: 9 }.map { side(it, state) }
+        val sides = c.list("competitors").mapNotNull { it.asObj() }.sortedBy { it.int("order") ?: 9 }.map { side(it, state, stage == Stage.CARD) }
         return Bout(c.str("id") ?: return null, stage, round, time(c.str("date")) ?: return null, state, sides.getOrNull(0), sides.getOrNull(1),
-            group, c.obj("venue")?.str("court"))
+            group, c.obj("venue")?.str("court"), if (stage == Stage.CARD) card(c) else null)
+    }
+
+    /** How long a fight of the UFC is, and what the judges made of it when it went that far. */
+    private fun card(c: JsonObj): OnCard {
+        val two = c.list("competitors").mapNotNull { it.asObj() }.sortedBy { it.int("order") ?: 9 }
+        val (a, b) = (0..1).map { i -> two.getOrNull(i)?.list("linescores")?.firstOrNull().asObj()?.list("linescores").orEmpty().mapNotNull { it.asObj()?.double("value")?.toInt() } }
+        return OnCard(c.obj("format")?.obj("regulation")?.int("periods"), if (a.size == b.size) a.zip(b) else emptyList(),
+            two.mapNotNull { it.str("id") }.takeIf { it.size == 2 }?.let { it[0] to it[1] })
     }
 
     /** Null as long as the draw only has a place for them ("TBD"). */
-    private fun side(p: JsonObj, state: EventState): Side? {
+    private fun side(p: JsonObj, state: EventState, fight: Boolean): Side? {
         val a = p.obj("athlete") ?: return null
         val name = a.str("displayName")?.takeIf { it != "TBD" } ?: return null
-        val sets = p.list("linescores").mapNotNull { it.asObj() }.filter { it.double("value") != null }
+        // A fight has no sets: these are the judges' there ([card]).
+        val sets = if (fight) emptyList() else p.list("linescores").mapNotNull { it.asObj() }.filter { it.double("value") != null }
         val played = state != EventState.PRE && sets.isNotEmpty()
         return Side(name, a.str("shortName") ?: name, a.obj("flag")?.str("alt"), a.obj("flag")?.str("href"),
             record = p.list("records").firstOrNull().asObj()?.str("summary"),

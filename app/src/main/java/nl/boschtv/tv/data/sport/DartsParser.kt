@@ -197,16 +197,16 @@ object DartsParser {
         player.find(cell)?.groupValues?.get(1)?.let(::nameOf)?.takeIf { it.isNotEmpty() && '=' !in it }
 
     /**
-     * The photo of each of [names] in an answer that has both the plain title and the one with "(darts player)": its
-     * address and its file. Only from a page about a darts player: others have the same name.
+     * The photo of each of [names] in an answer that has both the plain title and the one with the [trade] behind it: its
+     * address and its file. Only from a page about one of that trade: others have the same name.
      */
-    fun photos(names: List<String>, root: JsonObj?): Map<String, Pair<String, String>> {
+    fun photos(names: List<String>, trade: Trade, root: JsonObj?): Map<String, Pair<String, String>> {
         val query = root?.obj("query") ?: return emptyMap()
         val redirects = query.list("redirects").mapNotNull { it.asObj() }.associate { it.str("from") to it.str("to") }
         val pages = query.list("pages").mapNotNull { it.asObj() }.associateBy { it.str("title") }
         return names.mapNotNull { name ->
-            listOf(name, "$name (darts player)").firstNotNullOfOrNull { title ->
-                val page = pages[redirects[title] ?: title]?.takeIf { it.str("description").orEmpty().contains("darts player", ignoreCase = true) }
+            listOf(name, "$name (${trade.title})").firstNotNullOfOrNull { title ->
+                val page = pages[redirects[title] ?: title]?.takeIf { it.str("description").orEmpty().contains(trade.about, ignoreCase = true) }
                 val url = page?.obj("thumbnail")?.str("source")
                 val file = page?.str("pageimage")
                 if (url != null && file != null) name to (url to file) else null

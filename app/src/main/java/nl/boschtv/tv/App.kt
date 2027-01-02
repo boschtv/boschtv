@@ -102,7 +102,7 @@ class AppContainer(private val app: Application) {
     val liveSearch by lazy { nl.boschtv.tv.data.LiveSearch(db, live, sport) }
     val follows = nl.boschtv.tv.data.sport.Follows(prefs, profiles, scope)
     val statsLeagues = nl.boschtv.tv.data.sport.StatsLeagues(prefs, profiles, scope)
-    val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), nl.boschtv.tv.data.sport.F1Api(http), nl.boschtv.tv.data.sport.Darts(http), db, live, prefs) { follows.mine.value }
+    val sport = nl.boschtv.tv.data.sport.LiveSport(nl.boschtv.tv.data.sport.Espn(http), nl.boschtv.tv.data.sport.F1Api(http), nl.boschtv.tv.data.sport.Darts(http), nl.boschtv.tv.data.sport.Boxing(http), db, live, prefs) { follows.mine.value }
     val alerts = nl.boschtv.tv.data.sport.MatchAlerts(sport, prefs, scope, follows.mine).apply {
         airingName = { family, start ->
             db.channels().airings(start, start + 1, 0L, 0L, 4000).firstOrNull { it.family == family && it.start == start }

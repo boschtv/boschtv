@@ -218,6 +218,8 @@ function infobox(text: string): Map<string, string> | null {
     else if (two === '}}') { depth--; end += 2 }
     else end++
   } while (depth > 0 && end < text.length)
+  // Cut off halfway, as by a page that is being changed: nothing to rely on.
+  if (depth > 0) return null
   const all = new Map<string, string>()
   cut(text.slice(from + 2, end - 2), '|').forEach((it) => {
     const is = it.indexOf('=')
