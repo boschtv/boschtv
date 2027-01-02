@@ -100,3 +100,23 @@
   line-height: 1.4;
   color: var(--ink-muted);
 }
+
+/* The sports to choose from (Clubs.tsx). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px var(--phone-edge) 12px;
+}
+
+.panel {
+  margin: 0 var(--phone-edge);
+  padding: 4px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+
+.section {
+  padding: 0 calc(var(--phone-edge) - 4px);
+}

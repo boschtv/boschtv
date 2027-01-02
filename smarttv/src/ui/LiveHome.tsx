@@ -2209,6 +2209,35 @@ export function useTileMenu(item: LiveItem, favorites: ReadonlySet<string>, to: 
 }
 
 /**
+ * The three of [acts] asked for most, as buttons: watch it (or an alert or reminder for what is still to come), what it
+ * is, the channel as a favorite. The rest as lines.
+ */
+export function tileButtons(acts: readonly Act[]): { buttons: PanelButton[]; rest: Act[] } {
+  const main = acts.find((it) => it.icon === 'PlayArrow' || it.icon === 'Replay') ?? acts.find((it) => it.icon === 'Notifications' || it.icon === 'Bedtime')
+  const about = acts.find((it) => it.icon === 'Info')
+  const star = acts[acts.length - 1]!
+  const buttons: PanelButton[] = []
+  if (main) buttons.push({ label: main.icon === 'Notifications' ? t('alerts_short') : main.label, icon: main.icon, on: main.on, onClick: main.run })
+  if (about) buttons.push({ label: t('info_short'), icon: about.icon, onClick: about.run })
+  buttons.push({ label: t('favorite'), icon: 'Star', on: star.on, onClick: star.run })
+  return { buttons, rest: acts.filter((it) => it !== main && it !== about && it !== star) }
+}
+
+/** What the guide has right after [a] on its channel. */
+export function useAfter(a: Airing | null): ProgrammeEntity | null {
+  const c = useContainer()
+  return useProduce<ProgrammeEntity | null>(
+    null,
+    async () => {
+      if (a === null) return null
+      const n = (await orNull(() => c.db.channels().programmes(a.channelId, a.stop, 1)))?.[0]
+      return n !== undefined && n.start >= a.stop - 60_000 && n.start < a.stop + 3_600_000 ? n : null
+    },
+    [a?.channelId, a?.stop],
+  )
+}
+
+/**
  * Holding OK on a tile: everything that can be done with it, without opening its page first. Watch it,
  * alerts for a match, a reminder, Watch later, follow the show, the channel as a favourite. A line that
  * switches something stays in the panel, ticked or not, so a second OK undoes it.
@@ -2229,32 +2258,14 @@ function LiveTileMenu(p: {
   useEffect(() => {
     if (menu == null) onDone.current()
   }, [menu == null]) // eslint-disable-line react-hooks/exhaustive-deps
-  const c = useContainer()
   const a = menu?.airing ?? null
-  const next = useProduce<ProgrammeEntity | null>(
-    null,
-    async () => {
-      if (a === null) return null
-      const n = (await orNull(() => c.db.channels().programmes(a.channelId, a.stop, 1)))?.[0]
-      return n !== undefined && n.start >= a.stop - 60_000 && n.start < a.stop + 3_600_000 ? n : null
-    },
-    [a?.channelId, a?.stop],
-  )
+  const next = useAfter(a)
   const event = menu?.match?.event ?? null
   const visible = useScoreShown(event)
   if (menu == null) return null
 
   const { acts, ch } = menu
-  // The three asked for most as buttons: watch it (or an alert or reminder for what is still to come), what it is, the
-  // channel as a favorite. The rest as lines.
-  const main = acts.find((it) => it.icon === 'PlayArrow' || it.icon === 'Replay') ?? acts.find((it) => it.icon === 'Notifications' || it.icon === 'Bedtime')
-  const about = acts.find((it) => it.icon === 'Info')
-  const star = acts[acts.length - 1]!
-  const buttons: PanelButton[] = []
-  if (main) buttons.push({ label: main.icon === 'Notifications' ? t('alerts_short') : main.label, icon: main.icon, on: main.on, onClick: main.run })
-  if (about) buttons.push({ label: t('info_short'), icon: about.icon, onClick: about.run })
-  buttons.push({ label: t('favorite'), icon: 'Star', on: star.on, onClick: star.run })
-  const rest = acts.filter((it) => it !== main && it !== about && it !== star)
+  const { buttons, rest } = tileButtons(acts)
   const item = p.item
   const image = item instanceof ChannelTile ? item.now?.image : item instanceof ProgrammeTile ? item.art?.backdrop ?? item.a.image : null
   const header =

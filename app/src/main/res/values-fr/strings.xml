@@ -777,6 +777,7 @@
     <string name="reminder">Rappel</string>
     <string name="notifications_recent">Récentes</string>
     <string name="notifications_none">Aucune notification pour l\'instant.</string>
+    <string name="notifications_phone_none">Rien pour le moment. Maintenez le doigt sur un match ou une émission dans la TV en direct pour des alertes ou un rappel.</string>
     <string name="notifications_clear">Vider la liste</string>
     <string name="yesterday_at">Hier %1$s</string>
     <string name="favorite_channel">Chaîne favorite</string>

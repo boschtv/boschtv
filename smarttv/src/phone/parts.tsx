@@ -4,6 +4,9 @@ import { soonWord, today } from '../data/EpisodeDates'
 import type { Card } from '../data/Catalog'
 import type { SymName } from '../gen/icons'
 import { useFlow, useFlowEntry, useLatest } from '../kit/hooks'
+import type { Team } from '../data/sport/Model'
+import { SportTile } from '../data/sport/SportTile'
+import { ClubsHeader } from '../ui/AlertCard'
 import { useContainer } from '../ui/Components'
 import { Ink } from '../ui/Theme'
 import { useTint } from '../ui/HeroArt'
@@ -288,6 +291,18 @@ function usePageColour(el: { readonly current: HTMLElement | null }, picture: st
   }, [colour, under])
 }
 
+/** [colour] (a league's, a club's) as the colour of a whole page or sheet: dark enough to read on. */
+export const toneOf = (colour: string): string => `color-mix(in srgb, ${colour} 40%, ${Ink.Bg})`
+
+/** The page it is on takes [colour]; [glow]: brighter at the top, running out into it. For a page without a picture to take it from. */
+export function PageTone(p: { colour: string; glow?: string }): JSX.Element {
+  const el = useRef<HTMLSpanElement | null>(null)
+  useLayoutEffect(() => {
+    el.current?.closest<HTMLElement>('[data-page]')?.style.setProperty('--phone-page', p.colour)
+  }, [p.colour])
+  return <span ref={el} className={css.pageGlow} style={p.glow ? { background: `linear-gradient(${p.glow}, color-mix(in srgb, ${p.glow} 0%, transparent))` } : undefined} aria-hidden />
+}
+
 /** A picture's own colours behind the top of a page. */
 export function Tint(p: { src: string }): JSX.Element {
   return <img className={css.pictureTint} src={p.src} alt="" aria-hidden />
@@ -298,7 +313,7 @@ export function PageBar(p: { title?: string; icon?: ReactNode; clear?: boolean; 
   const nav = useNav()
   return (
     <header className={css.pageBar + (p.clear ? ' ' + css.pageBarClear : '')}>
-      <button className={css.barButton} onClick={() => nav.back()} aria-label={t('back')}>
+      <button className={css.barButton} onClick={() => nav.back()} aria-label={t('back')} data-back>
         <PhoneIcon name="back" />
       </button>
       {p.icon ?? null}
@@ -345,7 +360,7 @@ export function PictureTop(p: { title: string; logo?: string | null; picture: Re
   return (
     <>
       <header ref={bar} className={css.pageBar + ' ' + css.pageBarOver + (solid ? ' ' + css.pageBarSolid : '')}>
-        <button className={css.barButton} onClick={() => nav.back()} aria-label={t('back')}>
+        <button className={css.barButton} onClick={() => nav.back()} aria-label={t('back')} data-back>
           <PhoneIcon name="back" />
         </button>
         {/* The title's logo when it has one, as on its page; its name otherwise. */}
@@ -477,6 +492,14 @@ export function ClearChip(p: { onTap: () => void; label?: string }): JSX.Element
 
 interface SheetProps {
   title: string
+  /** What it is about, up to the edges of the sheet, with the title over its foot: a film's picture, a sport's design. */
+  picture?: ReactNode
+  /** In place of the title: both clubs on their own colours (ClubsTop). */
+  head?: ReactNode
+  /** How far what it is about is, 0 to 1 and in words. */
+  progress?: { value: number; label: string } | null
+  /** Its colour; else that of the page it opens over. */
+  tone?: string | null
   subtitle?: string | null
   /** A word beside the title that does something: back to "any year". */
   action?: { label: string; onTap: () => void } | null
@@ -506,22 +529,98 @@ export function SheetView(p: SheetProps): JSX.Element {
   const el = useRef<HTMLDivElement>(null)
   useSlideOut(el)
   useEffect(() => (el.current ? dragArea(el.current) : undefined), [])
+  const tone = p.tone ?? null
+  useLayoutEffect(() => {
+    const own = tone ?? toneUnder(el.current!)
+    if (own !== null) el.current!.style.setProperty('--sheet', `color-mix(in srgb, ${own} 78%, #3a3a8c)`)
+  }, [tone])
+  const picture = p.picture ?? null
   return (
     <div ref={el} className={css.sheetBackdrop} onClick={p.onClose}>
       <div className={css.sheet} data-sheet role="dialog" aria-label={p.title} onClick={(e) => e.stopPropagation()} data-testid={p.testId}>
-        <div className={css.sheetGrip} />
-        <div className={css.sheetHead}>
-          <h2 className={css.sheetTitle}>{p.title}</h2>
-          {p.action ? (
-            <button className={css.sheetAction} onClick={p.action.onTap}>
-              {p.action.label}
-            </button>
-          ) : null}
-        </div>
-        {p.subtitle ? <p className={css.sheetSubtitle}>{p.subtitle}</p> : null}
+        <div className={css.sheetGrip + (picture !== null || p.head ? ' ' + css.sheetGripOver : '')} />
+        {picture !== null && !p.head ? <div className={css.sheetPicture} data-testid="sheet-picture">{picture}</div> : null}
+        {p.head ?? (
+          <div className={picture !== null ? css.sheetOverPicture : undefined}>
+            <div className={css.sheetHead}>
+              <h2 className={css.sheetTitle}>{p.title}</h2>
+              {p.action ? (
+                <button className={css.sheetAction} onClick={p.action.onTap}>
+                  {p.action.label}
+                </button>
+              ) : null}
+            </div>
+            {p.subtitle ? <p className={css.sheetSubtitle}>{p.subtitle}</p> : null}
+            {p.progress ? (
+              <div className={css.sheetProgress}>
+                <Progress value={p.progress.value} className={css.sheetTrack} />
+                <span>{p.progress.label}</span>
+              </div>
+            ) : null}
+          </div>
+        )}
         <div className={css.sheetLines}>{p.children}</div>
         {p.foot ? <div className={css.sheetFoot}>{p.foot}</div> : null}
       </div>
+    </div>
+  )
+}
+
+/** The colour of the page a sheet opens over: a title's own, a league's. Null for a page in the app's own colour. */
+function toneUnder(sheet: HTMLElement): string | null {
+  const pages = document.querySelectorAll<HTMLElement>('[data-page]')
+  const at: Element | undefined = sheet.closest('.phone-player') !== null ? document.documentElement : pages[pages.length - 1]
+  const own = (at as HTMLElement | undefined)?.style.getPropertyValue(at === document.documentElement ? '--phone-under' : '--phone-page').trim()
+  return own && own.toLowerCase() !== Ink.Bg.toLowerCase() ? own : null
+}
+
+/** What is drawn for the TV, in its pixels (two to a dp), at the phone's size. Fills its box. */
+export function FromTv(p: { children: ReactNode }): JSX.Element {
+  return <div className={css.fromTv}>{p.children}</div>
+}
+
+/** The top of a sheet about a match, as the TV's panels have it: both clubs on their own colours. */
+export function ClubsTop(p: { one: Team; two: Team; large: string; line: string | null }): JSX.Element {
+  return (
+    <div className={css.clubsTop}>
+      <ClubsHeader one={p.one} two={p.two} large={p.large} line={p.line} />
+    </div>
+  )
+}
+
+/** The colour of a sheet or page about a match: that of the home side. */
+export const clubsTone = (one: Team | null, two: Team | null): string => toneOf(SportTile.colours(one, two)[0])
+
+/** One of [SheetButtons]; [on]: what it switches is on. Without [on] it goes somewhere. */
+export interface SheetButton {
+  readonly icon: SymName
+  readonly label: string
+  readonly on?: boolean
+  readonly onTap: () => void
+}
+
+/** What is done most with something, side by side at the top of its sheet: the icon over its word. */
+export function SheetButtons(p: { buttons: readonly SheetButton[]; testId?: string }): JSX.Element {
+  return (
+    <div className={css.sheetButtons}>
+      {p.buttons.map((b) => (
+        <button
+          key={b.icon}
+          className={css.sheetButton + (b.on ? ' ' + css.sheetButtonOn : '')}
+          aria-pressed={b.on}
+          onClick={(e) => {
+            if (b.on !== undefined) {
+              haptic('tick')
+              e.currentTarget.setAttribute('data-tapped', '')
+            }
+            b.onTap()
+          }}
+          data-testid={p.testId}
+        >
+          <Icon sym={b.icon} size={24} filled={b.on === true} />
+          <span className={css.sheetButtonLabel}>{b.label}</span>
+        </button>
+      ))}
     </div>
   )
 }
@@ -701,16 +800,23 @@ export function useHold(onHold: () => void): {
  * The top of a tab: the logo (or the tab's [title]), settings and who is watching; under it [children] (the
  * chips). Over the page's glow at first, solid once the page is [scrolled] under it.
  */
-export function TabTop(p: { title?: string; scrolled: boolean; plain?: boolean; children?: ReactNode }): JSX.Element {
+export function TabTop(p: { title?: string; scrolled: boolean; plain?: boolean; /** The notifications of Live TV, with a dot while there are new ones. */ bell?: boolean; children?: ReactNode }): JSX.Element {
   const c = useContainer()
   const nav = useNav()
   const me = useFlow(c.profiles.active)
+  const unseen = useFlow(c.notices.unseen)
   return (
     <header className={css.tabTop + (p.scrolled ? ' ' + css.tabTopSolid : '')}>
       <div className={css.tabTopLine}>
         {p.title ? <h1 className={css.tabTitle}>{p.title}</h1> : <Logo size={26} />}
         {/* What the tab can narrow to (Movies, Series) as words on the same line: no row of their own. */}
         {p.children ? <div className={css.tabTopTabs} role="group">{p.children}</div> : <span className={css.tabTopSpace} />}
+        {p.bell ? (
+          <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'notifications' })} aria-label={t('notifications')} data-testid="open-notifications">
+            <Icon sym="Notifications" size={22} />
+            {unseen > 0 ? <span className={css.unseen} /> : null}
+          </button>
+        ) : null}
         {p.plain ? null : (
           <button className={css.tabTopButton} onClick={() => nav.open({ kind: 'settings' })} aria-label={t('settings')}>
             <Icon sym="Settings" size={22} />

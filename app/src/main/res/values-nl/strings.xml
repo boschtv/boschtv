@@ -777,6 +777,7 @@
     <string name="reminder">Herinnering</string>
     <string name="notifications_recent">Recent</string>
     <string name="notifications_none">Nog geen meldingen.</string>
+    <string name="notifications_phone_none">Hier staat nog niets. Houd een wedstrijd of programma in Live TV vast voor meldingen of een herinnering.</string>
     <string name="notifications_clear">Lijst wissen</string>
     <string name="yesterday_at">Gisteren %1$s</string>
     <string name="favorite_channel">Favoriete zender</string>

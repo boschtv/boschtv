@@ -777,6 +777,7 @@
     <string name="reminder">Recordatorio</string>
     <string name="notifications_recent">Recientes</string>
     <string name="notifications_none">Aún no hay notificaciones.</string>
+    <string name="notifications_phone_none">Aquí no hay nada todavía. Mantén pulsado un partido o un programa en TV en directo para recibir avisos o un recordatorio.</string>
     <string name="notifications_clear">Borrar la lista</string>
     <string name="yesterday_at">Ayer %1$s</string>
     <string name="favorite_channel">Canal favorito</string>

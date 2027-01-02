@@ -8,7 +8,8 @@ import { today, type DatedEpisode } from '../data/EpisodeDates'
 import { SeriesList } from '../data/SeriesList'
 import type { Benches } from '../workbench'
 import { madeUpFilmSeries } from './Home.bench'
-import { SportKind } from '../data/sport/Model'
+import { MatchAlerts } from '../data/sport/MatchAlerts'
+import { EventState, Moment, MomentKind, Sport, SportEvent, SportKind, Team } from '../data/sport/Model'
 import { BrowseArgs } from './Home'
 import { LiveRowData, ShortcutTile, SportsFan } from './LiveHome'
 import { AlertPanel } from './AlertPanel'
@@ -64,6 +65,39 @@ export const benches: Benches = {
     if (!c.follows.mine.value.some((it) => it.key === 'FOOTBALL:9002')) await c.follows.toggle('FOOTBALL:9002', 'FC Den Bosch', null)
     const open = () => void AlertPanel.start(c, { key: 'a:bench|1', until: Date.now() + 7_200_000, event: null, name: 'Ajax - PSV · Ziggo Sport · 21:00', kind: SportKind.FOOTBALL })
     return phoneFrame(c, <><button style={{ position: 'absolute', top: 8, right: 8, zIndex: 50 }} onClick={open}>Alerts of a match</button><ClubsPage /></>)
+  },
+  /** An alert as it comes in while browsing: ?of=goal (or start, end, race, reminder). The page under it: what is on and what came in. */
+  'phone-banner': async (params, c) => {
+    if (__PLATFORM__ !== 'phone') return null
+    const { AlertBanner } = await import('../phone/AlertBanner')
+    const { NotificationsPage } = await import('../phone/Notifications')
+    const { SharedFlow } = await import('../kit/flow')
+    const now = Date.now()
+    const ch = (await c.live.snapshot()).all[0]!
+    const team = (id: string, name: string, color: string, score: number) => new Team(id, name, name, name.slice(0, 3).toUpperCase(), [], 'https://a.espncdn.com/i/teamlogos/soccer/500/' + id + '.png', score, color)
+    const moment = new Moment(MomentKind.GOAL, "52'", 'Guus Til', true, now)
+    const e = new SportEvent('banner', Sport.SOCCER, 'ned.1', 'Eredivisie', now - 70 * 60_000, now + 40 * 60_000, EventState.LIVE, "52'", team('148', 'PSV', 'e2001a', 2), team('139', 'Ajax', '8a1f2b', 1), null, null, [moment])
+    const { Change } = MatchAlerts
+    const of = params.get('of')
+    const alert = new MatchAlerts.Alert(e, of === 'start' ? Change.KickOff : of === 'end' ? Change.FullTime : new Change.Scored(moment), ch, true)
+    const alerts = new SharedFlow<MatchAlerts.Alert>()
+    const fake = Object.create(c) as AppContainer
+    Object.defineProperty(fake, 'alerts', { value: Object.create(c.alerts, { alerts: { value: alerts } }) })
+    await c.notices.clear()
+    c.notices.add('⚽ Goal PSV · 52\' Guus Til', 'PSV 2 – 1 Ajax · ' + ch.name, ch.family, e.id, MatchAlerts.momentKey(moment))
+    c.notices.add('Kick-off · PSV - Ajax', 'Eredivisie', ch.family)
+    if (!c.alerts.on.value.has('a:bench|9')) await c.alerts.toggle('a:bench|9', now + 7_200_000, null, 'Feyenoord - FC Twente · Ziggo Sport · 21:00')
+    setTimeout(() => void alerts.emit(alert), 600)
+    return phoneFrame(fake, <><NotificationsPage /><AlertBanner /></>)
+  },
+  /** What holding a title opens, with its picture and colour. */
+  'phone-title-menu': async (_params, c) => {
+    if (__PLATFORM__ !== 'phone') return null
+    const { TitleMenu } = await import('../phone/TitleMenu')
+    const { titleMenu } = await import('../phone/heldTitle')
+    const [card] = await c.catalog.cards(new TitleQuery({ kind: 1, limit: 1 }))
+    titleMenu.open(card!, 'continue')
+    return phoneFrame(c, <TitleMenu />)
   },
   /** The episode calendar with made-up dates: some days back, today and to come. */
   'phone-calendar': async (_params, c) => {

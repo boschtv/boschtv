@@ -777,6 +777,7 @@
     <string name="reminder">Erinnerung</string>
     <string name="notifications_recent">Neueste</string>
     <string name="notifications_none">Noch keine Benachrichtigungen.</string>
+    <string name="notifications_phone_none">Hier ist noch nichts. Halte ein Spiel oder eine Sendung in Live-TV gedrückt, um Hinweise oder eine Erinnerung zu bekommen.</string>
     <string name="notifications_clear">Liste leeren</string>
     <string name="yesterday_at">Gestern %1$s</string>
     <string name="favorite_channel">Lieblingssender</string>

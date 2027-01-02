@@ -226,10 +226,14 @@ function dragsFrom(target: Element, x: number): Drag[] {
   const player = document.querySelector<HTMLElement>('.phone-player:not([hidden])')
   if (x <= EDGE) {
     const pages = document.querySelectorAll<HTMLElement>('[data-page]')
-    // A sheet or a player closes first, as with the phone's Back: the page under it stays where it is.
-    const page = document.querySelector('[data-sheet]') === null && player === null ? pages[pages.length - 1] ?? null : null
+    const top = pages[pages.length - 1] ?? null
+    const button = top?.querySelector<HTMLElement>('[data-back]') ?? null
+    // A sheet or a player closes first, as with the phone's Back: the page under it stays where it is. Except under a
+    // small player, for a finger on the page itself: that does what the page's own back button does.
+    const own = player !== null && player.classList.contains('phone-player-small') && button !== null && top!.contains(target)
+    const page = document.querySelector('[data-sheet]') === null && (player === null || own) ? top : null
     if (page !== null || sheet !== null || player !== null) {
-      list.push({ el: page, along: right, place: (d) => `translateX(${d}px)`, enough: page ? w * 0.35 : 60, out: w, done: () => window.history.back() })
+      list.push({ el: page, along: right, place: (d) => `translateX(${d}px)`, enough: page ? w * 0.35 : 60, out: w, done: () => (page !== null && own ? button!.click() : window.history.back()) })
     }
   }
   if (sheet !== null) {

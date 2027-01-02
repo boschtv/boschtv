@@ -777,6 +777,7 @@
     <string name="reminder">Hatırlatıcı</string>
     <string name="notifications_recent">Son</string>
     <string name="notifications_none">Henüz bildirim yok.</string>
+    <string name="notifications_phone_none">Burada henüz bir şey yok. Bildirim veya hatırlatıcı için Canlı TV\'de bir maça ya da programa basılı tut.</string>
     <string name="notifications_clear">Listeyi temizle</string>
     <string name="yesterday_at">Dün %1$s</string>
     <string name="favorite_channel">Favori kanal</string>

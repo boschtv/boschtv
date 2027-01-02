@@ -1,11 +1,15 @@
 import { AlertChoice } from '../data/sport/AlertChoice'
 import { SportKind } from '../data/sport/Model'
+import { SportTile } from '../data/sport/SportTile'
 import { Scores } from '../data/sport/Scores'
 import { useFlow } from '../kit/hooks'
 import { alertKindName, AlertPanel, type AlertShown, alertTitle, LOOK_TEXTS, sportOf } from '../ui/AlertPanel'
 import { useContainer } from '../ui/Components'
+import { startOrScore } from '../ui/AlertCard'
+import { useScoreShown } from '../ui/LiveHome'
+import { SportPicture } from '../ui/Popup'
 import { t } from '../ui/Texts'
-import { Sheet, SheetLine, SheetSection } from './parts'
+import { ClubsTop, clubsTone, FromTv, Sheet, SheetLine, SheetSection, toneOf } from './parts'
 
 /** Alerts for a match: on or off, what to be told and how, the TV's panel (ui/AlertPanel.tsx) as a sheet. */
 export function AlertSheet(): JSX.Element | null {
@@ -20,8 +24,17 @@ function Alerts(p: { s: AlertShown }): JSX.Element {
   const choices = useFlow(c.alerts.choices)
   const sport = sportOf(s)
   const [title, subtitle] = alertTitle(s)
+  const e = s.event
+  const visible = useScoreShown(e)
   return (
-    <Sheet title={title} subtitle={subtitle} onClose={() => (AlertPanel.shown.value = null)}>
+    <Sheet
+      title={title}
+      subtitle={subtitle}
+      picture={sport !== null ? <FromTv><SportPicture kind={sport} /></FromTv> : null}
+      head={e !== null && e.home !== null && e.away !== null ? <ClubsTop one={e.home} two={e.away} large={startOrScore(e, visible)} line={subtitle} /> : undefined}
+      tone={e !== null && e.teams ? clubsTone(e.home, e.away) : sport !== null ? toneOf(SportTile.look(sport)[0]) : null}
+      onClose={() => (AlertPanel.shown.value = null)}
+    >
       <SheetLine icon="Notifications" label={t('alerts_for_match')} on={on} onTap={() => void c.alerts.toggle(s.key, s.until, s.event, s.name, sport)} testId="alert-on" />
       {on ? <AlertLines choice={choices.get(s.key) ?? new AlertChoice()} sport={sport} onChoose={(it) => void c.alerts.choose(s.key, it)} /> : null}
     </Sheet>

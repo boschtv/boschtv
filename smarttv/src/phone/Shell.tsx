@@ -28,8 +28,11 @@ import { Icon, PhoneIcon } from './parts'
 import { ProfilesPage } from './Profiles'
 import { ProgrammePage } from './Programme'
 import { SearchTab } from './Search'
+import { NotificationsPage } from './Notifications'
 import { SportPage } from './Sport'
+import { DartsPage, LeaguePage, SeasonPage, SportStatsPage } from './SportStats'
 import { SettingsPage, SettingsPart } from './Settings'
+import { AlertBanner } from './AlertBanner'
 import { AlertSheet } from './AlertSheet'
 import { EpisodeSheet } from './EpisodeSheet'
 import { TitleMenu } from './TitleMenu'
@@ -40,7 +43,7 @@ import css from './Shell.module.css'
  * that open over them (a title, See all, profiles, settings).
  *
  * The phone's Back (the gesture, Android's back button, the browser's) goes through the browser's history:
- * every page that opens, and a player, adds one entry, and Back takes it off again ([useBack]).
+ * every page or sheet that opens, and a player, adds one entry, and Back closes the newest ([usePhoneHistory]).
  */
 export function Shell(): JSX.Element {
   const [tab, setTabState] = useState<Tab>('home')
@@ -50,27 +53,26 @@ export function Shell(): JSX.Element {
   const [seen, setSeen] = useState<ReadonlySet<Tab>>(() => new Set<Tab>(['home']))
   const [pages, setPages] = useState<readonly Page[]>([])
   const [top, setTop] = useState(0)
-  const latest = useLatest({ pages, tab })
-  // Sheets over the page (Sheet), the last one on top: Back closes them before the page.
-  const overlays = useRef<Array<() => void>>([])
+  const latest = useLatest({ tab })
   // The page Back closed: it slides out first.
   const [leaving, setLeaving] = useState<Page | null>(null)
-  const history = usePhoneHistory(() => {
-    const list = latest.current.pages
-    setLeaving(list[list.length - 1] ?? null)
-    setPages(list.slice(0, -1))
-  }, overlays)
+  const history = usePhoneHistory()
 
   const nav = useMemo<PhoneNav>(() => {
     const closeAll = () => {
-      const n = latest.current.pages.length
-      if (n === 0) return
-      history.drop(n)
+      if (history.page() === null) return
+      history.remove((it) => it.page !== null)
       setPages([])
       setLeaving(null)
     }
     const open = (page: Page) => {
-      history.push()
+      history.add({
+        page,
+        close: () => {
+          setLeaving(page)
+          setPages((list) => list.filter((it) => it !== page))
+        },
+      })
       setPages((list) => list.concat([page]))
     }
     return {
@@ -83,7 +85,11 @@ export function Shell(): JSX.Element {
       },
       open,
       back() {
-        if (latest.current.pages.length > 0) window.history.back()
+        // That page, also when a small player or an alert is open: its own button does not close those.
+        const top = history.page()
+        if (top === null) return
+        history.remove((it) => it === top)
+        top.close()
       },
       closeAll,
       openTitle: (key, from) => {
@@ -92,15 +98,9 @@ export function Shell(): JSX.Element {
         open(series === null ? { kind: 'detail', key, from } : { kind: 'browse', args: new BrowseArgs('', new TitleQuery(), null, series) })
       },
       overlay(onBack) {
-        history.push()
-        const entry = () => onBack()
-        overlays.current.push(entry)
-        return () => {
-          const i = overlays.current.indexOf(entry)
-          if (i < 0) return // Back closed it: its entry is gone already
-          overlays.current.splice(i, 1)
-          history.drop(1)
-        }
+        const layer: Layer = { page: null, close: onBack }
+        history.add(layer)
+        return () => history.remove((it) => it === layer)
       },
     }
   }, [latest, history])
@@ -170,6 +170,7 @@ export function Shell(): JSX.Element {
         )}
         <TitleMenu />
         <EpisodeSheet />
+        <AlertBanner />
         {playing ? null : <AlertSheet />}
         <DevicesSheet quiet={pages.length === 0 && leaving === null && !playing && !offline} />
       </div>
@@ -247,6 +248,16 @@ const PageView = memo(function PageView(p: { page: Page }): JSX.Element {
       return <SportsPage />
     case 'clubs':
       return <ClubsPage />
+    case 'stats':
+      return <SportStatsPage />
+    case 'league':
+      return <LeaguePage league={page.league} group={page.group} facts={page.facts} />
+    case 'season':
+      return <SeasonPage board={page.board} part={page.part} />
+    case 'darts':
+      return <DartsPage tour={page.tour} players={page.players} />
+    case 'notifications':
+      return <NotificationsPage />
     case 'programme':
       return <ProgrammePage ch={page.ch} a={page.a} art={page.art} />
     case 'match':
@@ -281,72 +292,97 @@ function TabBar(p: { tab: Tab; onTab: (tab: Tab) => void }): JSX.Element {
   )
 }
 
-/** The browser history entries of the phone's pages and of a player, and what Back does with them. */
-interface PhoneHistory {
-  /** One more page: one more entry. */
-  push(): void
-  /** Takes [n] of the pages' entries off without that counting as Back (all pages closed at once). */
-  drop(n: number): void
+/** Something Back closes: a page, a sheet or a player. */
+interface Layer {
+  /** The page it is, for one that is a page. */
+  readonly page: Page | null
+  readonly close: () => void
 }
 
-/**
- * Back through the browser's history. [onPageBack]: Back closed the page on top. While a player plays, Back
- * is the remote's Back for it (it closes a panel, or the player); a player that stays open gets its entry
- * again, and one that closes by itself takes its entry off.
- */
-function usePhoneHistory(onPageBack: () => void, overlays: { current: Array<() => void> }): PhoneHistory {
-  const onBack = useLatest(onPageBack)
-  const skip = useRef(0)
-  const playerEntry = useRef(false)
-  const playing = useFlow(activities.stack).length > 0
+/** What is open, the newest last, and the browser's history kept as long as that. */
+interface PhoneHistory {
+  add(layer: Layer): void
+  /** These closed by themselves, without the phone's Back. */
+  remove(which: (layer: Layer) => boolean): void
+  /** The page on top, or null. */
+  page(): Layer | null
+}
 
-  const history = useMemo<PhoneHistory>(() => ({
-    push() {
-      window.history.pushState({ phone: true }, '')
-    },
-    drop(n) {
-      skip.current++
-      window.history.go(-n)
-    },
-  }), [])
+/** How long a step back may take before it is asked for again. */
+const STEP_MS = 600
+
+/**
+ * The phone's Back through the browser's history: an entry for everything that is open, numbered. Where the browser is
+ * tells what Back closed, whatever it made of the steps: Safari takes two that are asked for at once as one, so the
+ * steps themselves cannot be counted. While a player plays, Back is the remote's Back for it (it closes a panel, or the
+ * player); a player that stays open stays on the list.
+ */
+function usePhoneHistory(): PhoneHistory {
+  const playing = useFlow(activities.stack).length > 0
+  const [history, popped, player] = useMemo(() => {
+    const layers: Layer[] = []
+    /** The entry the browser is at, or goes to. */
+    let at = 0
+    let going: number | undefined
+    const sync = () => {
+      // One step at a time: what opens or closes meanwhile follows when it is there.
+      if (going !== undefined) return
+      while (at < layers.length) window.history.pushState({ phone: ++at }, '')
+      if (at > layers.length) {
+        const steps = at - layers.length
+        at = layers.length
+        going = window.setTimeout(() => {
+          going = undefined
+          at = where()
+          sync()
+        }, STEP_MS)
+        window.history.go(-steps)
+      }
+    }
+    const where = () => Number((window.history.state as { phone?: unknown } | null)?.phone) || 0
+    const popped = () => {
+      const now = where()
+      const closed = at - now
+      window.clearTimeout(going)
+      going = undefined
+      at = now
+      for (let i = 0; i < closed; i++) layers.pop()?.close()
+      sync()
+    }
+    const player: Layer = {
+      page: null,
+      close: () => {
+        pressForPointer(Key.BACK)
+        // Back only closed a panel: the player is there for the next Back, which may come right after.
+        if (activities.stack.value.length > 0) layers.push(player)
+      },
+    }
+    const history: PhoneHistory = {
+      add(layer) {
+        if (layers.indexOf(layer) < 0) layers.push(layer)
+        sync()
+      },
+      remove(which) {
+        for (let i = layers.length - 1; i >= 0; i--) if (which(layers[i]!)) layers.splice(i, 1)
+        sync()
+      },
+      page: () => layers.filter((it) => it.page !== null).pop() ?? null,
+    }
+    // Opened again at an entry of before: this is the first one now.
+    window.history.replaceState({ phone: 0 }, '')
+    return [history, popped, player] as const
+  }, [])
 
   useEffect(() => {
-    const popped = () => {
-      if (skip.current > 0) {
-        skip.current--
-        return
-      }
-      const sheet = overlays.current.pop()
-      if (sheet) {
-        sheet()
-        return
-      }
-      if (activities.stack.value.length > 0) {
-        playerEntry.current = false
-        pressForPointer(Key.BACK)
-        // Back only closed a panel: the player keeps an entry for the next Back, which may come right after.
-        if (activities.stack.value.length > 0) {
-          history.push()
-          playerEntry.current = true
-        }
-        return
-      }
-      onBack.current()
-    }
     window.addEventListener('popstate', popped)
     return () => window.removeEventListener('popstate', popped)
-  }, [history, onBack, overlays])
+  }, [popped])
 
   useEffect(() => {
-    if (playing && !playerEntry.current) {
-      history.push()
-      playerEntry.current = true
-    } else if (!playing && playerEntry.current) {
-      // The player closed by itself (its own button, the end of a film): its entry goes too.
-      playerEntry.current = false
-      history.drop(1)
-    }
-  }, [playing, history])
+    if (playing) history.add(player)
+    // It closed by itself: its own button, the end of a film.
+    else history.remove((it) => it === player)
+  }, [playing, history, player])
 
   return history
 }

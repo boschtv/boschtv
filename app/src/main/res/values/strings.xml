@@ -778,6 +778,7 @@
     <string name="reminder">Reminder</string>
     <string name="notifications_recent">Recent</string>
     <string name="notifications_none">No notifications yet.</string>
+    <string name="notifications_phone_none">Nothing here yet. Hold a match or a show in Live TV for alerts or a reminder.</string>
     <string name="notifications_clear">Clear the list</string>
     <string name="yesterday_at">Yesterday %1$s</string>
     <string name="favorite_channel">Favorite channel</string>

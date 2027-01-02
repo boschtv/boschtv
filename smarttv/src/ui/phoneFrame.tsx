@@ -15,7 +15,7 @@ export async function phoneFrame(c: AppContainer, page: ReactNode): Promise<Reac
   return createPortal(
     <LocalContainer.Provider value={c}>
       <NavContext.Provider value={nav}>
-        <div style={{ position: 'fixed', left: 0, top: 0, width: 390, height: 844, zIndex: 999, background: 'var(--ink-bg)', color: 'var(--ink-text)', overflow: 'hidden' }}>
+        <div style={{ position: 'fixed', left: 0, top: 0, width: 390, height: 844, zIndex: 999, background: 'var(--phone-page)', color: 'var(--ink-text)', overflow: 'hidden' }} data-page="bench">
           {page}
           <EpisodeSheet />
           <AlertSheet />
