@@ -213,10 +213,11 @@
 
 .middle {
   position: absolute;
-  left: 135dp;
+  left: 50%;
   top: 0;
   bottom: 0;
   width: 190dp;
+  margin-left: -95dp;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -233,6 +234,7 @@
 
 .score.big {
   font-size: 46sp;
+  font-size: var(--score-size, 46sp);
 }
 
 .stage,

@@ -1152,7 +1152,7 @@ function MatchChoice(p: {
   if (m.event.tournament != null) {
     return (
       <PanelOver onDone={p.onDone}>
-        <TournamentPanel m={m} channels onPick={p.onPick} />
+        <TournamentPanel m={m} channels solid onPick={p.onPick} />
       </PanelOver>
     )
   }
@@ -1164,7 +1164,7 @@ function MatchChoice(p: {
 function StatsOver(p: { m: LiveSport.Match; onDone: () => void }): JSX.Element {
   return (
     <PanelOver onDone={p.onDone}>
-      <MatchPanel match={p.m} />
+      <MatchPanel match={p.m} solid />
     </PanelOver>
   )
 }

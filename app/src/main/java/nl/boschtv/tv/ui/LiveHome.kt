@@ -754,7 +754,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                     else -> watch(v.channel)
                 }
             }
-            if (m.event.tournament != null) PanelOver({ versionsOf = null }) { TournamentPanel(m, channels = true, onPick = ::pick) }
+            if (m.event.tournament != null) PanelOver({ versionsOf = null }) { TournamentPanel(m, channels = true, solid = true, onPick = ::pick) }
             else if (m.whole) WeekendPanel(m, { versionsOf = null }, ::pick, onCamera = { versionsOf = null; watch(it) },
                 onReplay = { v -> versionsOf = null; Playback.liveReplay(ctx, v.channel.main.id, v.start) })
             else MatchVersions(m, onDone = { versionsOf = null }, ::pick)
@@ -766,7 +766,7 @@ fun LiveTvScreen(focus: FocusRequester, active: Boolean, onDeep: (Boolean) -> Un
                 onPage = { ch, a -> menuOf = null; actions = ch to a }, onVersions = { m -> menuOf = null; versionsOf = m }, onStats = { statsOf = it })
         }
         if (clubsOpen) ClubsPanel { clubsOpen = false }
-        statsOf?.let { m -> PanelOver({ statsOf = null }) { MatchPanel(m) } }
+        statsOf?.let { m -> PanelOver({ statsOf = null }) { MatchPanel(m, solid = true) } }
     } }
 }
 

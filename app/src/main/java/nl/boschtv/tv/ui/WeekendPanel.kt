@@ -53,8 +53,8 @@ fun WeekendPanel(m: LiveSport.Match, onDone: () -> Unit, onWatch: (LiveSport.Ver
         val set = cameras
         val b = board
         when {
-            page == WeekendPage.CAMERAS && set != null -> CamerasPanel(set, b, null, onCamera, onDone)
-            page == WeekendPage.STANDINGS && b != null -> RacePanel(b, set?.drivers.orEmpty())
+            page == WeekendPage.CAMERAS && set != null -> CamerasPanel(set, b, null, onCamera, onDone, solid = true)
+            page == WeekendPage.STANDINGS && b != null -> RacePanel(b, set?.drivers.orEmpty(), solid = true)
             else -> Weekend(m, b, set, page, { page = it }, onWatch, onReplay)
         }
     }
@@ -66,7 +66,7 @@ private fun Weekend(m: LiveSport.Match, board: RaceBoard?, cameras: CameraSet<Li
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     val e = m.event
-    LazyColumn(Modifier.floatingPanel(460.dp), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    LazyColumn(Modifier.floatingPanel(460.dp, solid = true), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         item { Column(Modifier.padding(bottom = 8.dp)) { RaceHeader(e) } }
         // A session that is over is watched from its start, on the channel that still has it.
         val versions = if (m.over) listOfNotNull(m.again) else m.versions

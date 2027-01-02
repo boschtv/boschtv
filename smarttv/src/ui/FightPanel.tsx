@@ -1,21 +1,21 @@
 /** ui/FightPanel.kt: a fight night of the UFC or boxing, with one of its fights large at the top. */
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { End, Ending, Fight, Fighter, FightNumbers, Stance, Tries } from '../data/sport/Fight'
 import type { LiveSport } from '../data/sport/LiveSport'
 import { EventState } from '../data/sport/Model'
 import { type Bout, type Face, type Session, type Side, type Tournament } from '../data/sport/Tournament'
 import { distinct, mapNotNull } from '../kit/collections'
-import { FocusGroup, useFocusRequester } from '../kit/focus/react'
+import { useFocusRequester } from '../kit/focus/react'
 import { useLaunched } from '../kit/hooks'
-import { LazyColumn } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
 import { LiveBadge } from '../player/LiveActivity'
 import { dayTime, hm } from '../player/TimelineClock'
-import { ChoiceRow, floatingPanel, floatingPanelFocus } from './components/Basics'
+import { ChoiceRow, solidPanel } from './components/Basics'
 import { useContainer } from './Components'
 import { PlayerPhoto } from './DartsPanel'
 import { languageName } from './LiveHome'
-import { DuelLine, FactLine, MatchSection, oneDecimal, PanelFoot, PanelTabs, readsOn, share, VersusMiddle } from './MatchParts'
+import { DuelLine, FactLine, MatchSection, oneDecimal, readsOn, share, VersusMiddle } from './MatchParts'
+import { type PanelItem, PanelShell } from './PanelShell'
 import { t, type StringKey } from './Texts'
 import { type Add, addBouts } from './TournamentPanel'
 import css from './FightPanel.module.css'
@@ -54,7 +54,7 @@ export const endingText = (how: Ending): string => t(ENDINGS[how])
  * the two compare. Who won, the judges and the numbers stay hidden until you ask: you may still want to watch it.
  * From the tile ([channels]) the first tab has the channels it is on.
  */
-export function FightPanel(p: { match: LiveSport.Match; tour: Tournament; session: Session | null; channels: boolean; onPick?: (version: LiveSport.Version) => void }): JSX.Element {
+export function FightPanel(p: { match: LiveSport.Match; tour: Tournament; session: Session | null; channels: boolean; solid?: boolean | undefined; onPick?: (version: LiveSport.Version) => void }): JSX.Element {
   const c = useContainer()
   const { match } = p
   const versions = p.channels ? match.versions : []
@@ -125,7 +125,7 @@ export function FightPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
     setAgain((n) => n + 1)
   }
 
-  const items: Array<{ key: string; size: number; node: ReactNode }> = []
+  const items: PanelItem[] = []
   const add: Add = (key, size, node) => items.push({ key, size, node })
   if (tab === 'CHANNELS') {
     versions.forEach((v, i) =>
@@ -145,14 +145,6 @@ export function FightPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
         </div>,
       ),
     )
-  } else if (bout !== null && tab !== 'NUMBERS' && begun) {
-    add(
-      'results',
-      50,
-      <div className={css.choice}>
-        <ChoiceRow text={t('results_show')} selected={false} onClick={() => setShown(!shown)} icon="Trophy" toggle={shown} detail={shown ? undefined : t('results_hidden')} />
-      </div>,
-    )
   }
   if (bout === null) {
     if (night !== null) add('nothing', 41, <Nothing />)
@@ -165,25 +157,22 @@ export function FightPanel(p: { match: LiveSport.Match; tour: Tournament; sessio
 
   const large = bout !== null && tab !== 'CARD'
   return (
-    <FocusGroup
-      className={floatingPanel + ' ' + css.panel}
-      focus={{ ...floatingPanelFocus, onPreviewKey: readsOn(list, () => onTabs.current) }}
-      data-testid="tournament-panel"
-    >
-      {large ? <FightHeader b={bout} main={bout === main} fight={fight} faces={faces} shown={shown} /> : <NightHeader match={match} tour={tour} />}
-      {tabs.length > 1 ? <PanelTabs tabs={tabs} selected={tab} focus={chip} onSelect={setWanted} onFocus={(it) => void (onTabs.current = it)} /> : null}
-      <LazyColumn
-        state={list}
-        count={items.length}
-        itemKey={(i) => items[i]!.key}
-        itemSize={(i) => items[i]!.size}
-        contentPadding={{ top: tabs.length > 1 ? 0 : 10, bottom: 10 }}
-        className={css.list}
-      >
-        {(i) => items[i]!.node}
-      </LazyColumn>
-      {bout !== null ? <PanelFoot text={footer(tour, large ? mapNotNull(bout.sides, (it) => faces.get(it.name) ?? null) : [])} /> : null}
-    </FocusGroup>
+    <PanelShell
+      className={css.panel + (p.solid === true ? ' ' + solidPanel : '')}
+      listClass={css.list}
+      testId="tournament-panel"
+      header={large ? <FightHeader b={bout} main={bout === main} fight={fight} faces={faces} shown={shown} /> : <NightHeader match={match} tour={tour} />}
+      tabs={tabs}
+      tab={tab}
+      onTab={(it) => setWanted(it as FightTab)}
+      focus={chip}
+      onTabs={(it) => void (onTabs.current = it)}
+      onPreviewKey={readsOn(list, () => onTabs.current)}
+      list={list}
+      results={bout !== null && tab !== 'CHANNELS' && tab !== 'NUMBERS' && begun ? { text: t('results_show'), on: shown, toggle: () => setShown(!shown), size: 50, className: css.choice } : null}
+      items={items}
+      foot={bout !== null ? footer(tour, large ? mapNotNull(bout.sides, (it) => faces.get(it.name) ?? null) : []) : null}
+    />
   )
 }
 

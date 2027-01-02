@@ -49,10 +49,49 @@ test('darts: its results without asking', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('a fight night: the main event leads the card', async ({ page }) => {
+test('a played match: every page of the TV panel, and the title between the crests', async ({ page }) => {
+  const errors = await open(page, 'football?phone=1')
+  const at = page.getByTestId('match-stats')
+  for (const [name, text] of [['Overview', 'Possession'], ['Numbers', 'Crosses'], ['Shots', 'Most shots'], ['Line-ups', 'On the bench']]) {
+    await at.getByRole('button', { name, exact: true }).click()
+    await expect(at.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(at).toContainText(new RegExp(text!, 'i'))
+    await page.screenshot({ path: SHOTS + 'football-' + name!.toLowerCase() + '.png' })
+  }
+  expect(errors).toEqual([])
+})
+
+for (const [of, page2, text] of [['nba', 'Players', 'D. Jenkins'], ['nfl', 'Players', 'Jahan Dotson'], ['nhl', 'Numbers', 'Shots'], ['rugby.sixnations', 'Line-ups', 'Gibson-Park']])
+  test(`${of}: its own numbers, and nothing in the header over another`, async ({ page }) => {
+    const errors = await open(page, `game?of=${of}&phone=1`)
+    const at = page.getByTestId('match-stats')
+    const score = (await at.getByText(/^\d+ – \d+$/).first().boundingBox())!
+    for (const logo of await at.locator('img').all()) {
+      const box = (await logo.boundingBox())!
+      // The big faint crests behind it may; the two crests may not.
+      if (box.width > 80 || box.y > score.y + score.height) continue
+      expect(box.x + box.width <= score.x || box.x >= score.x + score.width).toBe(true)
+    }
+    await page.screenshot({ path: SHOTS + of + '.png' })
+    await at.getByRole('button', { name: page2, exact: true }).click()
+    await expect(at).toContainText(text!)
+    expect(errors).toEqual([])
+  })
+
+test('a fight night: the main event leads, and who won only when asked', async ({ page }) => {
   const errors = await open(page, 'tournament?night=1&phone=1')
-  await expect(page.getByTestId('sport-page')).toContainText('Main event')
+  const at = page.getByTestId('sport-page')
+  await expect(at).toContainText('Main event')
+  await expect(at.getByRole('button', { name: 'Numbers' })).toHaveCount(0)
+  await expect(at).not.toContainText('decision')
+  await at.getByTestId('sport-results').click()
+  await expect(at).toContainText('Unanimous decision')
+  await at.getByRole('button', { name: 'Numbers' }).click()
+  await expect(at).toContainText('Takedowns')
+  await at.getByRole('button', { name: 'Fight card' }).click()
   await page.screenshot({ path: SHOTS + 'fight-night.png' })
+  await at.getByRole('button', { name: /Pereira/ }).click()
+  await expect(at).toContainText('Heavyweight')
   expect(errors).toEqual([])
 })
 

@@ -110,7 +110,7 @@ fun sessionLine(e: SportEvent): String = listOf(e.f1?.name ?: e.leagueName, when
  * the place of the broadcast ([current]: the family of the channel on now).
  */
 @Composable
-fun CamerasPanel(set: CameraSet<LiveChannel>, board: RaceBoard?, current: String?, onPick: (LiveChannel) -> Unit, onDone: () -> Unit) {
+fun CamerasPanel(set: CameraSet<LiveChannel>, board: RaceBoard?, current: String?, onPick: (LiveChannel) -> Unit, onDone: () -> Unit, solid: Boolean = false) {
     val on = remember { FocusRequester() }
     var picked by remember { mutableStateOf(false) }
     /** Counts picks and moves: each one gives the panel its full time again. */
@@ -127,7 +127,7 @@ fun CamerasPanel(set: CameraSet<LiveChannel>, board: RaceBoard?, current: String
     fun at(ch: LiveChannel): Modifier = (if (ch.family == start?.family) Modifier.focusRequester(on) else Modifier).onFocusChanged { if (it.isFocused) touched++ }
     fun pick(ch: LiveChannel) { if (ch.family == current) onDone() else { picked = true; touched++; onPick(ch) } }
 
-    Column(Modifier.floatingPanel(388.dp).padding(start = 14.dp, end = 14.dp, top = 16.dp)) {
+    Column(Modifier.floatingPanel(388.dp, solid).padding(start = 14.dp, end = 14.dp, top = 16.dp)) {
         val shown = board?.shown
         Row(verticalAlignment = Alignment.CenterVertically) {
             PanelHeader(shown?.f1?.grandPrix ?: stringResource(R.string.cameras),

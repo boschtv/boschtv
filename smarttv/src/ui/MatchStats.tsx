@@ -10,21 +10,21 @@ import { EventState, Form, Leagues, MatchStats, MomentKind, type Goal, type Mome
 import type { LiveSport } from '../data/sport/LiveSport'
 import { Football } from '../data/sport/Football'
 import { useFlow, useLaunched } from '../kit/hooks'
-import { FocusGroup, useFocusRequester } from '../kit/focus/react'
+import { useFocusRequester } from '../kit/focus/react'
 import { EmojiText } from '../kit/Emoji'
 import { Image } from '../kit/Image'
-import { LazyColumn } from '../kit/lazy/LazyList'
 import { LazyListState } from '../kit/lazy/LazyListState'
 import { coerceIn } from '../kit/collections'
 import { ifBlank, isNotBlank } from '../kit/strings'
 import { dayLabel } from '../player/TimelineClock'
 import { LiveBadge } from '../player/LiveActivity'
-import { ChoiceRow, floatingPanel, floatingPanelFocus, solidPanel } from './components/Basics'
+import { ChoiceRow, solidPanel } from './components/Basics'
 import { ordinal } from './DartsPanel'
 import { addGame, addPlayers, gameGroups, Records } from './GameStats'
 import { LineUps, type Fielded } from './LineUps'
 import { AWAY_BAR, HOME_BAR, OnTopChart, ShooterLine, ShotKey, ShotMap } from './MatchCharts'
-import { DuelLine, MatchSection, PanelFoot, PanelTabs, readsOn, VersusMiddle } from './MatchParts'
+import { DuelLine, MatchSection, readsOn, VersusMiddle } from './MatchParts'
+import { type PanelItem, PanelShell, usePhoneKit } from './PanelShell'
 import { scoreLine, useScoreShown } from './LiveHome'
 import { useContainer } from './Components'
 import { t } from './Texts'
@@ -311,38 +311,27 @@ function MatchFrame<T extends string>(p: {
     void list.scrollToItem(0)
   }, [p.arrived])
 
-  const items: Array<{ key: string; size: number; node: ReactNode }> = []
-  const add: Add = (key, size, node) => items.push({ key, size, node })
-  if (first && hiding && e.state !== EventState.PRE)
-    add(
-      'results',
-      62,
-      <div className={css.switch}>
-        <ChoiceRow text={t('scores_show')} selected={false} onClick={() => Scores.toggle(e)} icon="Trophy" toggle={p.shown} detail={p.shown ? undefined : t('results_hidden')} />
-      </div>,
-    )
-  p.fill(add)
+  const items: PanelItem[] = []
+  p.fill((key, size, node) => items.push({ key, size, node }))
+  const phone = usePhoneKit() !== null
   return (
-    <FocusGroup
-      className={floatingPanel + ' ' + css.panel + (p.solid ? ' ' + solidPanel : '')}
-      focus={{ ...floatingPanelFocus, onPreviewKey: readsOn(list, () => onTabs.current || p.ownKeys, () => p.ownKeys) }}
-      data-testid="match-panel"
-    >
-      <MatchHeader m={p.m} shown={p.shown} big={first} />
-      <PanelTabs tabs={p.tabs} selected={p.tab} focus={chip} onSelect={p.onTab} onFocus={(it) => void (onTabs.current = it)} />
-      <LazyColumn
-        key={p.tab}
-        state={list}
-        count={items.length}
-        itemKey={(i) => items[i]!.key}
-        itemSize={(i) => items[i]!.size}
-        contentPadding={{ bottom: 10 }}
-        className={css.list}
-      >
-        {(i) => items[i]!.node}
-      </LazyColumn>
-      <PanelFoot text={t(p.foot)} />
-    </FocusGroup>
+    <PanelShell
+      className={css.panel + (p.solid ? ' ' + solidPanel : '')}
+      listClass={css.list}
+      testId="match-panel"
+      header={<MatchHeader m={p.m} shown={p.shown} big={first || phone} />}
+      tabs={p.tabs}
+      tab={p.tab}
+      onTab={(it) => p.onTab(it as T)}
+      focus={chip}
+      onTabs={(it) => void (onTabs.current = it)}
+      onPreviewKey={readsOn(list, () => onTabs.current || p.ownKeys, () => p.ownKeys)}
+      list={list}
+      listKey={p.tab}
+      results={first && hiding && e.state !== EventState.PRE ? { text: t('scores_show'), on: p.shown, toggle: () => Scores.toggle(e), size: 62, className: css.switch } : null}
+      items={items}
+      foot={t(p.foot)}
+    />
   )
 }
 
@@ -374,18 +363,7 @@ function addOverview(add: Add, e: SportEvent, s: MatchStats | null, shown: boole
         add(
           'm' + i,
           42,
-          <div className={css.choice}>
-            <ChoiceRow
-              text={momentText(mo)}
-              selected={false}
-              onClick={() => {
-                if (mo.at !== null) replay?.(mo)
-              }}
-              detail={team?.shortName ?? team?.name}
-              icon="Replay"
-              opens={mo.at !== null}
-            />
-          </div>,
+          <MomentLine text={momentText(mo)} detail={team?.shortName ?? team?.name} onTap={mo.at !== null && replay !== null ? () => replay(mo) : null} />,
         )
       })
     } else if (s.goals.length > 0 || s.redCards.length > 0)
@@ -404,6 +382,16 @@ function addOverview(add: Add, e: SportEvent, s: MatchStats | null, shown: boole
   if (placed || (s !== null && (s.homeForm.length > 0 || s.awayForm.length > 0)))
     add('form', 56, <FormLine home={s?.homeForm ?? []} away={s?.awayForm ?? []} places={places} />)
   if (shown && lines.length === 0) add('none', 42, <div className={css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
+}
+
+function MomentLine(p: { text: string; detail: string | undefined; onTap: (() => void) | null }): JSX.Element {
+  const phone = usePhoneKit()
+  if (phone !== null) return <phone.Moment label={p.text} detail={p.detail} onTap={p.onTap} />
+  return (
+    <div className={css.choice}>
+      <ChoiceRow text={p.text} selected={false} onClick={() => p.onTap?.()} detail={p.detail} icon="Replay" opens={p.onTap !== null} />
+    </div>
+  )
 }
 
 const NumberLine = ({ l }: { l: StatLine }): JSX.Element => (

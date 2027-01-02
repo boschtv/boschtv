@@ -69,7 +69,7 @@ import nl.boschtv.tv.player.hm
  * still want to watch it. Darts and fight nights have their own panel.
  */
 @Composable
-fun TournamentPanel(m: LiveSport.Match, channels: Boolean, players: Set<String>? = null, onPick: (LiveSport.Version) -> Unit = {}) {
+fun TournamentPanel(m: LiveSport.Match, channels: Boolean, players: Set<String>? = null, /** Over a page, not over video. */ solid: Boolean = false, onPick: (LiveSport.Version) -> Unit = {}) {
     val c = rememberContainer()
     var match by remember { mutableStateOf(m) }
     LaunchedEffect(m.event.id) { while (true) { delay(60_000); match = c.sport.fresh(match) } }
@@ -77,8 +77,8 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, players: Set<String>?
     val t = e.tournament ?: return
     val now = System.currentTimeMillis()
     val session = t.sessions.firstOrNull { it.start == e.start } ?: t.session(now)
-    if (t.kind == SportKind.DARTS) return DartsPanel(match, t, session, channels, players, onPick)
-    if (t.kind == SportKind.FIGHTING) return FightPanel(match, t, session, channels, onPick)
+    if (t.kind == SportKind.DARTS) return DartsPanel(match, t, session, channels, players, solid, onPick)
+    if (t.kind == SportKind.FIGHTING) return FightPanel(match, t, session, channels, solid, onPick)
     var shown by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
@@ -88,7 +88,7 @@ fun TournamentPanel(m: LiveSport.Match, channels: Boolean, players: Set<String>?
     val versions = if (channels) match.versions else emptyList()
     LazyColumn(
         // The switch is the last line to select. From there Down reads on, and Up comes back before it moves.
-        Modifier.floatingPanel(460.dp).onPreviewKeyEvent { k ->
+        Modifier.floatingPanel(460.dp, solid).onPreviewKeyEvent { k ->
             val dir = when (k.key) { Key.DirectionDown -> 1; Key.DirectionUp -> -1; else -> return@onPreviewKeyEvent false }
             if (!onSwitch || (dir < 0 && !list.canScrollBackward)) return@onPreviewKeyEvent false
             if (k.type == KeyEventType.KeyDown) scope.launch { list.animateScrollBy(dir * 320f) }

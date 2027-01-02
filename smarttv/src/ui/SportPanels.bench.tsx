@@ -140,7 +140,9 @@ export const benches: Benches = {
     // The numbers after the place in the league, as they come in on a TV.
     const late = async (it: typeof stats) => (params.get('late') === '1' ? new Promise<typeof stats>((done) => setTimeout(() => done(it), 700)) : it)
     const replay = params.get('replay') === '1' ? () => log('replay') : null
-    return over(withSport(c, { stats: async () => late(stats), tables: async (l: League) => tablesOf(l) }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} replay={replay} />))
+    const sport = withSport(c, { stats: async () => late(stats), tables: async (l: League) => tablesOf(l) })
+    if (params.get('phone') === '1') return onPhone(sport, new LiveSport.Match(e, versions(chs, e, 1)))
+    return over(sport, right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} replay={replay} />))
   },
 
   // ?of=nba, nfl, nhl, rugby.sixnations or rugby.prem; ?before=1: it has yet to begin; ?live=1: it is on.
@@ -165,7 +167,9 @@ export const benches: Benches = {
     const e = new SportEvent('game', Sport.OTHER, league.code, league.name, start, start + 150 * 60_000, before ? EventState.PRE : live ? EventState.LIVE : EventState.DONE, live ? (league.kind === SportKind.RUGBY ? "61'" : '4:12 - 3rd') : '', home, away)
     const all = Game.read(fixture(before && league.kind === SportKind.RUGBY ? 'summary-rugby-before.json' : recorded(league)), league.kind)!
     const stats = before ? { ...all, home: { ...all.home, numbers: {}, periods: [], tables: [] }, away: { ...all.away, numbers: {}, periods: [], tables: [] }, chance: [], best: [], scores: [] } : all
-    return over(withSport(c, { game: async () => stats, fresh: async (m: LiveSport.Match) => m }), right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} />))
+    const sport = withSport(c, { game: async () => stats, fresh: async (m: LiveSport.Match) => m })
+    if (params.get('phone') === '1') return onPhone(sport, new LiveSport.Match(e, versions(chs, e, 1)))
+    return over(sport, right(<MatchPanel match={new LiveSport.Match(e, versions(chs, e, 1))} />))
   },
 
   tournament: async (params, c) => {
@@ -199,7 +203,7 @@ export const benches: Benches = {
       e = DartsParser.worlds(2027, worlds, now)!.event(now)!
     }
     const m = new LiveSport.Match(e, versions(chs, e, 2))
-    if (params.get('phone') === '1') return onPhone(withSport(c, {}), m)
+    if (params.get('phone') === '1') return onPhone(withSport(c, sport), m)
     return over(withSport(c, sport), right(<TournamentPanel m={m} channels onPick={(v) => log('watch ' + v.channel.name)} />))
   },
 

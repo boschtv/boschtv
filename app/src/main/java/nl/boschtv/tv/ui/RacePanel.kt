@@ -76,7 +76,7 @@ import nl.boschtv.tv.player.dayTime
  * drives for which team; without them it is the season's list that does.
  */
 @Composable
-fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
+fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>, solid: Boolean = false) {
     val c = rememberContainer()
     var board by remember { mutableStateOf(first) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); c.sport.race().takeIf { it.weekend.isNotEmpty() }?.let { board = it } } }
@@ -90,7 +90,7 @@ fun RacePanel(first: RaceBoard, drivers: List<CameraOn<LiveChannel>>) {
     var interval by remember { mutableStateOf(false) }
     val timed = timed(board)
     LazyColumn(
-        Modifier.floatingPanel(460.dp).focusRequester(focus).focusable()
+        Modifier.floatingPanel(460.dp, solid).focusRequester(focus).focusable()
             // Nothing to select here: Up and Down scroll, so all of it can be read, and OK switches the gaps.
             .onPreviewKeyEvent { k ->
                 if (timed && isOk(k)) {

@@ -22,7 +22,7 @@ import { substringAfterLast } from '../kit/strings'
 import { LiveBadge } from '../player/LiveActivity'
 import { dayTime } from '../player/TimelineClock'
 import { CircuitLine, DriverDot, DriverPhoto, faded, sessionLine, teamColour } from './Cameras'
-import { floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
+import { floatingPanel, floatingPanelFocus, PanelSection, solidPanel } from './components/Basics'
 import { useContainer } from './Components'
 import { SymIcon } from './Sym'
 import { plural, t } from './Texts'
@@ -35,7 +35,7 @@ const surname = (name: string): string => substringAfterLast(name, ' ')
  * weekend and both championships. Kept up to date while it is open. [drivers]: their cameras, which say who
  * drives for which team; without them it is the season's list that does.
  */
-export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn<LiveChannel>> }): JSX.Element {
+export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn<LiveChannel>>; solid?: boolean }): JSX.Element {
   const c = useContainer()
   const [board, setBoard] = useState(p.first)
   useLaunched(async (s) => {
@@ -86,7 +86,7 @@ export function RacePanel(p: { first: RaceBoard; drivers: ReadonlyArray<CameraOn
   }
   sourceLine(add, board)
   return (
-    <FocusGroup className={floatingPanel + ' ' + css.panel} focus={{ ...floatingPanelFocus, onPreviewKey }} data-testid="race-panel">
+    <FocusGroup className={floatingPanel + ' ' + css.panel + (p.solid === true ? ' ' + solidPanel : '')} focus={{ ...floatingPanelFocus, onPreviewKey }} data-testid="race-panel">
       <Focusable className={css.frame} focus={{ requester: focus }} />
       <LazyColumn
         state={list}

@@ -12,7 +12,7 @@ import { LazyColumn } from '../kit/lazy/LazyList'
 import { orNull } from '../kit/scope'
 import { dayTime, hm } from '../player/TimelineClock'
 import { CamerasPanel } from './Cameras'
-import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection } from './components/Basics'
+import { ChoiceRow, floatingPanel, floatingPanelFocus, PanelSection, solidPanel } from './components/Basics'
 import { useContainer } from './Components'
 import { languageName } from './LiveHome'
 import { PanelOver } from './Notifications'
@@ -51,9 +51,9 @@ export function WeekendPanel(p: {
   return (
     <PanelOver onDone={() => (page === 'WEEKEND' ? p.onDone() : setPage('WEEKEND'))}>
       {page === 'CAMERAS' && cameras !== null ? (
-        <CamerasPanel set={cameras} board={board} current={null} onPick={p.onCamera} onDone={p.onDone} />
+        <CamerasPanel set={cameras} board={board} current={null} onPick={p.onCamera} onDone={p.onDone} solid />
       ) : page === 'STANDINGS' && board !== null ? (
-        <RacePanel first={board} drivers={cameras?.drivers ?? []} />
+        <RacePanel first={board} drivers={cameras?.drivers ?? []} solid />
       ) : (
         <Weekend m={m} board={board} cameras={cameras} onPage={setPage} onWatch={p.onWatch} onReplay={p.onReplay} />
       )}
@@ -163,7 +163,7 @@ function Weekend(p: {
     )
   }
   return (
-    <FocusGroup className={floatingPanel + ' ' + css.panel} focus={floatingPanelFocus} data-testid="weekend-panel">
+    <FocusGroup className={floatingPanel + ' ' + solidPanel + ' ' + css.panel} focus={floatingPanelFocus} data-testid="weekend-panel">
       <LazyColumn
         count={items.length}
         itemKey={(i) => items[i].key}

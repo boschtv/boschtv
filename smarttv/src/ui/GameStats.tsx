@@ -223,7 +223,7 @@ function ChanceChart({ e, g }: { e: SportEvent; g: GameStats }): JSX.Element {
     { id: 'chance-away', from: MID, color: AWAY_BAR },
   ]
   return (
-    <div className={css.chance}>
+    <div className={css.chance} data-wide>
       <svg className={css.drawing} width={WIDE * DP} height={94 * DP}>
         <g transform={`scale(${DP})`}>
           {numbers.slice(1).map((n) => (
