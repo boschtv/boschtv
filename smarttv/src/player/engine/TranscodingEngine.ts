@@ -1,9 +1,10 @@
 /**
  * The desktop app's engine: MseEngine, plus films whose sound Chromium cannot play (Dolby AC-3 and E-AC-3, DTS,
- * TrueHD) or that hold more than one sound track. Those play through the app's own ffmpeg
+ * TrueHD), that hold more than one sound track, or that have subtitles of their own. Those play through the app's own ffmpeg
  * (platforms/desktop/transcode.js): the picture as it is, the chosen sound track as AAC, as fragmented MP4 that
  * is fed to the element through Media Source Extensions (as hls.js does). Chromium plays only a file's first
- * sound track and cannot switch, so this is also how the viewer's language is chosen, as on Google TV.
+ * sound track and cannot switch, so this is also how the viewer's language is chosen, as on Google TV. Nor does it
+ * read a file's subtitles: the same ffmpeg sends those as text along with the picture, and the page draws them.
  *
  * The element's time is the film's: a seek inside what is loaded is the element's own, exact as Media3's; one
  * outside it, or another sound track, starts the stream again from there.
@@ -13,7 +14,8 @@
  */
 import { MseEngine } from './MseEngine'
 import type { Html5Options } from './Html5Engine'
-import { containerOf, language, sdhLabel, track, type Capabilities, type MediaItem, type PlayerError, type TrackType, type Tracks } from './Engine'
+import { assTop, cleanCueText } from './Cues'
+import { containerOf, forcedLabel, language, sdhLabel, track, type Capabilities, type Cue, type MediaItem, type PlayerError, type TrackType, type Tracks } from './Engine'
 
 export interface ProbedAudio {
   language: string | null
@@ -23,22 +25,48 @@ export interface ProbedAudio {
   isDefault: boolean
 }
 
+export interface ProbedText {
+  language: string | null
+  codec: string
+  title: string | null
+  forced: boolean
+  hearingImpaired: boolean
+  /** False: pictures (PGS, VobSub), which are not drawn here. */
+  text: boolean
+}
+
 /** What a file holds, as ffmpeg reads it. */
 export interface Probe {
   durationMs: number
+  /** The whole file's weight, kbit/s; 0 when unknown. */
+  kbps?: number
   /** "h264", "hevc", "av1"; null for sound only. */
   video: string | null
   /** "High", "Main 10". */
   videoProfile?: string | null
   audio: ProbedAudio[]
+  subtitles?: ProbedText[]
+}
+
+/** One line of a file's subtitles; [track]: its place in [Probe.subtitles], times in ms of the film. */
+export interface TextLine {
+  track: number
+  start: number
+  end: number
+  text: string
 }
 
 /** The service that makes a file's sound playable: in the desktop app, its main process (platform/desktop.ts). */
 export interface Transcoder {
   /** What the file at [url] holds; null when that could not be told (it plays as it is then). */
   probe(url: string): Promise<Probe | null>
-  /** The address of the file from [startMs] on, with sound track [audio] as AAC; [live]: a channel, as MPEG-TS. */
-  streamUrl(o: { url: string; startMs: number; audio: number; id: string; hevc: boolean; live?: boolean }): string
+  /**
+   * The address of the file from [startMs] on, with sound track [audio] as AAC; [live]: a channel, as MPEG-TS.
+   * [text]: the subtitles whose lines [textUrl] gives.
+   */
+  streamUrl(o: { url: string; startMs: number; audio: number; id: string; hevc: boolean; live?: boolean; text?: readonly number[] }): string
+  /** Where the subtitle lines of stream [id] come in, a [TextLine] as JSON on each line. */
+  textUrl(id: string): string
   /** Where stream [id]'s picture starts in the film (a keyframe up to a few seconds before its start), in ms. */
   startOf(id: string): Promise<number | null>
 }
@@ -50,8 +78,20 @@ export interface TranscodingOptions extends Html5Options {
 /** Sound Chromium plays itself (measured on Electron 45). */
 const PLAYABLE = ['aac', 'mp3', 'opus', 'flac', 'vorbis']
 
-/** A file that plays through the transcoder: sound Chromium cannot play, or more than one track to choose from. */
+/** The places of the subtitles that are text, which the transcoder passes on. */
+export function textTracks(p: Probe): number[] {
+  const out: number[] = []
+  p.subtitles?.forEach((s, i) => s.text && out.push(i))
+  return out
+}
+
+/**
+ * A file that plays through the transcoder: sound Chromium cannot play, more than one track to choose from, or
+ * subtitles of its own.
+ */
 export function needsTranscoder(p: Probe): boolean {
+  // Only a picture the stream can carry (mimeOf): any other plays as it is, without its subtitles.
+  if (p.audio.length > 0 && textTracks(p).length > 0 && (p.video === null || ['h264', 'hevc', 'av1'].indexOf(p.video) >= 0)) return true
   return p.audio.length > 1 || p.audio.some((a) => PLAYABLE.indexOf(a.codec) < 0)
 }
 
@@ -77,6 +117,40 @@ export function mimeOf(p: Probe): string {
   const picture = p.video === 'hevc' ? (tenBit ? 'hvc1.2.4.L153.B0' : 'hvc1.1.6.L153.B0') : p.video === 'av1' ? (tenBit ? 'av01.0.13M.10' : 'av01.0.13M.08') : 'avc1.640033'
   return `video/mp4; codecs="${picture},${sound}"`
 }
+
+/**
+ * The lines of a file's subtitles that came in so far, by track. A stream opened again from an earlier point sends
+ * lines once more: those are not kept twice.
+ */
+export class TextLines {
+  private readonly tracks = new Map<number, TextLine[]>()
+
+  add(l: TextLine): void {
+    let list = this.tracks.get(l.track)
+    if (!list) this.tracks.set(l.track, (list = []))
+    // In order of start; nearly always at the end.
+    let i = list.length
+    while (i > 0 && list[i - 1]!.start > l.start) i--
+    // The same line once more, give or take the rounding of another start.
+    const same = (x: TextLine | undefined) => x !== undefined && x.text === l.text && Math.abs(x.start - l.start) < 50
+    for (let j = i - 1; j >= 0 && l.start - list[j]!.start < 50; j--) if (same(list[j])) return
+    for (let j = i; j < list.length && list[j]!.start - l.start < 50; j++) if (same(list[j])) return
+    list.splice(i, 0, l)
+  }
+
+  /** What [track] shows at [positionMs]. */
+  at(track: number, positionMs: number): Cue[] {
+    const out: Cue[] = []
+    for (const l of this.tracks.get(track) ?? []) {
+      if (l.start > positionMs) break
+      if (positionMs < l.end) out.push({ text: cleanCueText(l.text).replace(/\{\\[^}]*\}/g, ''), top: assTop(l.text) })
+    }
+    return out
+  }
+}
+
+/** How often the subtitle on screen is looked up, ms. */
+const TEXT_MS = 100
 
 /** Loaded ahead before the stream is read no further (the transcoder, and the provider's connection, wait then). */
 const AHEAD_S = 60
@@ -217,6 +291,11 @@ export class TranscodingEngine extends MseEngine {
   private appended = 0
   /** The live stream plays through the transcoder: Chromium refused its sound. */
   private liveSound = false
+  /** The file's own subtitles: what came in, which track shows, and the connection they come over. */
+  private lines = new TextLines()
+  private textAt: number | null = null
+  private textFeed: AbortController | null = null
+  private textTimer: ReturnType<typeof setInterval> | null = null
 
   constructor(options: TranscodingOptions = {}, video?: HTMLVideoElement) {
     super(options, video)
@@ -225,8 +304,8 @@ export class TranscodingEngine extends MseEngine {
 
   protected makeCapabilities(options: TranscodingOptions): Capabilities {
     const c = super.makeCapabilities(options)
-    // A file with more than one sound track plays through the transcoder, where every track can be chosen.
-    return options.transcoder ? { ...c, audioSwitch: ['hls', 'mp4', 'mkv', 'other'] } : c
+    // A file with more than one sound track, or with subtitles, plays through the transcoder, where every one can be chosen.
+    return options.transcoder ? { ...c, audioSwitch: ['hls', 'mp4', 'mkv', 'other'], embeddedText: ['hls', 'mp4', 'mkv', 'other'] } : c
   }
 
   prepare(): void {
@@ -237,6 +316,9 @@ export class TranscodingEngine extends MseEngine {
     this.deciding = false
     this.appended = 0
     this.liveSound = false
+    this.lines = new TextLines()
+    this.textAt = null
+    this.fromFile = {}
     super.prepare()
   }
 
@@ -260,6 +342,7 @@ export class TranscodingEngine extends MseEngine {
       .then((p) => {
         if (generation !== this.generation || !this.prepared) return
         this.deciding = false
+        if (p) this.fromFile = { ...(p.video ? { codec: p.video } : null), ...(p.kbps ? { fileBitrate: p.kbps * 1000 } : null) }
         if (!p || !needsTranscoder(p) || !MediaSource.isTypeSupported(mimeOf(p))) return super.load(item, generation)
         this.probed = p
         this.audio = defaultAudio(p)
@@ -276,6 +359,8 @@ export class TranscodingEngine extends MseEngine {
     const address = URL.createObjectURL(source)
     this.source = source
     this.startMs = at
+    // After a retry the chosen subtitles go on.
+    if (this.textAt !== null) this.showText()
     source.addEventListener(
       'sourceopen',
       () => {
@@ -311,7 +396,8 @@ export class TranscodingEngine extends MseEngine {
     this.feed = feed
     this.startMs = at
     const id = 'tx' + ++streams + '-' + Date.now().toString(36)
-    const url = transcoder.streamUrl({ url: item.uri, startMs: at, audio: this.audio, id, hevc: p.video === 'hevc' })
+    const url = transcoder.streamUrl({ url: item.uri, startMs: at, audio: this.audio, id, hevc: p.video === 'hevc', text: textTracks(p) })
+    this.readText(textTracks(p).length > 0 ? transcoder.textUrl(id) : null)
     // The stream's times start at 0 at its first picture: moved to where that picture is in the film.
     const offset = at > 0 ? transcoder.startOf(id).then((ms) => (ms ?? at) / 1000) : Promise.resolve(0)
     const gen = this.generation
@@ -335,6 +421,47 @@ export class TranscodingEngine extends MseEngine {
     })()
   }
 
+  /** Takes in the lines at [url] as they come, in place of the stream's before; null: only stops that. */
+  private readText(url: string | null): void {
+    this.textFeed?.abort()
+    this.textFeed = null
+    if (url === null) return
+    const feed = new AbortController()
+    this.textFeed = feed
+    const lines = this.lines
+    void (async () => {
+      try {
+        const res = await fetch(url, { signal: feed.signal })
+        if (!res.ok || !res.body) return
+        const reader = res.body.getReader()
+        const decoder = new TextDecoder()
+        let rest = ''
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done || feed.signal.aborted) return
+          const parts = (rest + decoder.decode(value, { stream: true })).split('\n')
+          rest = parts.pop() ?? ''
+          for (const part of parts) if (part) lines.add(JSON.parse(part) as TextLine)
+        }
+      } catch (_ignored) {
+        // Stopped, or cut off: the film plays on, and a next stream brings its own lines.
+      }
+    })()
+  }
+
+  /** Keeps [cues] at what the chosen track shows now. */
+  private showText(): void {
+    if (this.textTimer !== null) clearInterval(this.textTimer)
+    this.textTimer = null
+    const draw = () => {
+      const now = this.textAt === null || !this.prepared ? [] : this.lines.at(this.textAt, this.currentPosition)
+      const old = this.f.cues.value
+      if (now.length !== old.length || now.some((c, i) => c.text !== old[i]!.text || c.top !== old[i]!.top)) this.f.cues.value = now
+    }
+    draw()
+    if (this.textAt !== null) this.textTimer = setInterval(draw, TEXT_MS)
+  }
+
   protected failWith(e: PlayerError, retry = true): void {
     const item = this.item
     if (item && item.live && this.transcoder && !this.liveSound && this.prepared && soundRefused(e)) {
@@ -355,6 +482,9 @@ export class TranscodingEngine extends MseEngine {
     if (this.probed && this.video.readyState >= 1) this.startMs = this.currentPosition
     this.feed?.stop()
     this.feed = null
+    this.readText(null)
+    if (this.textTimer !== null) clearInterval(this.textTimer)
+    this.textTimer = null
     this.buffer = null
     this.source = null
     super.unload()
@@ -393,7 +523,18 @@ export class TranscodingEngine extends MseEngine {
     const audio = p.audio.map((a, i) =>
       track('audio', 'tx:' + i, { language: language(a.language), label: a.title, codec: a.codec, channels: a.channels, selected: i === this.audio, hearingImpaired: sdhLabel(a.title) }),
     )
-    return { ...base, audio }
+    const text = (p.subtitles ?? []).map((s, i) =>
+      track('text', 'tx:' + i, {
+        language: language(s.language),
+        label: s.title,
+        codec: s.codec,
+        selected: i === this.textAt,
+        supported: s.text,
+        forced: s.forced || forcedLabel(s.title),
+        hearingImpaired: s.hearingImpaired || sdhLabel(s.title),
+      }),
+    )
+    return { ...base, audio, text }
   }
 
   selectTrack(type: TrackType, id: string | null): void {
@@ -409,6 +550,13 @@ export class TranscodingEngine extends MseEngine {
         this.stream(at)
         super.seekTo(at)
       }
+      return
+    }
+    if (p && type === 'text') {
+      const n = id !== null && id.indexOf('tx:') === 0 ? Number(id.slice(3)) : null
+      this.textAt = n !== null && p.subtitles?.[n]?.text ? n : null
+      this.showText()
+      this.refreshTracks()
       return
     }
     super.selectTrack(type, id)

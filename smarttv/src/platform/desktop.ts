@@ -45,7 +45,10 @@ export const transcoder: Transcoder = {
     return p && Array.isArray(p.audio) ? p : null
   },
   streamUrl(o) {
-    return TRANSCODE + 'stream?url=' + encodeURIComponent(o.url) + '&start=' + Math.round(o.startMs) + '&audio=' + o.audio + '&id=' + encodeURIComponent(o.id) + (o.hevc ? '&hevc=1' : '') + (o.live ? '&live=1' : '')
+    return TRANSCODE + 'stream?url=' + encodeURIComponent(o.url) + '&start=' + Math.round(o.startMs) + '&audio=' + o.audio + '&id=' + encodeURIComponent(o.id) + (o.hevc ? '&hevc=1' : '') + (o.live ? '&live=1' : '') + (o.text && o.text.length > 0 ? '&text=' + o.text.join(',') : '')
+  },
+  textUrl(id) {
+    return TRANSCODE + 'text?id=' + encodeURIComponent(id)
   },
   async startOf(id) {
     const s = await askJson<{ startMs?: number }>(TRANSCODE + 'start?id=' + encodeURIComponent(id))
@@ -63,8 +66,8 @@ const aroundBlocked = directFirst({
 
 /**
  * The desktop app (Mac, Windows, Linux): this build inside Electron, whose Chromium is a desktop browser, so
- * it plays the way the browser build does (MseEngine), and films with Dolby or DTS sound, or more than one
- * sound track, through the main process's ffmpeg (TranscodingEngine). The keyboard is the remote (DESKTOP_KEYS); the mouse
+ * it plays the way the browser build does (MseEngine), and films with Dolby or DTS sound, more than one sound
+ * track or subtitles of their own, through the main process's ffmpeg (TranscodingEngine). The keyboard is the remote (DESKTOP_KEYS); the mouse
  * and trackpad work as on LG's pointer remote (kit/focus).
  */
 export const desktop: Platform = {

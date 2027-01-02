@@ -63,12 +63,17 @@ describe('transcode', () => {
     '  Stream #0:2(dut): Audio: ac3, 48000 Hz, stereo, fltp, 192 kb/s',
     '  Stream #0:3(und): Audio: dts (DTS-HD MA), 48000 Hz, 7.1, s32p (24 bit)',
     '  Stream #0:4(eng): Subtitle: subrip',
+    '  Stream #0:6(dut): Subtitle: ass (default) (forced)',
+    '    Metadata:',
+    '      title           : Alleen vertaalde borden',
+    '  Stream #0:7(eng): Subtitle: hdmv_pgs_subtitle (hearing impaired)',
     '  Stream #0:5: Video: mjpeg (Baseline), yuvj420p, 600x900, 90k tbr (attached pic)',
   ].join('\n')
 
-  it('reads the length, the picture and every sound track with its language, channels and title', () => {
+  it('reads the length, the weight, the picture, and every sound track and subtitle with its language and title', () => {
     expect(transcode.parseProbe(probe)).toEqual({
       durationMs: 6727480,
+      kbps: 9311,
       video: 'hevc',
       videoProfile: 'Main 10',
       audio: [
@@ -76,8 +81,13 @@ describe('transcode', () => {
         { language: 'dut', codec: 'ac3', channels: 2, title: null, isDefault: false },
         { language: null, codec: 'dts', channels: 8, title: null, isDefault: false },
       ],
+      subtitles: [
+        { language: 'eng', codec: 'subrip', title: null, forced: false, hearingImpaired: false, text: true },
+        { language: 'dut', codec: 'ass', title: 'Alleen vertaalde borden', forced: true, hearingImpaired: false, text: true },
+        { language: 'eng', codec: 'hdmv_pgs_subtitle', title: null, forced: false, hearingImpaired: true, text: false },
+      ],
     })
-    expect(transcode.parseProbe('http://x: Connection refused')).toEqual({ durationMs: 0, video: null, videoProfile: null, audio: [] })
+    expect(transcode.parseProbe('http://x: Connection refused')).toEqual({ durationMs: 0, kbps: 0, video: null, videoProfile: null, audio: [], subtitles: [] })
   })
 
   it('reads where the first picture lies before the asked start', () => {
@@ -100,5 +110,24 @@ describe('transcode', () => {
     expect(fromStart).not.toContain('-ss')
     expect(fromStart).not.toContain('framecrc')
     expect(fromStart).not.toContain('hvc1')
+  })
+
+  it("writes the file's subtitles each to a pipe of its own, in the film's time", () => {
+    const s = transcode.streamArgs({ url: 'http://p/f.mkv', startMs: 33000, audio: 0, live: false, hevc: false, text: [0, 2] }).join(' ')
+    expect(s).toContain('-map 0:s:0 -c:s srt -output_ts_offset 33.000 -flush_packets 1 -f srt pipe:3')
+    expect(s).toContain('-map 0:s:2 -c:s srt -output_ts_offset 33.000 -flush_packets 1 -f srt pipe:4')
+  })
+
+  it('reads subtitles as they come, in pieces of any size', () => {
+    const srt = '1\n00:00:02,006 --> 00:00:05,006\n<i>One</i>\nand two\n\n2\r\n01:00:07,000 --> 01:00:10,500\r\n{\\an8}Top\r\n\r\n3\n01:00:11,000 --> 01:00:12,000\nnot closed yet\n'
+    for (const size of [1, 7, 1000]) {
+      const lines = []
+      const read = transcode.srtReader((l) => lines.push(l))
+      for (let i = 0; i < srt.length; i += size) read(srt.slice(i, i + size))
+      expect(lines).toEqual([
+        { start: 2006, end: 5006, text: '<i>One</i>\nand two' },
+        { start: 3607000, end: 3610500, text: '{\\an8}Top' },
+      ])
+    }
   })
 })

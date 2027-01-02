@@ -221,7 +221,7 @@ export class LiveScreenUi {
   readonly unknownKey = new MutableStateFlow<string | null>(null)
   /** The match, race or tournament on the channel being watched: the settings offer its other channels. */
   readonly event = new MutableStateFlow<LiveSport.Match | null>(null)
-  /** The soccer match on the channel being watched (once it has started): its stats are a button in the bar. */
+  /** The match on the channel being watched, also before kick-off (its line-ups come in then): its stats are a button in the bar. */
   readonly match = new MutableStateFlow<LiveSport.Match | null>(null)
   /** The cameras of the race on the channel being watched (drivers, track map): a button in the bar. */
   readonly cameras = new MutableStateFlow<CameraSet<LiveChannel> | null>(null)
@@ -255,6 +255,9 @@ export function programmeOf(a: Airing): ProgrammeEntity {
 const passOn: ReadonlySet<Key> = new Set([Key.SEARCH, Key.EXIT])
 
 /** Whether OK is held long enough to be a long press: Android's second repeat, or the kit's long press. */
+/** [m] once it has begun. */
+const begun = (m: LiveSport.Match | null): LiveSport.Match | null => (m !== null && m.event.state !== EventState.PRE ? m : null)
+
 const OK_LONG_MS = LONG_PRESS_MS + 100
 
 /**
@@ -373,7 +376,7 @@ export class LiveActivity extends Activity<LiveIntent> {
     const q = ui.queue.value
     const l = q?.moments ?? []
     const list = l.some((it) => it.key === mm.key) ? l.filter((it) => it.key !== mm.key) : l.concat([mm])
-    const match = ui.match.value
+    const match = begun(ui.match.value)
     const now = s.programmes.value[0]
     ui.queue.value =
       list.length === 0
@@ -1189,8 +1192,8 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
         a.camerasSaid = true
         a.note(new LiveNote(t('cameras'), t('cameras_note'), () => a.open(LivePanel.CAMERAS)))
       }
-      ui.match.value = m !== null && LiveSport.hasStats(m.event) && m.event.state !== EventState.PRE ? m : null
-      c.alerts.watching(s.replay.value === null ? ui.match.value?.event ?? null : null, s.current.value)
+      ui.match.value = m !== null && LiveSport.hasStats(m.event) ? m : null
+      c.alerts.watching(s.replay.value === null ? begun(ui.match.value)?.event ?? null : null, s.current.value)
       if (ui.cameras.value === null && racing === null) ui.race.value = null
       else {
         // The last answer stays when the scoreboard doesn't give one now.
@@ -1288,7 +1291,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
     for (;;) {
       const q = ui.queue.value
       if (q === null) break
-      const e = ui.match.value?.event ?? null
+      const e = begun(ui.match.value)?.event ?? null
       const due = q.halfTime ? e === null || (q.fullTime ? e.state === EventState.DONE : e.atBreak) : Date.now() >= q.until
       if (due && !q.offered) {
         ui.queue.value = q.copy({ offered: true })
@@ -1307,7 +1310,7 @@ function LiveScreen(p: { a: LiveActivity }): JSX.Element {
   }, [queue?.moments, match?.event.clock])
 
   const right = RIGHT_PANELS.indexOf(panel) >= 0
-  const breakLabel = match?.event.secondHalf === true ? t('at_full_time') : match?.event.sport === Sport.SOCCER ? t('at_half_time') : t('at_show_end')
+  const breakLabel = begun(match)?.event.secondHalf === true ? t('at_full_time') : begun(match)?.event.sport === Sport.SOCCER ? t('at_half_time') : t('at_show_end')
 
   return (
     <div

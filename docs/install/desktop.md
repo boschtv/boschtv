@@ -88,6 +88,9 @@ Films and channels with Dolby or DTS sound play too: the app turns that sound in
 speakers or headphones. For that it carries ffmpeg (a free program for video and sound, under the GPL). Its
 licence is inside the app, as `ffmpeg.LICENSE`.
 
+Subtitles inside a film's file show too, when they are text. Subtitles that are pictures, as on some Blu-ray copies,
+do not: use "Search online" in the player for those.
+
 ## Update
 
 The app does not update itself yet. To get a new version, download the file again and install it the same

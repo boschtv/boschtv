@@ -494,6 +494,7 @@
     <string name="stat_fouls">Fouls</string>
     <string name="stat_yellow">Yellow cards</string>
     <string name="no_stats_yet">No numbers yet: they come in once the match is under way.</string>
+    <string name="line_ups_later">Line-ups usually come in about an hour before kick-off, the numbers once the match is under way.</string>
     <string name="stats_source">Updated every minute · ESPN</string>
     <string name="shows_tonight">Shows tonight</string>
     <string name="entertainment_on_tv">Talk shows &amp; entertainment</string>

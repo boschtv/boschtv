@@ -29,6 +29,7 @@ import {
   type Track,
   type TrackType,
   type Tracks,
+  type VideoFormat,
 } from './Engine'
 
 export interface Html5Options {
@@ -856,17 +857,20 @@ export class Html5Engine implements Engine {
     }
   }
 
+  /** TranscodingEngine: what was read from the file before it opened; told along with the picture's size. */
+  protected fromFile: Partial<VideoFormat> = {}
+
   protected readFormat(): void {
     const v = this.video
     if (v.videoWidth <= 0) return
     const old = this.f.videoFormat.value
     if (old && old.width === v.videoWidth && old.height === v.videoHeight) return
-    this.f.videoFormat.value = { width: v.videoWidth, height: v.videoHeight, frameRate: old?.frameRate ?? 0, codec: old?.codec ?? null, bitrate: old?.bitrate ?? 0 }
+    this.f.videoFormat.value = { width: v.videoWidth, height: v.videoHeight, frameRate: old?.frameRate ?? 0, codec: old?.codec ?? null, bitrate: old?.bitrate ?? 0, ...this.fromFile }
   }
 
   /** MseEngine: what hls.js or mpegts.js read from the stream itself. */
-  protected mergeFormat(part: Partial<{ width: number; height: number; frameRate: number; codec: string | null; bitrate: number }>): void {
-    const old = this.f.videoFormat.value ?? { width: 0, height: 0, frameRate: 0, codec: null, bitrate: 0 }
+  protected mergeFormat(part: Partial<VideoFormat>): void {
+    const old: VideoFormat = this.f.videoFormat.value ?? { width: 0, height: 0, frameRate: 0, codec: null, bitrate: 0 }
     const next = { ...old }
     for (const k of Object.keys(part) as Array<keyof typeof part>) {
       const val = part[k]
