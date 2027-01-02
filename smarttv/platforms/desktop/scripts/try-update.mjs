@@ -140,9 +140,9 @@ async function inPage(expression) {
       const { id, result } = JSON.parse(m.data)
       if (id === 1) ok(result.exceptionDetails ? { thrown: result.exceptionDetails.exception?.description } : result.result.value)
     }
-    // The app ends when the update worked, and its socket with it.
-    socket.onclose = () => ok('closed')
-    socket.onerror = no
+    // The app ends when the update worked, and its socket with it: on Windows that is an error, not a close.
+    // Whether it really worked is checked afterwards, by what is installed and running.
+    socket.onclose = socket.onerror = () => ok('closed')
     socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
   })
 }
@@ -163,10 +163,17 @@ let failed = null
 try {
   rmSync(kept, { recursive: true, force: true })
   how.start(old)
-  console.log('found: ' + JSON.stringify(await inPage('boschtvDesktop.update.check()')))
+  // The page can be listed a moment before it has loaded.
+  await until('the page to load', 60, async () => (await inPage("typeof boschtvDesktop === 'object' && document.readyState === 'complete'")) === true)
+  const found = await inPage('boschtvDesktop.update.check()')
+  console.log('found: ' + JSON.stringify(found))
+  if (found?.version !== NEW) throw new Error('the old version did not find the new one')
   if (how.version() !== OLD) throw new Error('the old version is not what was installed')
   const began = Date.now()
-  console.log('install: ' + JSON.stringify(await inPage('boschtvDesktop.update.install(() => {})')))
+  const answer = await inPage('boschtvDesktop.update.install(() => {})')
+  console.log('install: ' + JSON.stringify(answer))
+  // 'closed' or null: the app is ending. Anything else is what went wrong.
+  if (answer !== 'closed' && answer != null) throw new Error('the app did not install it')
   await until('the new version in place', 120, () => {
     try {
       return how.version() === NEW
@@ -182,13 +189,15 @@ try {
 } catch (e) {
   failed = e
 }
+if (failed) console.error(failed)
 how.stop()
 server.close()
 await sleep(2000)
-rmSync(kept, { recursive: true, force: true })
-rmSync(tmp, { recursive: true, force: true })
-if (failed) {
-  console.error(failed)
-  process.exit(1)
+for (const dir of [kept, tmp]) {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 1000 })
+  } catch (e) {
+    console.error('left behind: ' + dir + ' (' + e.code + ')')
+  }
 }
-process.exit(0)
+process.exit(failed ? 1 : 0)
