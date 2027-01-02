@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -121,10 +122,14 @@ fun SearchScreen(nav: Nav, focus: FocusRequester, service: Service? = null, kids
     val hits = if (service == null) rememberLiveHits(w.text) else null
     val live = hits.takeIf { w.typed && w.parts.isEmpty() }
     var text by remember { mutableStateOf(w.text) }
-    LaunchedEffect(w) {
+    val renamed by c.catalog.renamed.collectAsState()
+    LaunchedEffect(w, renamed) {
         if (!w.asked) { found = null; text = w.text; return@LaunchedEffect }
         if (w.text != text) { text = w.text; delay(180) }
         found = runCatching { look(c.catalog, w) }.getOrNull() ?: return@LaunchedEffect
+        // Not for what is found on the way to the word that is being typed.
+        delay(600)
+        if (w.typed) runCatching { c.catalog.settleNames(found!!.cards) }
     }
     // A genre chosen on the page itself is gone with the page: the remote goes to the first title of it.
     var toFirst by remember { mutableStateOf(false) }

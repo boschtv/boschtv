@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.room.withTransaction
 import androidx.sqlite.db.SimpleSQLiteQuery
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import nl.boschtv.tv.core.EpisodeCopy
 import kotlinx.coroutines.sync.withLock
@@ -125,7 +126,11 @@ data class TitleQuery(
         if (years.isNotEmpty()) { w += years.joinToString(" OR ", "(", ")") { "year BETWEEN ? AND ?" }; for (y in years) { args += y.from; args += y.to } }
         if (minRating > 0) { w += "rating >= ?"; args += minRating }
         if (sort == Sort.TOP) w += "topRank > 0"
-        text?.let { w += "search LIKE ?"; args += "%$it%" }
+        // A series TMDB has another name for than the provider is found by that too ([Trends.namesAt]).
+        text?.let {
+            w += "(search LIKE ? OR `key` IN (SELECT substr(listId, 7) FROM trending WHERE listId >= 'named:' AND listId < 'named;' AND titleKey LIKE ?))"
+            args += "%$it%"; args += "%$it%"
+        }
         name?.let { w += "name GLOB ?"; args += it }
         return if (w.isEmpty()) "" else " WHERE " + w.joinToString(" AND ")
     }
@@ -215,6 +220,14 @@ class Catalog(
 ) {
     /** Fills in what the provider left out of an episode list (name, picture, description); set by the app when it can. */
     var completeEpisodes: (suspend (List<EpisodeEntity>) -> List<EpisodeEntity>)? = null
+    /** What a series is really called, judged by the titles of its episodes ([SeriesName]); set by the app when it can. */
+    var realName: (suspend (TitleEntity, List<String>) -> SeriesName.Real?)? = null
+    /** TMDB's names for series it knows by another one than the provider, by key; set by the app when it can. */
+    var otherNames: (suspend (List<String>) -> Map<String, List<String>>)? = null
+    /** Told when a series goes by its real name from now on ([realName]). */
+    var onRenamed: ((key: String) -> Unit)? = null
+    /** Goes up when a series has its real name and what belongs to it: results on screen are looked up again. */
+    val renamed = MutableStateFlow(0)
     /** Told when the list of a series was read again and has episodes it did not have, whoever asked for it. */
     var newEpisodes: ((key: String, added: List<EpisodeEntity>) -> Unit)? = null
 
@@ -234,7 +247,35 @@ class Catalog(
 
     /** What the search page shows for [w]. */
     suspend fun find(w: Wanted, limit: Int = 60, offset: Int = 0): List<Card> =
-        if (w.named) named(w).drop(offset).take(limit) else cards(w.query(limit, offset))
+        if (w.named) named(w).drop(offset).take(limit) else withOtherNames(cards(w.query(limit, offset)), w.text)
+
+    /** A series found by TMDB's name for it shows that one, with the provider's behind it: "Money Heist (Haus des Geldes)". */
+    private suspend fun withOtherNames(found: List<Card>, text: String): List<Card> {
+        val typed = Titles.fold(text)
+        val odd = found.filter { it.kind != KIND_MOVIE && typed.isNotEmpty() && typed !in Titles.fold(it.title) }
+        val names = (if (odd.isEmpty()) null else otherNames?.invoke(odd.map { it.key })) ?: return found
+        return found.map { c ->
+            val n = if (c in odd) names[c.key]?.firstOrNull { typed in Titles.fold(it) } else null
+            if (n == null) c else c.copy(title = "$n (${c.title})")
+        }
+    }
+
+    private val settled = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /**
+     * Reads the episodes of the series among [found] that TMDB has another name for, as those tell which name is
+     * right ([realName]): without opening them first. The first few, and each once per session.
+     */
+    suspend fun settleNames(found: List<Card>) {
+        val series = found.filter { it.kind != KIND_MOVIE && it.key !in settled }.take(20)
+        val names = (if (series.isEmpty()) null else otherNames?.invoke(series.map { it.key })) ?: return
+        for (c in series.filter { !names[it.key].isNullOrEmpty() }.take(3)) {
+            detail(c.key)
+            // Only now: typing on stops it halfway.
+            settled += c.key
+        }
+    }
+
     suspend fun total(w: Wanted): Int = if (w.named) named(w).size else count(w.query())
 
     private suspend fun named(w: Wanted): List<Card> {
@@ -426,6 +467,7 @@ class Catalog(
         val src = prefs.source()
         val root = client.obj(src, "get_series_info", "series_id" to t.sourceId.toString()) ?: return
         val out = ArrayList<EpisodeEntity>()
+        val written = ArrayList<String>()
         var sample: FileInfo? = null
         // The seasons' own air dates, for episodes that have none: [{"season_number": 5, "air_date": "2001-06-20"}].
         val seasonYears = (root.map["seasons"] as? List<*>).orEmpty().mapNotNull { raw ->
@@ -440,6 +482,7 @@ class Catalog(
                 val number = e.int("episode_num") ?: (out.size + 1)
                 val info = e.obj("info")
                 if (sample == null) sample = FileInfo.of(info)?.takeIf { it.resolution != null }
+                written += e.str("title").orEmpty()
                 out += EpisodeEntity(
                     id = id, titleKey = t.key, season = e.int("season") ?: seasonHint, number = number,
                     name = Titles.episode(e.str("title"), number) { Texts.get(R.string.episode_n, it) }, container = e.str("container_extension"),
@@ -456,6 +499,7 @@ class Catalog(
             is List<*> -> eps.forEachIndexed { i, v -> add(i + 1, v) }
         }
         if (allVersions(t).size > 1) sample(t.sourceId, sample)
+        val real = realName?.let { ask -> runCatching { ask(t, written) }.getOrNull() }
         val complete = completeEpisodes?.let { fill -> runCatching { fill(out) }.getOrNull() } ?: out
         val had = dao.episodes(t.key).map { it.season to it.number }.toSet()
         val added = complete.filter { (it.season to it.number) !in had }
@@ -465,7 +509,10 @@ class Catalog(
                 if (complete.isNotEmpty()) { dao.deleteEpisodes(t.key); dao.insertEpisodes(complete); refreshWhatsNew() }
                 val info = root.obj("info")
                 if (info != null) saveInfo(t.key, info, 0L) else dao.touchDetail(t.key, System.currentTimeMillis())
+                // That page is about the series whose name it was listed by.
+                if (real != null) dao.realName(t.key, real.name, Titles.fold(real.name), real.year, FOR_CHILDREN)
             }
+            if (real != null && real.name != t.name) onRenamed?.invoke(t.key)
             if (added.isNotEmpty()) newEpisodes?.invoke(t.key, added)
         }
     }

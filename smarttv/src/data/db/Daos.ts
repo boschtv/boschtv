@@ -8,7 +8,7 @@
  * in the order it stored them. These queries answer in the order the rows were first inserted, which is the same
  * thing for the rows the app stores, and take the channel that comes first in the list for a GROUP BY.
  */
-import { compareBy, compareByDescending, sortedWith, thenByDescending, type Comparator } from '../../kit/collections'
+import { chunked, compareBy, compareByDescending, sortedWith, thenByDescending, type Comparator } from '../../kit/collections'
 import { TimeSlicer, orNull } from '../../kit/scope'
 import { bitAnd, bitAndNot, bitOr, bitsOverlap } from './Bits'
 import type { AppDatabase } from './AppDatabase'
@@ -178,6 +178,32 @@ export class CatalogDao {
     }))
   }
 
+  /* UPDATE titles SET name = :name, search = :search, year = :year, pPlot = NULL, dPlot = NULL, actors = NULL, director = NULL, trailer = NULL,
+   *   pGenres = pGenres & :keep, dGenres = 0, genres = (pGenres & :keep) | tGenres,
+   *   tmdbAt = CASE WHEN lPlot IS NULL OR tBackdrop IS NULL THEN 0 ELSE tmdbAt END WHERE `key` = :key */
+  /**
+   * The series goes by [name] from now on: its own, where the provider lists it under another one's (SeriesName).
+   * What the provider says about it is about that other one. [keep]: the genres that stay, as they come from the
+   * folder it is in. TMDB is asked for a description it has no more.
+   */
+  async realName(key: string, name: string, search: string, year: number | null, keep: number): Promise<void> {
+    await this.updateText(key, (t) => ({
+      name, search, year, pPlot: null, dPlot: null, actors: null, director: null, trailer: null,
+      pGenres: bitAnd(t.pGenres, keep), dGenres: 0, genres: bitOr(bitAnd(t.pGenres, keep), t.tGenres),
+      tmdbAt: t.lPlot === null || t.tBackdrop === null ? 0 : t.tmdbAt,
+    }))
+  }
+
+  /* UPDATE titles SET tmdbAt = 0 WHERE `key` LIKE 's:t%' AND tmdbAt > 0 AND tBackdrop IS NULL AND lPlot IS NULL AND COALESCE(tCard, '') = '' */
+  /** Series TMDB's answer was refused for, or that it had nothing for: asked again. */
+  async askRefusedSeriesAgain(): Promise<void> {
+    const asked = this.titlesTable.values().filter((t) => t.key.startsWith('s:t') && t.tmdbAt > 0).map((t) => t.key)
+    for (const part of chunked(asked, 400)) {
+      const refused = (await this.titles(part)).filter((t) => t.tBackdrop === null && t.lPlot === null && !t.tCard).map((t) => t.key)
+      await this.askTmdbAgain(refused)
+    }
+  }
+
   // SELECT `key`, coreHash FROM titles
   /** What is stored, by fingerprint: what a catalog update compares against. */
   async hashes(): Promise<KeyHash[]> {
@@ -307,7 +333,7 @@ export class CatalogDao {
   // @RawQuery suspend fun rows(query: SupportSQLiteQuery): List<TitleRow>
   /** `TitleQuery.select()`: the rows of a catalog query (see [TitleSelect]). */
   async rows(q: TitleSelect): Promise<TitleRow[]> {
-    const test = titleFilter(q)
+    const test = titleFilter(q, () => this.db.trendTable.values())
     const limit = q.limit ?? 30
     const offset = q.offset ?? 0
     const slicer = new TimeSlicer()
@@ -339,7 +365,7 @@ export class CatalogDao {
   // @RawQuery suspend fun count(query: SupportSQLiteQuery): Int
   /** `TitleQuery.count()`. */
   async count(q: TitleSelect): Promise<number> {
-    const test = titleFilter(q)
+    const test = titleFilter(q, () => this.db.trendTable.values())
     let n = 0
     await scan(this.titlesTable.values(), (t) => {
       if (test(t)) n++
@@ -350,7 +376,7 @@ export class CatalogDao {
   // @RawQuery suspend fun tally(query: SupportSQLiteQuery): List<Tally>
   /** `TitleQuery.tally(column)`: how many titles there are of each value of [column]. */
   async tally(q: TitleSelect, column: 'kind' | 'year' | 'genres'): Promise<Map<number | null, number>> {
-    const test = titleFilter(q)
+    const test = titleFilter(q, () => this.db.trendTable.values())
     const out = new Map<number | null, number>()
     await scan(this.titlesTable.values(), (t) => {
       if (test(t)) out.set(t[column], (out.get(t[column]) ?? 0) + 1)
@@ -480,7 +506,7 @@ function hasTmdbKey(key: string): boolean {
 }
 
 /** The WHERE of `TitleQuery.where()`. */
-function titleFilter(q: TitleSelect): (t: TitleLite) => boolean {
+function titleFilter(q: TitleSelect, trends: () => readonly TrendEntity[]): (t: TitleLite) => boolean {
   const all = q.genresAll ?? 0
   const any = q.genresAny ?? 0
   // "Not sport" must not hide a title that is sport plus something else we asked for.
@@ -490,6 +516,9 @@ function titleFilter(q: TitleSelect): (t: TitleLite) => boolean {
   const minRating = q.minRating ?? 0
   const years = q.years ?? []
   const pattern = q.text !== null && q.text !== undefined ? likePattern(q.text) : null
+  // A series TMDB has another name for than the provider is found by that too ("named:<key>").
+  const alias = new Set<string>()
+  if (pattern !== null) trends().forEach((t) => { if (t.listId.startsWith('named:') && likeMatch(asciiLower(t.titleKey), pattern)) alias.add(t.listId.slice(6)) })
   const named = q.name !== null && q.name !== undefined ? globMatcher(q.name) : null
   return (t) => {
     if (q.kind !== null && q.kind !== undefined && t.kind !== q.kind) return false
@@ -505,7 +534,7 @@ function titleFilter(q: TitleSelect): (t: TitleLite) => boolean {
     if (years.length > 0 && !(t.year !== null && years.some((y) => t.year! >= y.from && t.year! <= y.to))) return false
     if (minRating > 0 && t.rating < minRating) return false
     if (q.sort === 'TOP' && t.topRank <= 0) return false
-    if (pattern !== null && !likeMatch(asciiLower(t.search), pattern)) return false
+    if (pattern !== null && !likeMatch(asciiLower(t.search), pattern) && !alias.has(t.key)) return false
     if (named !== null && !named(t.name)) return false
     return true
   }
@@ -940,6 +969,12 @@ export class TrendDao {
   // SELECT titleKey FROM trending WHERE listId = :listId ORDER BY rank
   async keys(listId: string): Promise<string[]> {
     return sortedWith(this.db.trendTable.values().filter((t) => t.listId === listId), compareBy<TrendEntity>((t) => t.rank)).map((t) => t.titleKey)
+  }
+
+  // SELECT * FROM trending WHERE listId LIKE :prefix || '%'
+  /** The lists whose name begins with [prefix], such as "real:" (Trends.realName). */
+  async startingWith(prefix: string): Promise<TrendEntity[]> {
+    return this.db.trendTable.values().filter((t) => t.listId.startsWith(prefix))
   }
 
   // @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveCollections(items: List<CollectionEntity>)
