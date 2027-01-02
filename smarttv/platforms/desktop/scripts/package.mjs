@@ -24,6 +24,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } f
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import builder from 'electron-builder'
+import { DMG } from './dmg-layout.mjs'
 
 // Node on a Mac needs it for any HTTPS use (electron-builder fetches Electron and its tools).
 if (!process.env.NODE_EXTRA_CA_CERTS && existsSync('/etc/ssl/cert.pem')) process.env.NODE_EXTRA_CA_CERTS = '/etc/ssl/cert.pem'
@@ -103,7 +104,18 @@ function settings(b, exe) {
       identity: '-',
       hardenedRuntime: false,
     },
-    dmg: { artifactName: b.targets.dmg },
+    // The install window: make-dmg-background.mjs draws the picture, and the window takes its size.
+    dmg: {
+      artifactName: b.targets.dmg,
+      title: 'BoschTV',
+      background: 'icons/dmg-background.png',
+      iconSize: DMG.iconSize,
+      iconTextSize: DMG.textSize,
+      contents: [
+        { ...DMG.app, type: 'file', name: 'BoschTV.app' },
+        { ...DMG.applications, type: 'link', path: '/Applications' },
+      ],
+    },
     win: { icon: 'icons/icon.png', signExecutable: false },
     nsis: { artifactName: b.targets.nsis, oneClick: true, perMachine: false, shortcutName: 'BoschTV' },
     linux: {
