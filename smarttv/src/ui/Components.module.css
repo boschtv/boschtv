@@ -721,6 +721,10 @@
   border-radius: 4dp;
   background: #3b6cff;
   color: #ffffff;
+  max-width: calc(100% - 12dp);
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

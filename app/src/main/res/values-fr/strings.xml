@@ -537,8 +537,8 @@
     <plurals name="in_n_days"><item quantity="one">Dans %d jour</item><item quantity="other">Dans %d jours</item><item quantity="many">Dans %d jours</item></plurals>
     <string name="episode_came_out">Sorti le %1$s, mais votre fournisseur ne l’a pas encore.</string>
     <string name="go_to_series">Voir la série</string>
-    <string name="row_film_series">Sagas de films</string>
-    <string name="kind_film_series">Saga</string>
+    <string name="row_film_series">Collections de films</string>
+    <string name="kind_film_series">Collection</string>
     <string name="clubs">Vos sports</string>
     <string name="clubs_detail">La TV en direct montre ce que vous choisissez. Le reste est dans Tous les sports.</string>
     <string name="clubs_choose">Suivre un club ou un pilote</string>
@@ -909,6 +909,9 @@
     <string name="clear_filters">Effacer les filtres</string>
     <string name="nothing_all">Rien ne correspond à tout cela.</string>
     <string name="only_drop">Retirer seulement %1$s</string>
+    <string name="search_all_languages">Chercher dans toutes les langues</string>
+    <string name="in_other_languages">Dans d\'autres langues</string>
+    <string name="nothing_other_languages">Rien non plus dans d\'autres langues.</string>
     <string name="without_filters">Sans les filtres</string>
     <string name="years_range">%1$d à %2$d</string>
     <string name="years_1900s">Années 1900</string>

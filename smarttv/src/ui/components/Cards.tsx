@@ -68,6 +68,8 @@ export interface PosterCardProps {
   hostedRing?: boolean
   /** Smaller than usual: on the search page (104 x 156 dp) five stand beside the filters; 'stats': 92 x 138 dp. */
   small?: boolean | 'stats'
+  /** Said on the tile in place of that it is new: the language it is in. */
+  word?: string | null
 }
 
 export const PosterCard = memo(function PosterCard(p: PosterCardProps): JSX.Element {
@@ -113,7 +115,7 @@ const PosterTile = memo(function PosterTile(p: PosterCardProps & { poster: strin
       <Art url={poster} title={card.title} className={css.posterArt} />
       {wide ? <FilledWideArt card={card} /> : null}
       <TileEdge />
-      {p.badge !== false && card.newBadge ? <NewBadge word={card.newBadge} /> : null}
+      {p.word ? <NewBadge word={p.word} /> : p.badge !== false && card.newBadge ? <NewBadge word={card.newBadge} /> : null}
     </Tile>
   )
 })

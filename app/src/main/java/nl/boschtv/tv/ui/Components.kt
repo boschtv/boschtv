@@ -733,7 +733,8 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
     onWidth: ((Dp) -> Unit)? = null,
     /** Holding OK: this, or else the film/series menu ([CardMenu]), told the row it is in ([menuRow]). */
     onLongClick: (() -> Unit)? = null, menuRow: String? = null,
-    /** Smaller than usual: where something stands beside the posters. */ small: Dp = POSTER_W) {
+    /** Smaller than usual: where something stands beside the posters. */ small: Dp = POSTER_W,
+    /** The word on the tile, instead of what is new about it. */ word: String? = null) {
     val me = remember { FocusRequester() }
     // No poster from the provider and none from TMDB yet: asked for now, shown as soon as it comes in.
     var poster = card.poster
@@ -760,8 +761,8 @@ fun PosterCard(card: Card, onClick: () -> Unit, modifier: Modifier = Modifier, o
         Box(Modifier.fillMaxSize()) {
             if (wide) KeyArt(card.copy(poster = poster)) else Art(poster, card.title, Modifier.fillMaxSize())
             TileEdge()
-            if (badge) card.newBadge?.let { word ->
-                Text(word, style = MaterialTheme.typography.labelSmall, color = Color.White,
+            (word ?: card.newBadge.takeIf { badge })?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(4.dp)).background(Ink.Accent).padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }

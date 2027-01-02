@@ -311,12 +311,12 @@ export const CardRow = memo(function CardRow(p: CardRowProps): JSX.Element {
   // nearest under the restored scroll.
   const own = rememberAheadListState(wide ? 520 : 400, 270, p.start)
   const saved = useContext(SavedRowLists)
-  const savedKey = row.id + '/' + loops + '/' + cycle
+  const savedKey = row.id + '/' + loops + '/' + cycle + '/' + (p.start ?? 0)
   const list = useMemo(() => {
     if (!saved) return own
     let s = saved.get(savedKey)
     if (!s) {
-      s = new LazyListState(0, own.ahead, own.behind)
+      s = new LazyListState(p.start ?? 0, own.ahead, own.behind)
       saved.set(savedKey, s)
     }
     return s

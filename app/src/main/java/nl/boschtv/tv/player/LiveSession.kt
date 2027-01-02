@@ -87,6 +87,8 @@ class LiveState {
     var versions by mutableStateOf<List<ChannelVersion>>(emptyList())
     /** What is on now (first) and next, as far as the guide knows. */
     var programmes by mutableStateOf<List<ProgrammeEntity>>(emptyList())
+    /** Watching behind live: the programme on screen, which may be over on TV. */
+    var passed by mutableStateOf<ProgrammeEntity?>(null)
     var buffering by mutableStateOf(true)
     /**
      * The stream opened last has played. Until then the picture still shows what played before it (another
@@ -148,6 +150,8 @@ class LiveSession(private val c: AppContainer) {
     /** The container the player has open now: [ext] may already be the one to try next. */
     private var opened = "ts"
     private var shiftStart: Long? = null
+    /** The moment catch-up is being opened at, until the player has it: its own position is still the old one's. */
+    private var opening: Long? = null
     private var lag = 0L
     private var pausedAt = 0L
     private val hosts = LinkedHashSet<Any>()
@@ -185,7 +189,7 @@ class LiveSession(private val c: AppContainer) {
                 if (s == Player.STATE_READY && state.replay == null && shiftStart == null) { retryJob?.cancel(); ext = opened }
                 if (s == Player.STATE_READY) { if (attempt <= GIVE_UP) state.problem = null; state.refused = false; state.started = true; wasReady = true; state.opened++; if (state.replay == null && shiftStart == null) works = opened }
                 if (s == Player.STATE_BUFFERING && wasReady && !state.paused) stalled()
-                if (s == Player.STATE_ENDED) { if (replayDone()) goLive() else { if (state.started) cause = StopCause.NOTHING_CAME; retry() } }
+                if (s == Player.STATE_ENDED) { if (replayDone()) goLive() else if (!goesOn()) { if (state.started) cause = StopCause.NOTHING_CAME; retry() } }
             }
             override fun onPlayerError(error: PlaybackException) {
                 val others = others
@@ -330,6 +334,7 @@ class LiveSession(private val c: AppContainer) {
         haltedAt = 0
         if (soundOff) sound(true)
         opened = ext
+        incoming.next()
         player.setMediaItem(Playback.item(c.prefs.source().live(copy.id, ext), ch.name))
         player.prepare()
         player.playWhenReady = true
@@ -454,6 +459,7 @@ class LiveSession(private val c: AppContainer) {
 
     /** The clock time of the picture on screen. */
     fun position(): Long {
+        opening?.let { return it }
         val start = state.replay?.start ?: shiftStart
         return when {
             start != null -> start + player.currentPosition
@@ -465,7 +471,7 @@ class LiveSession(private val c: AppContainer) {
     /** A replay that played to its end, or up to the live moment: nothing went wrong, live TV goes on. */
     private fun replayDone(): Boolean = state.started && state.replay?.let { position() >= minOf(it.stop, System.currentTimeMillis()) - 60_000 } == true
 
-    private fun toLive() { shiftStart = null; lag = 0; state.behind = false; state.paused = false; state.lagMs = 0; state.clip = null }
+    private fun toLive() { shiftStart = null; opening = null; state.passed = null; lookedAt = 0; lag = 0; state.behind = false; state.paused = false; state.lagMs = 0; state.clip = null }
 
     /** Back to the live moment of the current channel. */
     fun goLive() { state.current?.let { tune(it, immediate = true, version = state.version) } }
@@ -497,6 +503,7 @@ class LiveSession(private val c: AppContainer) {
     fun replay(ch: LiveChannel, p: ProgrammeEntity) {
         if (state.current?.family != ch.family) state.current?.let { state.previous = it }
         toLive()   // a pause or a place behind live from before is over
+        opening = p.start
         state.current = ch; state.replay = p; state.problem = null; state.buffering = true; state.started = false
         tuneJob?.cancel(); retryJob?.cancel()
         tuneJob = scope.launch {
@@ -506,8 +513,9 @@ class LiveSession(private val c: AppContainer) {
             }
             val copy = state.version?.copy?.takeIf { it.archive } ?: ch.copies.firstOrNull { it.archive } ?: ch.main
             val minutes = ((p.stop - p.start) / 60_000).toInt().coerceIn(5, 360) + 5
-            player.setMediaItem(Playback.item(c.prefs.source().timeshift(copy.id, p.start, minutes, c.prefs.serverZone())))
+            archive(Playback.item(c.prefs.source().timeshift(copy.id, p.start, minutes, c.prefs.serverZone())), 0)
             player.prepare(); player.playWhenReady = true
+            opening = null
             state.programmes = schedule(ch, 2)
         }
     }
@@ -516,14 +524,58 @@ class LiveSession(private val c: AppContainer) {
     private fun openShift(ch: LiveChannel, fromMs: Long) {
         val start = fromMs - fromMs % 60_000   // catch-up addresses count in whole minutes
         val minutes = ((System.currentTimeMillis() - start) / 60_000).toInt().coerceIn(2, 360) + 3
-        shiftStart = start; lag = 0; state.behind = true; state.paused = false; state.problem = null; state.buffering = true
+        shiftStart = start; opening = fromMs; lag = 0; state.behind = true; state.paused = false; state.problem = null; state.buffering = true
         val copy = state.version?.copy?.takeIf { it.archive } ?: ch.copies.firstOrNull { it.archive } ?: ch.main
         tuneJob?.cancel(); retryJob?.cancel()
         tuneJob = scope.launch {
-            player.setMediaItem(Playback.item(c.prefs.source().timeshift(copy.id, start, minutes, c.prefs.serverZone())), fromMs - start)
+            archive(Playback.item(c.prefs.source().timeshift(copy.id, start, minutes, c.prefs.serverZone())), fromMs - start)
             player.prepare(); player.playWhenReady = true
+            opening = null
+            onScreen()
         }
     }
+
+    /** Catch-up into the player. Sound switched off because the channel's had stopped is on again. */
+    private fun archive(item: androidx.media3.common.MediaItem, at: Long) {
+        incoming.next()
+        if (soundOff) sound(true)
+        askedAt = System.currentTimeMillis()
+        player.setMediaItem(item, at)
+    }
+
+    /**
+     * The piece of catch-up ran out before the live moment: it holds what there was when it was asked for.
+     * It goes on from there with a new piece; false when that is no use (nothing of the last one played).
+     */
+    private fun goesOn(): Boolean {
+        val ch = state.current ?: return false
+        if (!state.started || state.clip != null || !ch.archive || state.replay == null && shiftStart == null || !shown || state.elsewhere != null) return false
+        // A programme that was over already came whole: that it stops halfway is a fault.
+        if (state.replay?.let { it.stop <= askedAt } == true) return false
+        val at = position()
+        if (at > System.currentTimeMillis() - 60_000 || at - wentOnAt < 20_000) return false
+        wentOnAt = at
+        state.replay = null
+        openShift(ch, at)
+        return true
+    }
+    private var wentOnAt = 0L
+    private var askedAt = 0L
+
+    /** Looks up the programme on screen while behind live: the guide at hand begins with what is on now. */
+    private suspend fun onScreen() {
+        val ch = state.current ?: return
+        if (!state.behind || state.replay != null) { state.passed = null; return }
+        val at = position()
+        fun ProgrammeEntity.has() = start <= at && stop > at
+        if (state.passed?.has() == true) return
+        val known = state.programmes.firstOrNull { it.has() }
+        if (known == null && at / 60_000 == lookedAt) return
+        lookedAt = at / 60_000
+        val found = known ?: schedule(ch, 2, at).firstOrNull { it.has() }
+        if (state.behind && state.replay == null && state.current?.family == ch.family) state.passed = found
+    }
+    private var lookedAt = 0L
 
     /**
      * A goal or a card of the match on the channel playing, as a short clip from the provider's catch-up:
@@ -656,11 +708,19 @@ class LiveSession(private val c: AppContainer) {
     fun skip(ms: Long) {
         val ch = state.current ?: return
         state.hint = null
-        if (state.replay != null) { player.seekTo((player.currentPosition + ms).coerceAtLeast(0)); if (state.paused) { state.paused = false; player.play() }; return }
         val now = System.currentTimeMillis()
         val target = position() + ms
-        val start = shiftStart
         val length = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+        state.replay?.let { p ->
+            when {
+                target >= now - 10_000 -> goLive()
+                // Still on TV: what was broadcast since it was opened is in a new piece.
+                ms > 0 && length != null && target - p.start >= length && target < p.stop && ch.archive -> { state.replay = null; openShift(ch, target) }
+                else -> { player.seekTo((player.currentPosition + ms).coerceAtLeast(0)); if (state.paused) { state.paused = false; player.play() } }
+            }
+            return
+        }
+        val start = shiftStart
         when {
             target >= now - 10_000 -> { goLive(); return }   // caught up: live again
             start != null && target >= start && (length == null || target - start < length) -> { player.seekTo(target - start); player.play(); state.paused = false }
@@ -678,6 +738,7 @@ class LiveSession(private val c: AppContainer) {
             else -> state.hint = Texts.get(R.string.no_rewind)
         }
         state.lagMs = (System.currentTimeMillis() - position()).coerceAtLeast(0)
+        scope.launch { onScreen() }
     }
 
     /* ---------- once a second ---------- */
@@ -789,6 +850,7 @@ class LiveSession(private val c: AppContainer) {
             while (true) {
                 delay(1000)
                 if (state.behind && state.replay == null) state.lagMs = (System.currentTimeMillis() - position()).coerceAtLeast(0)
+                onScreen()
                 // A clip that has played to its end goes back to live.
                 state.clip?.let { if (!state.paused && !state.buffering && position() >= it.to) goLive() }
                 // What is watched later than it was on counts too.

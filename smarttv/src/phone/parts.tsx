@@ -135,7 +135,7 @@ function usePoster(card: Card): string | null {
 }
 
 /** A film's or series' poster; a tap opens its page, holding it its menu. [width]: a CSS length, the row's poster width by default. */
-export const Poster = memo(function Poster(p: { card: Card; width?: string; onTap?: () => void }): JSX.Element {
+export const Poster = memo(function Poster(p: { card: Card; width?: string; word?: string | null; onTap?: () => void }): JSX.Element {
   const nav = useNav()
   const poster = usePoster(p.card)
   const hold = useHold(() => titleMenu.open(p.card))
@@ -150,6 +150,7 @@ export const Poster = memo(function Poster(p: { card: Card; width?: string; onTa
     >
       {poster ? <Picture src={poster} className={css.posterImage} /> : <span className={css.posterTitle}>{p.card.title}</span>}
       <Edge />
+      {p.word ? <span className={css.posterWord}>{p.word}</span> : null}
       {p.card.progress != null && p.card.progress > 0 ? <Progress value={p.card.progress} edge /> : null}
     </button>
   )
@@ -205,7 +206,7 @@ const FIRST_TILES = 12
  * A row: its title, "See all" when it has more, and its tiles side by side, moved with a finger (rowSwipe.ts). Tiles
  * without a poster are looked up right away (Prefetch.needPosters), as on the TV.
  */
-export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() => void) | null; /** The way to the rest says this instead of "See all": the episode calendar. */ calendar?: boolean; children: ReactNode }): JSX.Element {
+export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() => void) | null; /** The way to the rest says this instead of "See all": the episode calendar. */ calendar?: boolean; /** The tile the row lies at first. */ start?: number; children: ReactNode }): JSX.Element {
   const c = useContainer()
   const cards = p.cards
   useEffect(() => {
@@ -215,7 +216,7 @@ export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() =>
   }, [c, cards])
   const [touched, setTouched] = useState(false)
   const view = useRef<HTMLDivElement>(null)
-  useRowSwipe(view, () => setTouched(true))
+  useRowSwipe(view, () => setTouched(true), p.start)
   const tiles = Children.toArray(p.children)
   return (
     <section className={css.row + (cards ? ' ' + css.rowFar : '')}>
@@ -229,14 +230,14 @@ export function Row(p: { title: string; cards?: readonly Card[]; onMore?: (() =>
         ) : null}
       </header>
       <div ref={view} className={css.rowView} data-row>
-        <div className={css.rowTrack}>{touched ? tiles : tiles.slice(0, FIRST_TILES)}</div>
+        <div className={css.rowTrack}>{touched ? tiles : tiles.slice(0, FIRST_TILES + (p.start ?? 0))}</div>
       </div>
     </section>
   )
 }
 
-/** Posters in a grid that fills the width, three or more across (search results, My List, See all). */
-export function Grid(p: { cards: readonly Card[]; onEnd?: () => void }): JSX.Element {
+/** Posters in a grid that fills the width, three or more across (search results, My List, See all). [words]: said on each. */
+export function Grid(p: { cards: readonly Card[]; words?: ReadonlyArray<string | null>; onEnd?: () => void }): JSX.Element {
   const onEnd = p.onEnd
   const c = useContainer()
   const cards = p.cards
@@ -246,8 +247,8 @@ export function Grid(p: { cards: readonly Card[]; onEnd?: () => void }): JSX.Ele
   }, [c, cards])
   return (
     <div className={css.grid}>
-      {p.cards.map((card) => (
-        <Poster key={card.key} card={card} width="100%" />
+      {p.cards.map((card, i) => (
+        <Poster key={card.key} card={card} width="100%" word={p.words?.[i]} />
       ))}
       {onEnd ? <EndSensor onEnd={onEnd} /> : null}
     </div>

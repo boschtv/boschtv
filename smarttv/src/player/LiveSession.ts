@@ -115,6 +115,8 @@ export class LiveState {
   readonly versions = new MutableStateFlow<ChannelVersion[]>([])
   /** What is on now (first) and next, as far as the guide knows. */
   readonly programmes = new MutableStateFlow<ProgrammeEntity[]>([])
+  /** Watching behind live: the programme on screen, which may be over on TV. */
+  readonly passed = new MutableStateFlow<ProgrammeEntity | null>(null)
   readonly buffering = new MutableStateFlow(true)
   /**
    * The stream opened last has played. Until then the picture still shows what played before it (another
@@ -195,6 +197,11 @@ export class LiveSession {
   /** The container the player has open now: [ext] may already be the one to try next. */
   private container = 'ts'
   private shiftStart: number | null = null
+  /** The moment catch-up is being opened at, until the player has it: its own position is still the old one's. */
+  private opening: number | null = null
+  private wentOnAt = 0
+  private askedAt = 0
+  private lookedAt = 0
   private lag = 0
   private pausedAt = 0
   private readonly hosts = new Set<unknown>()
@@ -273,7 +280,7 @@ export class LiveSession {
         if (s === 'buffering' && this.wasReady && !state.paused.value) this.stalled()
         if (s === 'ended') {
           if (this.replayDone()) this.goLive()
-          else this.retry()
+          else if (!this.goesOn()) this.retry()
         }
       }),
       p.error.subscribe((e) => {
@@ -645,6 +652,7 @@ export class LiveSession {
 
   /** The clock time of the picture on screen. */
   position(): number {
+    if (this.opening !== null) return this.opening
     const start = this.state.replay.value?.start ?? this.shiftStart
     if (start !== null) return start + this.player.currentPosition
     if (this.state.paused.value) return this.pausedAt - this.lag
@@ -659,6 +667,9 @@ export class LiveSession {
 
   private toLive(): void {
     this.shiftStart = null
+    this.opening = null
+    this.state.passed.value = null
+    this.lookedAt = 0
     this.lag = 0
     this.state.behind.value = false
     this.state.paused.value = false
@@ -709,6 +720,7 @@ export class LiveSession {
     const cur = state.current.value
     if (cur !== null && cur.family !== ch.family) state.previous.value = cur
     this.toLive() // a pause or a place behind live from before is over
+    this.opening = p.start
     state.current.value = ch
     state.replay.value = p
     state.problem.value = null
@@ -728,9 +740,11 @@ export class LiveSession {
       const minutes = coerceIn(Math.floor((p.stop - p.start) / 60_000), 5, 360) + 5
       const zone = await s.guard(c.prefs.serverZone())
       const player = this.player
+      this.askedAt = Date.now()
       player.setMediaItem(Playback.item(c.prefs.source.value.timeshift(copy.id, p.start, minutes, zone)))
       player.prepare()
       player.playWhenReady = true
+      this.opening = null
       state.programmes.value = await s.guard(this.schedule(ch, 2))
     })
   }
@@ -742,6 +756,7 @@ export class LiveSession {
     const start = fromMs - (fromMs % 60_000) // catch-up addresses count in whole minutes
     const minutes = coerceIn(Math.floor((Date.now() - start) / 60_000), 2, 360) + 3
     this.shiftStart = start
+    this.opening = fromMs
     this.lag = 0
     state.behind.value = true
     state.paused.value = false
@@ -757,7 +772,49 @@ export class LiveSession {
       player.setMediaItem({ ...Playback.item(c.prefs.source.value.timeshift(copy.id, start, minutes, zone)), startPositionMs: fromMs - start })
       player.prepare()
       player.playWhenReady = true
+      this.opening = null
+      await s.guard(this.onScreen())
     })
+  }
+
+  /**
+   * The piece of catch-up ran out before the live moment: it holds what there was when it was asked for.
+   * It goes on from there with a new piece; false when that is no use (nothing of the last one played).
+   */
+  private goesOn(): boolean {
+    const state = this.state
+    const ch = state.current.value
+    if (ch === null || !state.started.value || state.clip.value !== null || !ch.archive) return false
+    if ((state.replay.value === null && this.shiftStart === null) || !this.shown || state.elsewhere.value !== null) return false
+    // A programme that was over already came whole: that it stops halfway is a fault.
+    if (state.replay.value !== null && state.replay.value.stop <= this.askedAt) return false
+    const at = this.position()
+    if (at > Date.now() - 60_000 || at - this.wentOnAt < 20_000) return false
+    this.wentOnAt = at
+    state.replay.value = null
+    this.openShift(ch, at)
+    return true
+  }
+
+  /** Looks up the programme on screen while behind live: the guide at hand begins with what is on now. */
+  private async onScreen(): Promise<void> {
+    const state = this.state
+    const ch = state.current.value
+    if (ch === null) return
+    const behind = () => state.behind.value && state.replay.value === null
+    if (!behind()) {
+      state.passed.value = null
+      return
+    }
+    const at = this.position()
+    const has = (it: ProgrammeEntity) => it.start <= at && it.stop > at
+    if (state.passed.value !== null && has(state.passed.value)) return
+    const known = firstOrNull(state.programmes.value, has)
+    const minute = Math.floor(at / 60_000)
+    if (known === null && minute === this.lookedAt) return
+    this.lookedAt = minute
+    const found = known ?? firstOrNull(await this.schedule(ch, 2, at), has)
+    if (behind() && state.current.value?.family === ch.family) state.passed.value = found
   }
 
   /**
@@ -933,18 +990,26 @@ export class LiveSession {
     if (ch === null) return
     state.hint.value = null
     const player = this.player
-    if (state.replay.value !== null) {
-      player.seekTo(coerceAtLeast(player.currentPosition + ms, 0))
-      if (state.paused.value) {
-        state.paused.value = false
-        player.play()
+    const now = Date.now()
+    const target = this.position() + ms
+    const length = player.duration !== TIME_UNSET && player.duration > 0 ? player.duration : null
+    const p = state.replay.value
+    if (p !== null) {
+      if (target >= now - 10_000) this.goLive()
+      // Still on TV: what was broadcast since it was opened is in a new piece.
+      else if (ms > 0 && length !== null && target - p.start >= length && target < p.stop && ch.archive) {
+        state.replay.value = null
+        this.openShift(ch, target)
+      } else {
+        player.seekTo(coerceAtLeast(player.currentPosition + ms, 0))
+        if (state.paused.value) {
+          state.paused.value = false
+          player.play()
+        }
       }
       return
     }
-    const now = Date.now()
-    const target = this.position() + ms
     const start = this.shiftStart
-    const length = player.duration !== TIME_UNSET && player.duration > 0 ? player.duration : null
     if (target >= now - 10_000) {
       this.goLive() // caught up: live again
       return
@@ -974,6 +1039,7 @@ export class LiveSession {
       this.lag = coerceAtLeast(this.lag - ms, 0)
     } else state.hint.value = t('no_rewind')
     state.lagMs.value = coerceAtLeast(Date.now() - this.position(), 0)
+    this.launch((s) => s.guard(this.onScreen()))
   }
 
   /* ---------- once a second ---------- */
@@ -1040,6 +1106,7 @@ export class LiveSession {
   private tick(): void {
     const state = this.state
     if (state.behind.value && state.replay.value === null) state.lagMs.value = coerceAtLeast(Date.now() - this.position(), 0)
+    if (state.behind.value) this.launch((s) => s.guard(this.onScreen()))
     // A clip that has played to its end goes back to live.
     const clip = state.clip.value
     if (clip !== null && !state.paused.value && !state.buffering.value && this.position() >= clip.to) this.goLive()

@@ -7,6 +7,12 @@
  */
 import { bitAnd } from './Bits'
 
+/**
+ * From here on [TitleCore.lang] is a language the viewer does not follow: a title found with "Search all
+ * languages". It opens, plays and can be kept like any other, but no row, count or search of the app itself has it.
+ */
+export const OTHER_LANGUAGE = 90
+
 export const KIND_MOVIE = 0
 export const KIND_SERIES = 1
 

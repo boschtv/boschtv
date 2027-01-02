@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { App } from '../App'
 import { KEnum } from '../core/Kt'
+import { hms, liveBar } from './LiveBar'
 import type { ProgrammeEntity, Airing } from '../data/db/Entities'
 import { on as airingOn } from '../data/LiveLibrary'
 import type { LiveChannel } from '../data/LiveChannels'
@@ -1518,7 +1519,7 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
   const a = p.a
   const { ui, session } = a
   const s = session.state
-  const now = useNow(1000)
+  const now = useNow(500)
   const ch = useFlow(s.current)
   const replay = useFlow(s.replay)
   const programmes = useFlow(s.programmes)
@@ -1531,6 +1532,7 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
   const broadcast = useFlow(s.broadcast)
   const moments = useFlow(ui.moments)
   const repeatAt = useFlow(ui.repeatAt)
+  const passed = useFlow(s.passed)
   const refused = useFlow(s.refused)
   useFlow(ui.event)
   const others = a.others()
@@ -1547,12 +1549,10 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
   }, [replay, behind])
   if (ch === null) return null
   const at = session.position()
-  const pr = replay ?? firstOrNull(programmes, (it) => it.start <= at && it.stop > at) ?? firstOrNull(programmes)
-  const span = pr !== null ? Math.max(pr.stop - pr.start, 1) : null
-  const pos = pr !== null && span !== null ? Math.min(Math.max((at - pr.start) / span, 0), 1) : 1
-  const live = pr !== null && span !== null ? Math.min(Math.max((now - pr.start) / span, 0), 1) : 1
-  // How far behind live; of a programme that is over, how much of it is left.
-  const left = replay !== null && replay.stop <= now ? replay.stop - at : Math.max(now - at, 0)
+  const has = (it: ProgrammeEntity) => it.start <= at && it.stop > at
+  const pr = replay ?? firstOrNull(programmes, has) ?? (passed !== null && has(passed) ? passed : behind ? null : firstOrNull(programmes))
+  const later = behind || replay !== null
+  const line = liveBar(pr?.start ?? null, pr?.stop ?? null, at, now, replay !== null)
   const camera = broadcast !== null ? Cameras.read(ch.name) : null
   const sub = (camera !== null ? [camera.team?.title, race !== null ? spotLine(race, race.spot(camera.driver)) : null, pr?.title] : [pr?.episode, pr?.subtitle]).filter((it): it is string => !!it).join(' · ')
   const top = [camera !== null ? (broadcast?.name ?? null) : ch.name, pr !== null ? `${hm(pr.start)} – ${hm(pr.stop)}` : null].filter((it) => it !== null).join(' · ').toUpperCase()
@@ -1585,19 +1585,20 @@ function PlaybackBar(p: { a: LiveActivity }): JSX.Element | null {
             size={40}
             caption={false}
           />
-          <span className={'text-titleMedium ' + css.barTime} data-testid="bar-time">{hm(at)}</span>
+          <span className={'text-titleMedium ' + css.barTime} data-testid="bar-time">{later ? hms(at) : hm(at)}</span>
           {/* The programme from start to end; the part up to the live moment is there, the rest is still to come. */}
           <div className={css.track}>
             <div className={css.trackAll} />
-            <div className={css.trackLive} style={{ width: live * 100 + '%' }} />
-            <div className={css.trackPos} style={{ width: pos * 100 + '%' }} data-testid="bar-pos" />
-            {replay === null ? <div className={css.liveMark} style={{ left: 'calc(' + live * 100 + '% - ' + px(3) + ')' }} /> : null}
+            {line.live !== null ? <div className={css.trackLive} style={{ width: line.live * 100 + '%' }} /> : null}
+            <div className={css.trackPos} style={{ width: line.at * 100 + '%' }} data-testid="bar-pos" />
+            {/* Where the programme on screen ends, when live is past it. */}
+            {line.end !== null ? <div className={css.endMark} style={{ left: 'calc(' + line.end * 100 + '% - ' + px(2) + ')' }} data-testid="bar-end" /> : null}
+            {line.live !== null ? <div className={css.liveMark} style={{ left: 'calc(' + line.live * 100 + '% - ' + px(3) + ')' }} data-testid="bar-live" /> : null}
           </div>
-          {!behind && replay === null ? (
-            <LiveBadge className={css.barBadge} />
-          ) : left >= 0 ? (
-            <span className={'text-titleMedium ' + css.soft + ' ' + css.barBadge} data-testid="bar-behind">{'−' + clock(left)}</span>
-          ) : null}
+          {/* How far behind live; of a programme that is over, how much of it is left. */}
+          {later ? <span className={'text-titleMedium ' + css.soft + ' ' + css.barBadge} data-testid="bar-behind">{'−' + clock(line.left)}</span> : null}
+          {/* Red is live; behind it the same word in grey stands for the line at the live moment. */}
+          {line.live !== null ? <LiveBadge className={css.barBadge + (later ? ' ' + css.badgeOff : '')} /> : null}
         </div>
         <div className={css.barActions}>
           {/* Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide

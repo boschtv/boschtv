@@ -93,7 +93,7 @@ const shift = (x: number) => `translate3d(${-x}px, 0, 0)`
  * The finger on the row [view], whose first child holds the tiles and is what moves. [onTouched]: a finger came
  * on it (more than once): time to make the tiles that are not there yet.
  */
-export function useRowSwipe(view: RefObject<HTMLElement>, onTouched: () => void): void {
+export function useRowSwipe(view: RefObject<HTMLElement>, onTouched: () => void, /** The tile it lies at first. */ start: number = 0): void {
   const touched = useLatest(onTouched)
   const once = useRef(false)
   useEffect(() => {
@@ -263,10 +263,11 @@ export function useRowSwipe(view: RefObject<HTMLElement>, onTouched: () => void)
       // Not on the screen now (another tab): it stays as it was.
       if (el.clientWidth === 0) return
       const turned = width !== 0 && width !== el.clientWidth
-      const front = nearest(size, x)
+      const opens = width === 0 && start > 0
+      const front = opens ? start : nearest(size, x)
       width = el.clientWidth
       measure()
-      if (!turned && x <= size.max) return
+      if (!opens && !turned && x <= size.max) return
       if (finger !== null && !turned) return
       stop()
       if (finger !== null) leave()

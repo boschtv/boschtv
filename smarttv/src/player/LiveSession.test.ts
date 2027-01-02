@@ -319,6 +319,48 @@ describe('LiveSession', () => {
     expect(session.state.problem.value).toBe(t('replay_failed'))
   })
 
+  it('aProgrammeStillOnTvGoesOnWithANewPieceWhenTheFirstRunsOut', async () => {
+    const start = Date.now() - 30 * 60_000
+    const p = { channelId: 1, start, stop: start + 3600_000, title: 'News', subtitle: null } as ProgrammeEntity
+    session.replay(A, p)
+    await run()
+    engine.state('ready')
+    await run(10 * 60_000)
+    engine.currentPosition = 30 * 60_000
+    engine.state('ended')
+    await run()
+    expect(session.state.problem.value).toBeNull()
+    expect(session.state.behind.value).toBe(true)
+    expect(opened()[opened().length - 1]).toContain('/timeshift/')
+    expect(opened().length).toBe(3)
+  })
+
+  it('skippingAReplayPastTheLiveMomentGoesToLive', async () => {
+    const start = Date.now() - 60_000
+    const p = { channelId: 1, start, stop: start + 3600_000, title: 'News', subtitle: null } as ProgrammeEntity
+    session.replay(A, p)
+    await run()
+    engine.state('ready')
+    engine.currentPosition = 40_000
+    session.skip(30_000)
+    await run()
+    expect(session.state.replay.value).toBeNull()
+    expect(opened()[opened().length - 1]).not.toContain('/timeshift/')
+  })
+
+  it('behindLiveTheProgrammeOnScreenIsTheOneOfThatMoment', async () => {
+    const now = Date.now()
+    const before = { channelId: 1, start: now - 3600_000, stop: now - 10_000, title: 'Before', subtitle: null } as ProgrammeEntity
+    const on = { channelId: 1, start: now - 10_000, stop: now + 3600_000, title: 'On now', subtitle: null } as ProgrammeEntity
+    fixture.programmes.push(before, on)
+    session.skip(-30_000)
+    await run()
+    expect(session.state.passed.value?.title).toBe('Before')
+    session.goLive()
+    await run()
+    expect(session.state.passed.value).toBeNull()
+  })
+
   it('aClipPlaysFromCatchUpAndReturnsToLive', async () => {
     const at = Date.now() - 10 * 60_000
     expect(session.playClip(at, 'goal')).toBe(true)

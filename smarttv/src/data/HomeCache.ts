@@ -69,7 +69,7 @@ export class HomeCache {
   }
 
   private json(r: HomeRow): Record<string, unknown> {
-    return { id: r.id, title: r.title, style: r.style.name, services: r.services.map((s) => s.name), cards: r.cards.map((c) => this.cardJson(c)), ...(r.note !== null ? { note: r.note } : {}) }
+    return { id: r.id, title: r.title, style: r.style.name, services: r.services.map((s) => s.name), cards: r.cards.map((c) => this.cardJson(c)), ...(r.note !== null ? { note: r.note } : {}), ...(r.start > 0 ? { start: r.start } : {}) }
   }
 
   private cardJson(c: Card): Record<string, unknown> {
@@ -98,7 +98,8 @@ export class HomeCache {
     // `RowStyle.valueOf` throws for a style it does not know, which makes the whole file unreadable.
     const style = RowStyle.entries.find((it) => it.name === req(o, 'style'))
     if (!style) throw new Error('unknown row style')
-    return new HomeRow(req(o, 'id'), req(o, 'title'), cards, style, services, null, typeof o.note === 'string' && o.note !== '' ? o.note : null)
+    return new HomeRow(req(o, 'id'), req(o, 'title'), cards, style, services, null, typeof o.note === 'string' && o.note !== '' ? o.note : null,
+      typeof o.start === 'number' ? Math.min(Math.max(o.start, 0), Math.max(cards.length - 1, 0)) : 0)
   }
 
   /** `optString(x).ifEmpty { null }`: missing and empty are the same. */

@@ -1,12 +1,31 @@
 /** A film series the app knows by itself: TMDB's number, its English name, and its films, oldest first. */
 import { isBlank, lines, toLongOrNull } from '../kit/strings'
 import { trim } from '../core/Kt'
-import { distinct, mapNotNull } from '../kit/collections'
+import { distinct, mapNotNull, sortedByDescending } from '../kit/collections'
 import { ContentIds, type ProgressEntity } from './db/UserDatabase'
 
 export class KnownSeries {
   constructor(readonly id: number, readonly name: string, readonly keys: readonly string[]) {}
 }
+
+/** A film series in the row of all of them: how well it suits you, whether you are [busy] with it or saw it whole, and when each of its films came in (seconds). */
+export interface SeriesPlace {
+  id: number
+  liked: number
+  busy: boolean
+  seen: boolean
+  added: readonly number[]
+}
+
+/** How long a film series with a new film stands at the front, and how many of them at most. */
+const FRESH_S = 21 * 86_400
+const FRESH = 3
+/** The best ones, which change places every day, and by how many: about a screen full. */
+const BEST = 20
+const TURN = 7
+
+/** Whether the provider got a film in [s] lately. One whose films all came in lately says nothing: a whole catalog is sometimes put in anew. */
+const isFresh = (s: SeriesPlace, now: number) => s.added.some((it) => it > now - FRESH_S) && s.added.some((it) => it >= 1 && it <= now - FRESH_S)
 
 /** What TMDB puts behind the name of every film series; the page of one says it already. */
 const SUFFIX = /[\s:–-]+(collection|collectie|filmreihe|colección|saga|koleksiyonu|\[seri\])$/i
@@ -52,6 +71,21 @@ export const SeriesList = {
   /** TMDB's name of a film series without "Collection" behind it, in every language of the app. */
   shortName(name: string): string {
     return name.replace(SUFFIX, '') || name
+  },
+
+  /**
+   * The order of the row with all film series on [day]: those you are in the middle of, those with a new film,
+   * then the best by taste, which move on a screen full every day, the others, and last those you saw whole.
+   */
+  order(all: readonly SeriesPlace[], day: number, now: number): number[] {
+    const by = sortedByDescending(all, (it) => it.liked)
+    const open = by.filter((it) => !it.seen)
+    const others = open.filter((it) => !it.busy)
+    const fresh = sortedByDescending(others.filter((it) => isFresh(it, now)), (it) => Math.max(...it.added)).slice(0, FRESH)
+    const rest = others.filter((it) => fresh.indexOf(it) < 0)
+    const best = rest.slice(0, BEST)
+    const turn = best.length === 0 ? 0 : (day * TURN) % best.length
+    return [...open.filter((it) => it.busy), ...fresh, ...best.slice(turn), ...best.slice(0, turn), ...rest.slice(BEST), ...by.filter((it) => it.seen)].map((it) => it.id)
   },
 
   /**

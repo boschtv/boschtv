@@ -22,6 +22,7 @@ import {
 import { AuthException, type Source, type XtreamClient } from './xtream/Xtream'
 import type { Prefs } from './Prefs'
 import { COPY, MAIN, SAME } from './Catalog'
+import type { OtherWriter } from './OtherTitles'
 import { FOR_CHILDREN, type ListedReal, realNames } from './SeriesName'
 
 /**
@@ -30,7 +31,7 @@ import { FOR_CHILDREN, type ListedReal, realNames } from './SeriesName'
  * updating the app instead of at its next regular update (within a few hours). CatalogFormatTest fails
  * when the reading changes and this number did not.
  */
-export const CATALOG_FORMAT = 9
+export const CATALOG_FORMAT = 10
 
 /**
  * Catalogs stored before this one can still have the description and picture of the film that was listed under
@@ -291,7 +292,8 @@ interface LiveResult {
   readonly changed: boolean
 }
 
-const MAX_COPIES = 4
+/** How many spare copies of a title are kept. */
+export const MAX_COPIES = 4
 
 /** Whole numbers the way `NumberFormat.getIntegerInstance()` writes them for this TV's language. */
 export function formatInt(n: number): string {
@@ -479,17 +481,17 @@ export class SyncManager {
     // What there is to choose from in Settings, the provider's own languages first.
     const languages = new Map<Language, number>()
     this.step(0.12, t('step_movies'))
-    const movies = (await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, profile, known, languages, this.fetched(0.12, 0.5, 'step_movies'))) ?? this.keepStored(KIND_MOVIE, stored, seen)
-    await this.complete(movies, KIND_MOVIE, stored)
+    const movies = (await this.collect(src, 'get_vod_streams', KIND_MOVIE, vodInfo, content, profile, known, languages, this.fetched(0.12, 0.5, 'step_movies'), (it) => this.complete(it, KIND_MOVIE, stored))) ?? this.keepStored(KIND_MOVIE, stored, seen)
     this.step(0.5, t('step_save_movies'))
     changed += await this.store(movies, gen, stored, seen, cleanParted, (part) => this.within(0.5, 0.55, part, () => t('step_save_movies')))
+    changed += await this.storeOthers(KIND_MOVIE, gen, stored, seen)
 
     this.step(0.55, t('step_series'))
-    const series = (await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, profile, known, languages, this.fetched(0.55, 0.82, 'step_series'))) ?? this.keepStored(KIND_SERIES, stored, seen)
+    const series = (await this.collect(src, 'get_series', KIND_SERIES, seriesInfo, content, profile, known, languages, this.fetched(0.55, 0.82, 'step_series'), (it) => this.complete(it, KIND_SERIES, stored))) ?? this.keepStored(KIND_SERIES, stored, seen)
     if (languages.size > 0) await this.prefs.saveLanguageCounts(languages)
-    await this.complete(series, KIND_SERIES, stored)
     this.step(0.82, t('step_save_series'))
     changed += await this.store(series, gen, stored, seen, cleanParted, (part) => this.within(0.82, 0.86, part, () => t('step_save_series')))
+    changed += await this.storeOthers(KIND_SERIES, gen, stored, seen)
 
     this.step(0.86, t('step_channels'))
     const live = await this.syncChannels(src, liveCats.map((it) => it.id), liveInfo, gen, content, profile, this.fetched(0.86, 0.97, 'step_channels'))
@@ -543,11 +545,29 @@ export class SyncManager {
 
   /**
    * The provider's titles of one kind that the viewer wants to see; null when it gave none at all. [languages]
-   * counts all of them by language, also those the viewer does not follow.
+   * counts all of them by language, also those the viewer does not follow: these go in [OtherTitles] by themselves,
+   * once [check] has found nothing wrong with the list.
    */
   private async collect(
     src: Source, action: string, kind: number, cats: ReadonlyMap<string, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: ReadonlyMap<string, string>,
-    languages: Map<Language, number>, onItem: (n: number) => void,
+    languages: Map<Language, number>, onItem: (n: number) => void, check: (items: readonly Candidate[]) => Promise<void>,
+  ): Promise<Candidate[] | null> {
+    const rest = await this.db.others.writer(kind)
+    try {
+      const found = await this.read(src, action, kind, cats, content, profile, known, languages, onItem, rest)
+      if (found !== null) {
+        await check(found)
+        await rest.commit()
+      }
+      return found
+    } finally {
+      await rest.drop()
+    }
+  }
+
+  private async read(
+    src: Source, action: string, kind: number, cats: ReadonlyMap<string, CategoryInfo>, content: ContentPrefs, profile: ProviderProfile, known: ReadonlyMap<string, string>,
+    languages: Map<Language, number>, onItem: (n: number) => void, rest: OtherWriter,
   ): Promise<Candidate[] | null> {
     const out = new Map<string, Candidate>()
     // The films with more than one name under their number, each name by itself: they may be two films.
@@ -578,10 +598,6 @@ export class SyncManager {
       // The category says nothing about language: the title's own label decides ("NL: Dune", "DE Dune").
       else if (!cat.labelled && said !== null) use = Categories.use(said, null, content, profile)
       else use = new Use(cat.lang, cat.language, cat.mark)
-      if (use === null) return
-      // "MULTI Landman" names no language of its own, even inside a Dutch category.
-      const labelled = use.language !== null && tag !== Tags.MULTI
-      const multi = tag === Tags.MULTI || (tag === null && cat.multi)
       const id = kind === KIND_MOVIE ? o.long('stream_id') : o.long('series_id')
       if (id === null) return
       const clean = Titles.clean(raw, cat.ranked)
@@ -592,6 +608,22 @@ export class SyncManager {
       // started is the earlier one, and that is what decides whether it counts as new.
       const shownYear = kind === KIND_SERIES && year !== null && released !== null && released >= 1900 && released <= year ? released : year
       const tmdb = Titles.tmdbId(o.str('tmdb')) ?? Titles.tmdbId(o.str('tmdb_id'))
+      let quality = clean.quality
+      if (quality === null) {
+        if (!catQuality.has(catId)) catQuality.set(catId, Titles.clean(cat.label).quality)
+        quality = catQuality.get(catId) ?? null
+      }
+      if (use === null) {
+        if (cat.adult) return
+        rest.add({
+          kind, id, name: clean.name, year: shownYear, language: Tags.language(tag) ?? cat.language ?? cat.spoken, tmdb,
+          container: o.str('container_extension'), quality, poster: o.str('stream_icon') ?? o.str('cover'),
+        })
+        return
+      }
+      // "MULTI Landman" names no language of its own, even inside a Dutch category.
+      const labelled = use.language !== null && tag !== Tags.MULTI
+      const multi = tag === Tags.MULTI || (tag === null && cat.multi)
       const seriesDub = kind === KIND_SERIES && clean.dubbed
       const name = seriesDub ? `${clean.name} (NL gesproken)` : clean.name
       let key: string | null = null
@@ -607,11 +639,6 @@ export class SyncManager {
         const n = (topCounters.get(catId) ?? 0) + 1
         topCounters.set(catId, n)
         topRank = n + 1000 * use.lang
-      }
-      let quality = clean.quality
-      if (quality === null) {
-        if (!catQuality.has(catId)) catQuality.set(catId, Titles.clean(cat.label).quality)
-        quality = catQuality.get(catId) ?? null
       }
       const rating0 = o.double('rating') ?? 0
       const plot = o.str('plot')
@@ -805,6 +832,27 @@ export class SyncManager {
     }
     if (chunk.length > 0) await write()
     return written
+  }
+
+  /**
+   * The titles once found in a language the viewer does not follow ([OTHER_LANGUAGE]): as the provider has them
+   * now. What it no longer has goes, like any other title. Not those that came in with the rest: they are [seen].
+   */
+  private async storeOthers(kind: number, gen: number, stored: ReadonlyMap<string, number>, seen: Set<string>): Promise<number> {
+    const prefix = kind === KIND_MOVIE ? 'm:' : 's:'
+    const had = (await this.db.catalog().withOtherLanguage()).filter((it) => it.key.startsWith(prefix) && !seen.has(it.key))
+    const found = await this.db.others.of(kind, new Set(had.map((it) => it.key)), new Set(had.map((it) => `${it.search}|${it.year ?? 0}`)))
+    const now = found.map((it) => it.core(gen))
+    now.forEach((it) => seen.add(it.key))
+    const changed = now.filter((it) => stored.get(it.key) !== it.coreHash)
+    if (changed.length === 0) return 0
+    const moved = await this.db.catalog().movedTitles(changed.map((it) => it.key), changed.map((it) => `${it.key}|${it.sourceId}`))
+    await this.db.catalog().upsertTitles(await this.keepProviderArt(changed, new Set()))
+    if (moved.length > 0) {
+      await this.db.catalog().deleteEpisodesOf(moved)
+      await this.db.catalog().expireDetail(moved)
+    }
+    return changed.length
   }
 
   /**

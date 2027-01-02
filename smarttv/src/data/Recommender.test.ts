@@ -8,6 +8,7 @@ import { sorted, sortedByDescending } from '../kit/collections'
 import { Scope } from '../kit/scope'
 import { Texts } from '../ui/Texts'
 import { KIND_MOVIE, KIND_SERIES } from './db/Entities'
+import { ContentIds, type ProgressEntity } from './db/UserDatabase'
 import { Card, type Catalog, type TitleQuery } from './Catalog'
 import type { EpisodeCalendar } from './EpisodeDates'
 import { Seed, Taste, type Library } from './Library'
@@ -135,17 +136,19 @@ function fakeCatalog(all: Card[], services: Service[] = []) {
       return sortedByDescending(all.filter((c) => matches(q, c)), (c) => c.rating).slice(q.offset, q.offset + q.limit)
     },
     byKeys: async (keys: readonly string[]) => new Map(all.filter((c) => keys.indexOf(c.key) >= 0).map((c) => [c.key, c] as [string, Card])),
+    listed: async (keys: readonly string[]) => new Map(all.filter((c) => keys.indexOf(c.key) >= 0).map((c) => [c.key, c] as [string, Card])),
     services: async () => services,
   } as unknown as Catalog
   return { catalog, asked }
 }
 
-function fakeLibrary(taste: Taste, hidden: string[] = [], mine: Card[] = []) {
+function fakeLibrary(taste: Taste, hidden: string[] = [], mine: Card[] = [], progress: ProgressEntity[] = []) {
   return {
     taste: async () => taste,
     continueWatching: async () => [] as Card[],
     myList: async () => mine,
     hidden: async () => new Set(hidden),
+    progressOf: async (key: string) => progress.filter((p) => p.titleKey === key),
   } as unknown as Library
 }
 
@@ -363,6 +366,16 @@ describe('Recommender film series', () => {
     expect(series[1].cards.map((c) => c.key)).toEqual(['m:t1', 'm:t2', 'm:t3'])
     // Further down, after the best of the year: the high place is for the row with all film series.
     expect(ids(rows).indexOf('col-404609')).toBeGreaterThan(ids(rows).indexOf('year'))
+  })
+
+  it('starts at the film you are at, with the ones before it to its left', async () => {
+    const { catalog } = fakeCatalog(films)
+    const of = (key: string, finished: boolean) => ({ contentId: ContentIds.movie(key), titleKey: key, positionMs: 60_000, finished }) as ProgressEntity
+    const row = async (...p: ProgressEntity[]) =>
+      (await new Recommender(catalog, fakeLibrary(watchedTaste(['m:t1']), [], [], p), fakeTrends([], {}, known), noCalendar, new Scope(), () => []).home(null, 0, false, WEDNESDAY)).find((x) => x.id === 'col-1241')!
+    expect((await row(of('m:t1', true))).start).toBe(1)
+    expect((await row(of('m:t1', true), of('m:t3', false))).start).toBe(2)
+    expect((await row()).start).toBe(0)
   })
 
   it('a film seen long ago no longer keeps its series on the page', async () => {

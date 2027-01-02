@@ -58,6 +58,7 @@ import nl.boschtv.tv.core.Genre
 import nl.boschtv.tv.core.Service
 import nl.boschtv.tv.data.Card
 import nl.boschtv.tv.data.CALENDAR_ROW
+import nl.boschtv.tv.data.FILM_SERIES
 import nl.boschtv.tv.data.HomeRow
 import nl.boschtv.tv.data.withoutTaken
 import nl.boschtv.tv.data.SeriesList
@@ -197,7 +198,9 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
         // Nothing on screen yet: the rows from the top as they become ready, the rest joins below them.
         val built = c.recommender.home(kind, service?.bit ?: 0L, kids, early = if (rows != null) null else { some -> withContext(Dispatchers.Main) { rows = some } })
         val was = lastId[0]
-        rows = built
+        // The row the remote is in stays where it is; a film series elsewhere moves on to the film you are at now.
+        val held = rows?.firstOrNull { it.id == lastRow }
+        rows = if (held == null) built else built.map { if (it.id == held.id) it.copy(start = held.start) else it }
         fresh = true
         c.homeRows[name] = built
         c.homeCache.save(name, built)
@@ -228,7 +231,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
     LaunchedEffect(rows, lastRow) {
         val l = rows ?: return@LaunchedEffect
         val i = l.indexOfFirst { it.id == lastRow }
-        for (j in (i - 2).coerceAtLeast(0)..(i + 3).coerceAtMost(l.size - 1)) if (j != i) warmRow(ctx, l[j], widen, rowAt[l[j].id] ?: 0)
+        for (j in (i - 2).coerceAtLeast(0)..(i + 3).coerceAtMost(l.size - 1)) if (j != i) warmRow(ctx, l[j], widen, rowAt[l[j].id] ?: l[j].start)
     }
 
     // The page colour, for the rows to fade the tile left of their ring into.
@@ -249,7 +252,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                             .focusProperties { enter = { if (lastRow != null && holds(list, lastId[0])) restore else first } }.focusGroup(),
                         contentPadding = PaddingValues(bottom = railsHeight - 60.dp),
                     ) {
-                        itemsIndexed(list, key = { _, r -> r.id }, contentType = { _, r -> r.style }) { i, row ->
+                        itemsIndexed(list, key = { _, r -> if (r.start > 0) "${r.id}@${r.start}" else r.id }, contentType = { _, r -> r.style }) { i, row ->
                             CardRow(
                                 row = row,
                                 onFocus = { card ->
@@ -263,6 +266,7 @@ fun HomeScreen(kind: Int?, service: Service?, nav: Nav, focus: FocusRequester, k
                                 onMore = if (row.id == CALENDAR_ROW) { { nav.openBrowse(BrowseArgs(row.title, TitleQuery(), calendar = true)) } }
                                     else row.more?.let { q -> { nav.openBrowse(BrowseArgs(row.title, q.copy(limit = 60))) } },
                                 restore = if (row.id == lastRow) restore else null, onFocusId = { lastId[0] = it; lastRow = row.id },
+                                start = row.start, ends = row.id.startsWith(FILM_SERIES),
                             )
                         }
                     }

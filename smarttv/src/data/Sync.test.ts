@@ -9,8 +9,9 @@ import { AppDatabase } from './db/AppDatabase'
 import { TitleCore, fingerprint } from './db/Entities'
 import { MemoryStorage, Prefs } from './Prefs'
 import { versionParts } from './AudioSplit'
-import { COPY, SAME, Version, dubbedIn, soundOf } from './Catalog'
+import { COPY, Catalog, SAME, Version, dubbedIn, soundOf } from './Catalog'
 import { CATALOG_FORMAT, Listing, SHARPER, SyncManager, SyncState, copyDesc, filmAlts, listingScore, seriesAlts, yearApart } from './Sync'
+import { Wanted } from './Wanted'
 import { Source, XtreamClient } from './xtream/Xtream'
 
 beforeAll(() => {
@@ -319,6 +320,36 @@ describe('SyncManager', () => {
     expect(await db.catalog().titleCount()).toBe(2)
     // Turkish is counted too, though this viewer does not follow it: Settings offers what there is.
     expect(Array.from(prefs.languageCounts.value).map(([l, n]) => l.name + n).sort()).toEqual(['PERSIAN3', 'TURKISH1'])
+  })
+
+  it('finds what is only there in another language when asked, and keeps it up to date', async () => {
+    const { db, sync, prefs } = await setup()
+    const catalog = new Catalog(db, null as never, prefs)
+    const sirat = film(1, 'Sirat (2025)', '5')
+    const list = [sirat, film(2, 'Sirat Two (2025)', '2'), film(3, 'Sirat Three (2025)', '2'), film(4, 'Sirat Three (2025)', '5', { tmdb: '1003' })]
+    provider({ vodCats: [...CATS.vodCats, { category_id: '5', category_name: 'Turkish Movies' }], vod: list })
+    expect((await sync.sync(src)).isSuccess).toBe(true)
+    const w = new Wanted({ text: 'sirat' })
+    const shown = async () => (await catalog.find(w, 10)).map((c) => c.key).sort()
+    expect(await shown()).toEqual(['m:t1002', 'm:t1003'])
+
+    const found = await catalog.elsewhere(w)
+    expect(found.map((it) => [it.card.key, it.languages])).toEqual([['m:t1001', [Language.TURKISH]]])
+    // It is there to open and play, and nowhere else.
+    expect((await db.catalog().title('m:t1001'))!.sourceId).toBe(1)
+    expect(await shown()).toEqual(['m:t1002', 'm:t1003'])
+    expect(await db.catalog().titleCount()).toBe(2)
+    expect((await catalog.byKeys(['m:t1001'])).size).toBe(1)
+    expect((await catalog.listed(['m:t1001'])).size).toBe(0)
+
+    // The provider puts it up again under another number, and later takes it down.
+    sirat.stream_id = 9
+    expect((await sync.sync(src)).isSuccess).toBe(true)
+    expect((await db.catalog().title('m:t1001'))!.sourceId).toBe(9)
+    list.shift()
+    expect((await sync.sync(src)).isSuccess).toBe(true)
+    expect(await db.catalog().title('m:t1001')).toBeNull()
+    expect(await catalog.elsewhere(w)).toEqual([])
   })
 
   it('leaves out copies with subtitles in the picture in a language the viewer does not follow', async () => {

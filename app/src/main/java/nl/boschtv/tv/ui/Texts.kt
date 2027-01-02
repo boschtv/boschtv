@@ -94,6 +94,9 @@ fun Language.title(): String = when (this) {
 /** "Persian": the language without what stands behind it between brackets. */
 private fun Language.short() = title().substringBefore(" (")
 
+/** What it is in, on a tile: "Spanish", "Spanish +2"; null when the provider does not say. */
+fun spokenIn(languages: List<Language>): String? = languages.firstOrNull()?.let { if (languages.size > 1) "${it.short()} +${languages.size - 1}" else it.short() }
+
 /** Country names as the TV writes them; the regions that are no country have a text of ours. */
 fun nl.boschtv.tv.core.Country.title(): String = when (this) {
     nl.boschtv.tv.core.Country.LATIN_AMERICA -> R.string.country_LATIN_AMERICA

@@ -111,6 +111,7 @@ data class TitleQuery(
 ) {
     private fun where(args: MutableList<Any>): String {
         val w = ArrayList<String>()
+        w += "lang < $OTHER_LANGUAGE"
         kind?.let { w += "kind = ?"; args += it }
         if (genresAll != 0L) { w += "(genres & ?) = ?"; args += genresAll; args += genresAll }
         if (genresAny != 0L) { w += "(genres & ?) != 0"; args += genresAny }
@@ -217,6 +218,7 @@ class Catalog(
     private val prefs: Prefs,
     /** What is known of the provider's files: resolution, codec, HDR, weight. */
     val files: FileInfos,
+    private val others: OtherTitles,
 ) {
     /** Fills in what the provider left out of an episode list (name, picture, description); set by the app when it can. */
     var completeEpisodes: (suspend (List<EpisodeEntity>) -> List<EpisodeEntity>)? = null
@@ -240,6 +242,8 @@ class Catalog(
     suspend fun byKeys(keys: List<String>): Map<String, Card> = withContext(Dispatchers.IO) {
         keys.chunked(500).flatMap { dao.rowsByKeys(it) }.associate { it.key to it.toCard() }
     }
+    /** [byKeys], without what was only found with "Search all languages": for the app's own rows. */
+    suspend fun listed(keys: List<String>): Map<String, Card> = byKeys(keys).filterValues { it.lang < OTHER_LANGUAGE }
     suspend fun title(key: String): TitleEntity? = withContext(Dispatchers.IO) { dao.title(key) }
 
     /** The titles with [text] in their name, the best first. */
@@ -274,6 +278,29 @@ class Catalog(
             // Only now: typing on stops it halfway.
             settled += c.key
         }
+    }
+
+    /** A title in languages the viewer does not follow, and which. */
+    class Elsewhere(val card: Card, val languages: List<Language>)
+
+    /**
+     * What [w] finds in the languages the viewer does not follow, without what the catalog has already. They are
+     * stored as they are shown: a title opens, plays and is kept by its key.
+     */
+    suspend fun elsewhere(w: Wanted, limit: Int = 60): List<Elsewhere> = withContext(Dispatchers.IO) {
+        val found = others.search(w).take(4 * limit)
+        val here = found.map { it.key }.chunked(500).flatMap { dao.rowsByKeys(it) }.filter { it.lang < OTHER_LANGUAGE }.mapTo(HashSet()) { it.key }
+        // In the catalog under a number that one of the two listings does not have.
+        val alike = dao.namedHere(found.map { it.listings.first().fold }.distinct()).groupBy({ "${it.key[0]}|${it.search}|${it.year ?: 0}" }) { it.key }
+        val new = found.filter { t ->
+            val same = t.listings.first().let { alike["${t.key[0]}|${it.fold}|${it.year ?: 0}"] }.orEmpty()
+            t.key !in here && same.none { ":n:" in it || ":n:" in t.key }
+        }.take(limit)
+        val stored = dao.fingerprints(new.map { it.key }).associate { it.key to it.coreHash }
+        val fresh = new.map { it.core(System.currentTimeMillis()) }.filter { stored[it.key] != it.coreHash }
+        if (fresh.isNotEmpty()) dao.upsertTitles(fresh)
+        val cards = dao.rowsByKeys(new.map { it.key }).associate { it.key to it.toCard() }
+        new.mapNotNull { t -> cards[t.key]?.let { Elsewhere(it, t.languages) } }
     }
 
     suspend fun total(w: Wanted): Int = if (w.named) named(w).size else count(w.query())

@@ -1,6 +1,7 @@
 package nl.boschtv.tv
 
 import nl.boschtv.tv.data.SeriesList
+import nl.boschtv.tv.data.SeriesPlace
 import nl.boschtv.tv.data.db.ContentIds
 import nl.boschtv.tv.data.db.ProgressEntity
 import org.junit.Assert.assertEquals
@@ -52,5 +53,35 @@ class SeriesListTest {
         assertEquals(2, SeriesList.at(keys, listOf(row("m:t1", 0, true), row("m:t3", 40, false))))
         assertEquals(0, SeriesList.at(keys, keys.map { row(it, 0, true) }))
         assertEquals(0, SeriesList.at(emptyList(), emptyList()))
+    }
+
+    private val now = 1_800_000_000L
+    private fun place(id: Long, liked: Float, busy: Boolean = false, seen: Boolean = false, daysAgo: List<Int> = listOf(400, 400)) =
+        SeriesPlace(id, liked, busy, seen, daysAgo.map { now - it * 86_400L })
+
+    @Test fun theOneYouAreInTheMiddleOfFirstThoseSeenWholeLast() {
+        val all = listOf(place(1, 9f, seen = true), place(2, 1f), place(3, 0.5f, busy = true), place(4, 0.1f, daysAgo = listOf(400, 3)), place(5, 8f, busy = true, seen = true))
+        assertEquals(listOf(3L, 4L, 2L, 1L, 5L), SeriesList.order(all, 0, now))
+    }
+
+    @Test fun theBestChangePlacesEveryDayAndTheOthersStay() {
+        val all = (1..25).map { place(it.toLong(), 100f - it) }
+        assertEquals((1L..25L).toList(), SeriesList.order(all, 0, now))
+        assertEquals((8L..20L) + (1L..7L) + (21L..25L), SeriesList.order(all, 1, now))
+        assertEquals((15L..20L) + (1L..14L) + (21L..25L), SeriesList.order(all, 2, now))
+    }
+
+    @Test fun aNewFilmBringsItsSeriesForwardForThreeWeeks() {
+        fun first(daysAgo: List<Int>) = SeriesList.order(listOf(place(1, 2f), place(2, 1f, daysAgo = daysAgo)), 0, now).first()
+        assertEquals(2L, first(listOf(400, 20)))
+        assertEquals(1L, first(listOf(400, 22)))
+        // A catalog put in anew, or without dates, has no new films.
+        assertEquals(1L, first(listOf(2, 2)))
+        assertEquals(1L, SeriesList.order(listOf(place(1, 2f), SeriesPlace(2, 1f, false, false, listOf(0, now))), 0, now).first())
+    }
+
+    @Test fun noMoreThanThreeWithANewFilmNewestFirst() {
+        val all = listOf(place(9, 50f)) + (1..5).map { place(it.toLong(), it.toFloat(), daysAgo = listOf(400, it)) }
+        assertEquals(listOf(1L, 2L, 3L, 9L, 5L, 4L), SeriesList.order(all, 0, now))
     }
 }

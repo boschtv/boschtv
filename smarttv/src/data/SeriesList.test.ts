@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import file from '../../../app/src/main/assets/filmseries.txt?raw'
 import { ContentIds, type ProgressEntity } from './db/UserDatabase'
-import { SeriesList } from './SeriesList'
+import { SeriesList, type SeriesPlace } from './SeriesList'
 
 describe('SeriesListTest', () => {
   const all = SeriesList.parse(file)
@@ -45,5 +45,37 @@ describe('SeriesListTest', () => {
     expect(SeriesList.at(keys, [row('m:t1', 0, true), row('m:t3', 40, false)])).toBe(2)
     expect(SeriesList.at(keys, keys.map((k) => row(k, 0, true)))).toBe(0)
     expect(SeriesList.at([], [])).toBe(0)
+  })
+
+  const now = 1_800_000_000
+  const place = (id: number, liked: number, more: { busy?: boolean; seen?: boolean; daysAgo?: number[] } = {}): SeriesPlace => ({
+    id, liked, busy: more.busy ?? false, seen: more.seen ?? false, added: (more.daysAgo ?? [400, 400]).map((it) => now - it * 86_400),
+  })
+  const to = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
+
+  it('theOneYouAreInTheMiddleOfFirstThoseSeenWholeLast', () => {
+    const all = [place(1, 9, { seen: true }), place(2, 1), place(3, 0.5, { busy: true }), place(4, 0.1, { daysAgo: [400, 3] }), place(5, 8, { busy: true, seen: true })]
+    expect(SeriesList.order(all, 0, now)).toEqual([3, 4, 2, 1, 5])
+  })
+
+  it('theBestChangePlacesEveryDayAndTheOthersStay', () => {
+    const all = to(1, 25).map((it) => place(it, 100 - it))
+    expect(SeriesList.order(all, 0, now)).toEqual(to(1, 25))
+    expect(SeriesList.order(all, 1, now)).toEqual([...to(8, 20), ...to(1, 7), ...to(21, 25)])
+    expect(SeriesList.order(all, 2, now)).toEqual([...to(15, 20), ...to(1, 14), ...to(21, 25)])
+  })
+
+  it('aNewFilmBringsItsSeriesForwardForThreeWeeks', () => {
+    const first = (daysAgo: number[]) => SeriesList.order([place(1, 2), place(2, 1, { daysAgo })], 0, now)[0]
+    expect(first([400, 20])).toBe(2)
+    expect(first([400, 22])).toBe(1)
+    // A catalog put in anew, or without dates, has no new films.
+    expect(first([2, 2])).toBe(1)
+    expect(SeriesList.order([place(1, 2), { id: 2, liked: 1, busy: false, seen: false, added: [0, now] }], 0, now)[0]).toBe(1)
+  })
+
+  it('noMoreThanThreeWithANewFilmNewestFirst', () => {
+    const all = [place(9, 50), ...to(1, 5).map((it) => place(it, it, { daysAgo: [400, it] }))]
+    expect(SeriesList.order(all, 0, now)).toEqual([1, 2, 3, 9, 5, 4])
   })
 })

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Alphabet } from '../core/Alphabet'
 import { KEnum, maskHas } from '../core/Kt'
 import { Genre, Mix, type Service } from '../core/Taxonomy'
-import { Sort, type Card, type Catalog } from '../data/Catalog'
+import { Sort, type Card, type Catalog, type Elsewhere } from '../data/Catalog'
 import type { LiveChannel } from '../data/LiveChannels'
 import { Hit, type Hits } from '../data/LiveSearch'
 import { KIND_MOVIE, KIND_SERIES } from '../data/db/Entities'
@@ -35,7 +35,7 @@ import { useLiveHits } from './LiveSearch'
 import { panelNote, SidePanel } from './Notifications'
 import { isImeCancel, isImeDone, useKeyboardHidden } from './components/Ime'
 import { SymIcon, type Sym } from './Sym'
-import { counted, genreTitle, kindTitle, mixTitle, partTitle, plural, sortTitle, t, Texts, wantedTitle, yearsTitle, type StringKey } from './Texts'
+import { counted, genreTitle, kindTitle, mixTitle, partTitle, plural, sortTitle, spokenIn, t, Texts, wantedTitle, yearsTitle, type StringKey } from './Texts'
 import css from './Search.module.css'
 
 const PAGE = 60
@@ -106,6 +106,34 @@ export async function lookFurther(catalog: Catalog, f: Found): Promise<Found> {
   return { ...f, cards: f.cards.concat(more), total: more.length === 0 ? f.cards.length : f.total }
 }
 
+/** Looking in the languages the viewer does not follow. */
+export interface Others {
+  asked: boolean
+  /** What is there; null until it is known. */
+  there: readonly Elsewhere[] | null
+  ask: () => void
+}
+
+/** Asked for one search at a time: another text or filter starts without. Shared with the phone's search page. */
+export function useOthers(w: Wanted, catalog: Catalog): Others {
+  const id = JSON.stringify([w.text, w.kind, w.genres, w.years])
+  const [at, setAt] = useState<{ id: string; there: readonly Elsewhere[] | null } | null>(null)
+  const now = at !== null && at.id === id ? at : null
+  const asked = now !== null
+  useLaunched(
+    async (s) => {
+      if (!asked) return
+      const there = (await s.guard(orNull(() => catalog.elsewhere(w)))) ?? []
+      setAt({ id, there })
+    },
+    [id, asked],
+  )
+  return useMemo(() => ({ asked, there: now?.there ?? null, ask: () => setAt((was) => (was?.id === id ? was : { id, there: null })) }), [asked, now, id])
+}
+
+/** All there is in the viewer's own languages is on the page, and the same can be looked for in the others. */
+export const othersToo = (f: Found): boolean => f.w.typed && f.w.genres === 0 && f.w.services === 0 && !f.w.kids && f.cards.length >= f.total
+
 /** The lines under the field (on a phone: the chips). Sort is the one that is no [Part]. */
 export class Line extends KEnum<'KIND' | 'GENRES' | 'YEARS' | 'SORT'> {
   static readonly entries: Line[] = []
@@ -169,7 +197,7 @@ export function useGenreTiles(services: number, kids: boolean): readonly GenreTi
 /** The page's own lines. */
 type Row =
   | { kind: 'whole'; key: string; size: number; draw: () => ReactNode }
-  | { kind: 'posters'; key: string; cards: readonly Card[]; first: boolean; near: boolean }
+  | { kind: 'posters'; key: string; cards: readonly Card[]; first: boolean; near: boolean; words?: ReadonlyArray<string | null> }
 
 /**
  * Type a name, choose kinds, genres and years, or both at once. Before anything was asked it shows what is popular and
@@ -191,6 +219,7 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
   const field = useFocusRequester()
   const firstKey = useFocusRequester()
   const firstFound = useFocusRequester()
+  const firstElsewhere = useFocusRequester()
   const lines = useConst(() => new Map(Line.entries.map((it) => [it, new FocusRequester()])))
   // Asked for by name, tried until it is there: what it goes to is only drawn after the choice that asks for it.
   const [go, setGo] = useState<{ to: FocusRequester } | null>(null)
@@ -242,6 +271,8 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
     toFirst.current = false
     goTo(found.total > 0 ? firstFound : field)
   }, [found, firstFound, field])
+
+  const others = useOthers(w, c.catalog)
 
   const popular = useProduce<readonly Card[]>([], async () => (await orNull(() => c.recommender.popular(services, kids))) ?? [], [services, kids])
   const genres = useGenreTiles(services, kids)
@@ -334,8 +365,24 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
         posters(f.plain.slice(0, 10), 0)
       }
     }
+    if (!othersToo(f)) return out
+    const there = others.there
+    if (there === null || there.length === 0) {
+      // The button stays where it is, also when there is nothing: the remote is on it.
+      whole('everywhere', 48, () => (
+        <div className={css.everywhere}>
+          <Pill text={t(others.asked && there === null ? 'loading' : 'search_all_languages')} onClick={others.ask} selected />
+          {there !== null ? <div className={'text-bodyLarge ' + css.noneElsewhere}>{t('nothing_other_languages')}</div> : null}
+        </div>
+      ))
+      return out
+    }
+    whole('elsewhere', 39, () => <div className={css.elsewhere}><Heading text={t('in_other_languages')} /></div>)
+    chunked(there, COLUMNS).forEach((five, i) =>
+      out.push({ kind: 'posters', key: 'o' + i, cards: five.map((it) => it.card), first: i === 0, near: false, words: five.map((it) => spokenIn(it.languages)) }),
+    )
     return out
-  }, [found, w, popular, genres, live, only, service, nav, setArt])
+  }, [found, w, popular, genres, live, only, service, nav, setArt, others])
 
   // In Kotlin all of this is one grid: a line of its own for the headings, a cell for each poster. Compose keeps
   // that grid on its first ITEM in sight, so the list of lines says which items its lines hold.
@@ -345,13 +392,24 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
     const first: number[] = []
     rows.forEach((row, i) => {
       first.push(keys.length)
-      for (const key of row.kind === 'posters' ? row.cards.map((it) => it.key) : ['#' + row.key]) {
+      for (const key of row.kind === 'posters' ? row.cards.map((it) => (row.words ? 'other ' : '') + it.key) : ['#' + row.key]) {
         keys.push(key)
         lineOf.push(i)
       }
     })
     return { count: keys.length, key: (item) => keys[item], first: (line) => first[line], line: (item) => lineOf[item] }
   }, [rows])
+
+  // What was found may still be below the screen, where there is nothing to go to yet.
+  const there = others.there
+  useEffect(() => {
+    if (there === null || there.length === 0) return
+    const at = items.count - there.length - 1
+    if (at < 0 || items.key(at) !== '#elsewhere') return
+    void list.scrollToItem(at)
+    goTo(firstElsewhere)
+    // Only when they come in, not with every change of the list above them.
+  }, [there])
 
   const draw = (i: number): ReactNode => {
     const row = rows[i]
@@ -361,7 +419,7 @@ export function SearchScreen(p: { nav: Nav; focus: FocusRequester; service?: Ser
         {row.near && found ? <Near f={found} more={more} /> : null}
         {row.cards.map((card, n) => (
           <div key={card.key} className={css.cell} data-cell={card.key}>
-            <PosterCard card={card} small onClick={() => nav.openTitle(card.key)} onFocus={() => setArt(card.poster)} focus={row.first && n === 0 ? { requester: firstFound } : undefined} hostedRing />
+            <PosterCard card={card} small onClick={() => nav.openTitle(card.key)} onFocus={() => setArt(card.poster)} focus={row.first && n === 0 ? { requester: row.words ? firstElsewhere : firstFound } : undefined} word={row.words?.[n]} hostedRing />
           </div>
         ))}
       </div>

@@ -12,6 +12,7 @@ import {
 import { CatalogDao, ChannelDao, TrendDao } from './Daos'
 import { GuideSoon } from './GuideSoon'
 import { orDefault, orNull } from '../../kit/scope'
+import { OtherTitles } from '../OtherTitles'
 import { CATALOG_IDB_STORES, SnapshotStore, type RowMigration, type StoreOptions } from './Store'
 import { ProgrammeTable, Table } from './Table'
 import { TitleTexts, type TitleLite } from './TitleTexts'
@@ -79,6 +80,8 @@ export class AppDatabase {
     private readonly store: SnapshotStore,
     /** What is on over the next two days: answers while the guide itself is still being read. */
     readonly soon: GuideSoon,
+    /** What the provider has in the languages the viewer does not follow. */
+    readonly others: OtherTitles,
   ) {
     this.texts = new TitleTexts(idb, this.titleTable)
   }
@@ -157,7 +160,7 @@ export class AppDatabase {
         if (names.has(d.programmeTable.name)) await orNull(() => d.soon.write(d.programmeTable))
       },
     })
-    const db = new AppDatabase(idb, store, new GuideSoon(idb))
+    const db = new AppDatabase(idb, store, new GuideSoon(idb), new OtherTitles(idb))
     holder.db = db
     ;(store as unknown as { tables: unknown }).tables = tablesOf()
     await store.load()
@@ -188,6 +191,7 @@ export class AppDatabase {
   async clearAllTables(): Promise<void> {
     await this.guide()
     this.tables().forEach((t) => t.clear())
+    await orNull(() => this.others.clear())
     await this.flush()
   }
 

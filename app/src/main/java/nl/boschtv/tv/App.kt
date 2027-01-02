@@ -69,7 +69,8 @@ class AppContainer(private val app: Application) {
         .retryOnConnectionFailure(true)
         .build()
     val client = XtreamClient(http)
-    val catalog = Catalog(db, client, prefs, nl.boschtv.tv.data.FileInfos(app, subscription))
+    private val otherTitles = nl.boschtv.tv.data.OtherTitles(app.filesDir, subscription)
+    val catalog = Catalog(db, client, prefs, nl.boschtv.tv.data.FileInfos(app, subscription), otherTitles)
     val profiles = nl.boschtv.tv.data.Profiles(user, prefs, scope)
     val library = Library(user, db.channels(), catalog, profiles)
     val trends = nl.boschtv.tv.data.Trends(db, http, prefs, BuildConfig.TMDB_TOKEN)
@@ -140,7 +141,7 @@ class AppContainer(private val app: Application) {
     val devicesWindows = nl.boschtv.tv.data.household.DevicesWindows(
         household, scope + kotlinx.coroutines.Dispatchers.Main.immediate, prefs::source, prefs::devicesAsked, prefs::saveDevicesAsked,
     )
-    val sync = SyncManager(db, client, prefs) {
+    val sync = SyncManager(db, client, prefs, otherTitles) {
         catalog.invalidate(); live.invalidate()
         // Films other devices know of may be in this catalog under another number.
         household.catalogChanged()
@@ -181,7 +182,7 @@ class AppContainer(private val app: Application) {
     suspend fun logout() {
         val next = prefs.logout()
         kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { db.clearAllTables() } }
-        catalog.files.clear()
+        catalog.files.clear(); otherTitles.clear()
         homeRows.clear(); homeCache.forget(subscription)
         catalog.invalidate(); live.invalidate()
         sync.version.value++
@@ -195,7 +196,7 @@ class AppContainer(private val app: Application) {
         if (id == subscription) return
         prefs.removeSubscription(id)
         homeCache.forget(id)
-        kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { app.deleteDatabase(AppDatabase.nameFor(id)); app.deleteSharedPreferences(nl.boschtv.tv.data.FileInfos.nameFor(id)) } }
+        kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { app.deleteDatabase(AppDatabase.nameFor(id)); nl.boschtv.tv.data.OtherTitles(app.filesDir, id).clear(); app.deleteSharedPreferences(nl.boschtv.tv.data.FileInfos.nameFor(id)) } }
     }
 
     /** Goes on with subscription [id]: the app starts again on that subscription's catalog. */

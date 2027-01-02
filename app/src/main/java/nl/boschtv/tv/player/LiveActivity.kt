@@ -857,9 +857,11 @@ class LiveActivity : ComponentActivity() {
     /** The film player's controls, for live TV: the programme's title top left, Play in front of the time bar. */
     @Composable
     private fun PlaybackBar() {
-        val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(1000) } }
+        val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(500) } }
         val ch = s.current ?: return
-        val p = s.replay ?: s.programmes.firstOrNull { val at = session.position(); it.start <= at && it.stop > at } ?: s.programmes.firstOrNull()
+        val at = session.position()
+        val p = s.replay ?: (s.programmes + listOfNotNull(s.passed)).firstOrNull { it.start <= at && it.stop > at } ?: if (s.behind) null else s.programmes.firstOrNull()
+        val later = s.behind || s.replay != null
         val camera = raceCamera(ch, s)
         val name = camera?.let { nl.boschtv.tv.ui.cameraTitle(it) } ?: ch.name
         val play = remember { FocusRequester() }
@@ -883,27 +885,24 @@ class LiveActivity : ComponentActivity() {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     IconAction(if (s.paused) Sym.PlayArrow else Sym.Pause, stringResource(if (s.paused) R.string.play else R.string.pause), { session.togglePause(); showBar() },
                         Modifier.focusRequester(play).onFocusChanged { barOnPlay = it.isFocused }, size = 40.dp, caption = false)
-                    val at = session.position()
-                    Text(hm(at), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
+                    Text(if (later) LiveBar.hms(at) else hm(at), style = MaterialTheme.typography.titleMedium, color = Ink.Text)
                     // The programme from start to end; the part up to the live moment is there, the rest is still to come.
+                    val line = LiveBar.of(p?.start, p?.stop, at, now, s.replay != null)
                     Box(Modifier.weight(1f).height(18.dp), contentAlignment = Alignment.CenterStart) {
-                        val span = p?.let { (it.stop - it.start).coerceAtLeast(1).toFloat() }
-                        val pos = if (p != null && span != null) ((at - p.start) / span).coerceIn(0f, 1f) else 1f
-                        val live = if (p != null && span != null) ((now - p.start) / span).coerceIn(0f, 1f) else 1f
+                        val live = line.live
                         Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0x33FFFFFF)))
-                        Box(Modifier.fillMaxWidth(live).height(4.dp).clip(CircleShape).background(Color(0x55FFFFFF)))
-                        Box(Modifier.fillMaxWidth(pos).height(4.dp).clip(CircleShape).background(Ink.Accent))
-                        if (s.replay == null) Box(Modifier.fillMaxWidth(live).height(14.dp), contentAlignment = Alignment.CenterEnd) {
+                        if (live != null) Box(Modifier.fillMaxWidth(live).height(4.dp).clip(CircleShape).background(Color(0x55FFFFFF)))
+                        Box(Modifier.fillMaxWidth(line.at).height(4.dp).clip(CircleShape).background(Ink.Accent))
+                        // Where the programme on screen ends, when live is past it.
+                        line.end?.let { Box(Modifier.fillMaxWidth(it).height(8.dp), contentAlignment = Alignment.CenterEnd) { Box(Modifier.width(2.dp).height(8.dp).background(Color(0xCCFFFFFF))) } }
+                        if (live != null) Box(Modifier.fillMaxWidth(live).height(14.dp), contentAlignment = Alignment.CenterEnd) {
                             Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(2.dp)).background(LiveRed))
                         }
                     }
-                    if (!s.behind && s.replay == null) LiveBadge()
                     // How far behind live; of a programme that is over, how much of it is left.
-                    else {
-                        val over = s.replay?.takeIf { it.stop <= now }
-                        val left = if (over != null) over.stop - at else (now - at).coerceAtLeast(0)
-                        if (left >= 0) Text("−" + clock(left), style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
-                    }
+                    if (later) Text("−" + clock(line.left), style = MaterialTheme.typography.titleMedium, color = Ink.Soft)
+                    // Red is live; behind it the same word in grey stands for the line at the live moment.
+                    if (line.live != null) LiveBadge(on = !later)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Everything reachable from here with OK and the arrows: a Google TV remote has no Info, Guide
@@ -1170,9 +1169,9 @@ private fun ClipBadge(clip: Clip, modifier: Modifier) {
 }
 
 @Composable
-fun LiveBadge(modifier: Modifier = Modifier) {
+fun LiveBadge(modifier: Modifier = Modifier, on: Boolean = true) {
     Text(stringResource(R.string.live_badge), style = MaterialTheme.typography.labelMedium, color = Color.White,
-        modifier = modifier.clip(RoundedCornerShape(4.dp)).background(LiveRed).padding(horizontal = 7.dp, vertical = 2.dp))
+        modifier = modifier.clip(RoundedCornerShape(4.dp)).background(if (on) LiveRed else Color(0x33FFFFFF)).padding(horizontal = 7.dp, vertical = 2.dp))
 }
 
 /** The camera of a race that is on, when it was picked as one ([LiveState.broadcast]); zapped to, it is a channel as any other. */

@@ -238,6 +238,13 @@ function languageShort(language: Language): string {
   return languageTitle(language).split(' (')[0] as string
 }
 
+/** What it is in, on a tile: "Spanish", "Spanish +2"; null when the provider does not say. */
+export function spokenIn(languages: readonly Language[]): string | null {
+  const first = languages[0]
+  if (first === undefined) return null
+  return languages.length > 1 ? `${languageShort(first)} +${languages.length - 1}` : languageShort(first)
+}
+
 const COUNTRY_KEYS = {
   LATIN_AMERICA: 'country_LATIN_AMERICA', CARIBBEAN: 'country_CARIBBEAN', BALKANS: 'country_BALKANS', KURDISTAN: 'country_KURDISTAN',
   ARAB_WORLD: 'country_ARAB_WORLD', ASIA: 'country_ASIA', AFRICA: 'country_AFRICA', INTERNATIONAL: 'country_INTERNATIONAL',
