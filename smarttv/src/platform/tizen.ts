@@ -1,7 +1,10 @@
+import { BuildConfig } from '../BuildConfig'
 import { Key } from '../kit/keys'
+import { starter } from '../kit/ownFile'
 import { AvplayEngine } from '../player/engine/AvplayEngine'
 import { directFirst, type Fetcher } from './directFirst'
-import { UpdateRefused, type Device, type Platform } from './Platform'
+import { UpdateRefused, type Device, type Platform, type SelfUpdate } from './Platform'
+import { fetchNextFor } from './tizenUpdate'
 
 /**
  * Samsung Tizen TV. Facts and what is still unproven are in platforms/tizen/README.md.
@@ -94,6 +97,8 @@ export interface TizenEnv {
   document(): Pick<Document, 'addEventListener' | 'removeEventListener' | 'hidden'>
   userAgent(): string
   screenWidth(): number
+  /** See [SelfUpdate.fetchNext]. */
+  fetchNext?: SelfUpdate['fetchNext']
 }
 
 const DOWNLOAD_TIMEOUT_MS = 180000
@@ -115,6 +120,7 @@ function realEnv(): TizenEnv {
     document: () => document,
     userAgent: () => navigator.userAgent,
     screenWidth: () => window.screen.width,
+    fetchNext: fetchNextFor(starter(), BuildConfig.SAMSUNG_UPDATES),
   }
 }
 
@@ -295,12 +301,13 @@ export function createTizen(env: TizenEnv): Platform {
     // nobody could try it on a Samsung TV, so the login screen shows no QR card here.
     phoneSetup: null,
 
-    // A Samsung TV installs only a package signed for it by its owner: the app can say a new version is
-    // out, not install it (docs/install/samsung.md, Apps2Samsung).
+    // A Samsung TV installs only a package signed for it by its owner, so the app keeps newer versions itself
+    // (tizenUpdate.ts). A package without the starter for that can only say that a new version is out.
     selfUpdate: {
       installs: false,
       install: () => Promise.reject(new UpdateRefused('install', 'a Samsung TV installs only what its owner signed')),
       openStore: async () => false,
+      fetchNext: env.fetchNext,
     },
   }
   return platform

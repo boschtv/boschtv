@@ -46,6 +46,9 @@
     <string name="open_homebrew">Open Homebrew Channel</string>
     <string name="homebrew_failed">Homebrew Channel could not be opened. The install guide on GitHub (boschtv/boschtv) shows how to update.</string>
     <string name="update_reinstall">Install it the same way as the first time, for example with Apps2Samsung.</string>
+    <string name="update_ready">BoschTV %1$s opens the next time you start the app</string>
+    <string name="update_restart">Restart BoschTV now</string>
+    <string name="update_went_back">BoschTV %1$s did not open properly here, so you have the previous version back.</string>
     <string name="choose_service">Choose a streaming service</string>
     <string name="what_to_watch">What do you want to watch?</string>
     <string name="catalog_updating">Updating catalog… %1$d%%</string>

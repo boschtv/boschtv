@@ -43,6 +43,13 @@ function updateList(): string {
   const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\//.exec(local['update.url'] ?? '')
   return m ? `https://raw.githubusercontent.com/${m[1]}/main/docs/install/lg.json` : ''
 }
+// The same repo's website carries the files the Samsung app updates itself with (.github/workflows/website.yml).
+// SAMSUNG_UPDATES overrides the address (empty: off).
+function samsungUpdates(): string {
+  if (process.env.SAMSUNG_UPDATES !== undefined) return process.env.SAMSUNG_UPDATES
+  const m = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\//.exec(updateList())
+  return m ? `https://${m[1].toLowerCase()}.github.io/${m[2]}/samsung/update.json` : ''
+}
 
 // OUT_DIR and PORT let two people (or two test runs) build and serve side by side without
 // overwriting each other's dist/web.
@@ -73,6 +80,7 @@ export default defineConfig({
     __SYNC_URL__: JSON.stringify(secret('SYNC_URL', 'sync.url')),
     __SYNC_APP_KEY__: JSON.stringify(secret('SYNC_APP_KEY', 'sync.appKey')),
     __UPDATE_LIST__: JSON.stringify(updateList()),
+    __SAMSUNG_UPDATES__: JSON.stringify(samsungUpdates()),
     __TEXT_GRID__: JSON.stringify(textGrid),
     __OWN_LOGOS__: JSON.stringify(ownLogos),
   },

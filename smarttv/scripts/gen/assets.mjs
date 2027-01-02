@@ -38,10 +38,11 @@ export function generateAssets() {
   prune(out)
 
   const ts = HEADER +
+    `import { ownFile } from '../kit/ownFile'\n` +
     `/** Illustrated profile avatars, "<style>/<nn>" (the part after "art:" in a stored avatar). */\n` +
     `export const avatarArt: readonly string[] = ${JSON.stringify(ids)}\n` +
-    `/** Where an avatar's drawing is served, relative to the app's own address. */\n` +
-    `export const avatarUrl = (id: string): string => \`gen/avatars/\${id}.svg\`\n`
+    `/** Where an avatar's drawing is. */\n` +
+    `export const avatarUrl = (id: string): string => ownFile(\`gen/avatars/\${id}.svg\`)\n`
   changed = writeIfChanged(join(genDir, 'assets.ts'), ts) || changed
   return { lines: [`assets: ${ids.length} avatars in ${new Set(ids.map((i) => i.split('/')[0])).size} styles`], changed }
 }

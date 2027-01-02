@@ -96,8 +96,9 @@ export interface Platform {
 /**
  * A new version on this TV. On LG the app's own service downloads the package and hands it to the TV's
  * installer, as Homebrew Channel does ([installs] true; not tried on a real TV). On Samsung a package must
- * be signed for that one TV by its owner, so the app can only say that a new version is out ([installs]
- * false): it is installed again as the first one was (docs/install/samsung.md).
+ * be signed for that one TV by its owner, so the package stays as it is and the app keeps the newer version
+ * itself ([fetchNext]; src/boot/versions.ts). A package from before that can only say that a new version is out:
+ * it is installed again as the first one was (docs/install/samsung.md).
  */
 export interface SelfUpdate {
   readonly installs: boolean
@@ -113,7 +114,23 @@ export interface SelfUpdate {
    * is none or it could not be opened.
    */
   openStore(): Promise<boolean>
+  /**
+   * Looks for a newer version and gets it ready, without anything on screen: it opens at the next start.
+   * [progress] is only heard when there is something to download. Rejects when it could not look or download.
+   * Undefined where the app cannot do that.
+   */
+  readonly fetchNext?: (progress: (versionName: string, p: number) => void) => Promise<NextVersion>
 }
+
+/** What [SelfUpdate.fetchNext] found. */
+export type NextVersion =
+  | { found: 'nothing' }
+  /** Opens at the next start. */
+  | { found: 'ready'; versionName: string }
+  /** It did not open properly on this TV: the app went back, and waits for the version after it. */
+  | { found: 'broken'; versionName: string }
+  /** The installed package is too old to open it: to be installed by hand once. */
+  | { found: 'reinstall'; versionName: string }
 
 /** The download or the TV's installer said no: [stage] says which, [message] what it said. */
 export class UpdateRefused extends Error {

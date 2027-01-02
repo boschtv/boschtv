@@ -82,10 +82,11 @@ export function checkEmoji(used, have) {
 
 export function emojiModule(have) {
   return HEADER +
+    `import { ownFile } from '../kit/ownFile'\n` +
     `/** The emoji that have a picture in public/emoji, by file name: code points in hex joined by "_", without the variation selector. */\n` +
     `export const emojiFiles: readonly string[] = ${JSON.stringify(have)}\n` +
-    `/** Where an emoji's drawing is served, relative to the app's own address. */\n` +
-    `export const emojiUrl = (key: string): string => \`emoji/\${key}.svg\`\n`
+    `/** Where an emoji's drawing is. */\n` +
+    `export const emojiUrl = (key: string): string => ownFile(\`emoji/\${key}.svg\`)\n`
 }
 
 export function generateEmoji() {

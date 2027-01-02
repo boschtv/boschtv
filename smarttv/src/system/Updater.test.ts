@@ -147,3 +147,50 @@ describe('Updater', () => {
     expect(u.state.value).toBeInstanceOf(UpdaterAvailable)
   })
 })
+
+describe('on Samsung, by itself', () => {
+  const samsung = (fetchNext: NonNullable<SelfUpdate['fetchNext']>) => {
+    const http = fakeHttp(() => list('9.0.0'))
+    return { http, u: new Updater(http, { ...tv(false), fetchNext }, 'https://x/lg.json', '2.33.0') }
+  }
+
+  it('downloads without a question, and does not look at the LG list', async () => {
+    const seen: string[] = []
+    const { http, u } = samsung(async (progress) => {
+      progress('2.34.0', 0.5)
+      seen.push(u.state.value.kind)
+      return { found: 'ready', versionName: '2.34.0' }
+    })
+    expect(u.byItself).toBe(true)
+    await u.check()
+    expect(seen).toEqual(['fetching'])
+    expect(u.state.value).toMatchObject({ kind: 'ready', versionName: '2.34.0' })
+    expect(http.asked).toEqual([])
+  })
+
+  it('tells what else it found', async () => {
+    for (const [found, kind] of [['nothing', 'upToDate'], ['broken', 'wentBack'], ['reinstall', 'available']] as const) {
+      const { u } = samsung(async () => (found === 'nothing' ? { found } : { found, versionName: '2.34.0' }))
+      await u.check()
+      expect(u.state.value.kind).toBe(kind)
+    }
+  })
+
+  it('a failure is only told to who asked, and a version that is ready stays ready', async () => {
+    let ok = false
+    const { u } = samsung(async () => {
+      if (!ok) throw new Error('offline')
+      return { found: 'ready', versionName: '2.34.0' }
+    })
+    await u.check()
+    expect(u.state.value.kind).toBe('idle')
+    await u.check(true)
+    expect(u.state.value).toBeInstanceOf(UpdaterFailed)
+    ok = true
+    await u.check(true)
+    ok = false
+    ;(u as unknown as { lastCheck: number }).lastCheck = 0
+    await u.check()
+    expect(u.state.value.kind).toBe('ready')
+  })
+})

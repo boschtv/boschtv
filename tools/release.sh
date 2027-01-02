@@ -19,7 +19,8 @@
 #
 # The same release carries the app for the other TVs (smarttv/, one shared app), built from the same
 # version: boschtv-lg.ipk, boschtv-samsung.wgt (not signed: a Samsung TV takes only what its owner signed
-# for it) and boschtv-vidaa.zip, and the desktop app (smarttv/platforms/desktop): boschtv-mac-apple-silicon.dmg,
+# for it), boschtv-samsung-update.zip (the same app as files: the website offers them to installed Samsung
+# apps, which update themselves with them) and boschtv-vidaa.zip, and the desktop app (smarttv/platforms/desktop): boschtv-mac-apple-silicon.dmg,
 # boschtv-mac-intel.dmg, boschtv-windows.exe, boschtv-linux.AppImage and boschtv-linux.deb. Their names never
 # change, so
 #   https://github.com/<repo>/releases/latest/download/boschtv-lg.ipk
@@ -87,7 +88,7 @@ echo "dist/ ready: boschtv.apk ($(du -h dist/boschtv.apk | cut -f1)), $(ls dist/
 # The other TVs. Checked like the Android app is (its unit tests ran above), then one package per TV.
 TVS=()
 DESKTOP=(boschtv-mac-apple-silicon.dmg boschtv-mac-intel.dmg boschtv-windows.exe boschtv-linux.AppImage boschtv-linux.deb)
-rm -f dist/boschtv-lg.ipk dist/boschtv-lg.manifest.json dist/boschtv-samsung.wgt dist/boschtv-vidaa.zip
+rm -f dist/boschtv-lg.ipk dist/boschtv-lg.manifest.json dist/boschtv-samsung.wgt dist/boschtv-samsung-update.zip dist/boschtv-vidaa.zip
 for f in "${DESKTOP[@]}"; do rm -f "dist/$f"; done
 if [ -z "$ONLY" ]; then
     echo "Building the LG, Samsung, VIDAA and desktop packages…"
@@ -99,7 +100,7 @@ if [ -z "$ONLY" ]; then
     done
     # The old-TV check comes last: it then reads the built code too.
     (cd smarttv && npm run gen && npm run typecheck && npm test && npm run package -- release && npm run lint)
-    for f in boschtv-lg.ipk boschtv-samsung.wgt boschtv-vidaa.zip "${DESKTOP[@]}"; do cp "smarttv/dist/release/$f" "dist/$f"; TVS+=("dist/$f"); done
+    for f in boschtv-lg.ipk boschtv-samsung.wgt boschtv-samsung-update.zip boschtv-vidaa.zip "${DESKTOP[@]}"; do cp "smarttv/dist/release/$f" "dist/$f"; TVS+=("dist/$f"); done
     # The list LG's Homebrew Channel reads (docs/install/lg.md): commit docs/install/lg.json with
     # version.properties, then TVs that added the list offer this version.
     python3 tools/lg-homebrew.py "$NAME" dist/boschtv-lg.ipk "$REPO"
@@ -126,4 +127,4 @@ if [ -z "$ONLY" ]; then BODY="$BODY
 The other files are for the app's own updates."; fi
 gh release create "v$NAME" dist/boschtv.apk dist/boschtv-*.dm dist/update.json ${TVS[@]+"${TVS[@]}"} --repo "$REPO" --title "BoschTV $NAME" --notes "$BODY"
 echo "Published. Installed copies offer $NAME within a few hours, or right away via Settings > Check for updates."
-if [ -z "$ONLY" ]; then echo "Commit docs/install/lg.json (with version.properties): LG TVs with the Homebrew Channel list offer $NAME once it is on main."; fi
+if [ -z "$ONLY" ]; then echo "Commit docs/install/lg.json (with version.properties): LG TVs with the Homebrew Channel list offer $NAME once it is on main, and Samsung TVs download it by themselves from then on."; fi

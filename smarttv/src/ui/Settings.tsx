@@ -16,7 +16,18 @@ import { VerticalScroll } from '../kit/scroll'
 import { hm } from '../player/TimelineClock'
 import { QrCode, useSetupServer } from '../setup/PhoneSetupView'
 import { SubtitlesForm } from '../setup/SetupServer'
-import { UpdaterAvailable, UpdaterChecking, UpdaterDownloading, UpdaterFailed, UpdaterInstalling, UpdaterRefused, UpdaterUpToDate } from '../system/Updater'
+import {
+  UpdaterAvailable,
+  UpdaterChecking,
+  UpdaterDownloading,
+  UpdaterFailed,
+  UpdaterFetching,
+  UpdaterInstalling,
+  UpdaterReady,
+  UpdaterRefused,
+  UpdaterUpToDate,
+  UpdaterWentBack,
+} from '../system/Updater'
 import { Aside, CountryChoices, LanguageChoices, useMoving, usePanels, type Moving, type Panels } from './Choices'
 import { ChoiceRow, Pill, Tile, useContainer } from './Components'
 import { DevicesSection } from './household/DevicesSection'
@@ -442,33 +453,39 @@ function AppUpdate(): JSX.Element {
   const scope = useScope()
   const up = useFlow(c.updater.state)
   const [storeFailed, setStoreFailed] = useState(false)
-  // Samsung: the new version is only named; it is installed the way the first one was.
+  // Samsung with an older package: the new version is only named; it is installed the way the first one was.
   const offer = up instanceof UpdaterAvailable && c.updater.installs ? up : null
   const named = up instanceof UpdaterAvailable && !c.updater.installs ? up : null
   const refused = up instanceof UpdaterRefused
+  const ready = up instanceof UpdaterReady
   const status =
     up instanceof UpdaterChecking
       ? t('checking')
       : up instanceof UpdaterUpToDate
         ? t('up_to_date')
-        : up instanceof UpdaterDownloading
+        : up instanceof UpdaterDownloading || up instanceof UpdaterFetching
           ? t('downloading_pct', Math.trunc(up.progress * 100))
           : up instanceof UpdaterInstalling
             ? t('update_installing', up.versionName)
             : up instanceof UpdaterFailed
               ? up.message
-              : named
-                ? t('update_available', named.versionName)
-                : null
+              : ready
+                ? t('update_ready', up.versionName)
+                : up instanceof UpdaterWentBack
+                  ? t('update_went_back', up.versionName)
+                  : named
+                    ? t('update_available', named.versionName)
+                    : null
   return (
     <>
       <ChoiceRow
-        text={refused ? t('open_homebrew') : offer ? t('update_to', offer.versionName) : t('check_updates')}
+        text={refused ? t('open_homebrew') : offer ? t('update_to', offer.versionName) : ready ? t('update_restart') : t('check_updates')}
         selected={false}
         onClick={() =>
           scope.launch(async () => {
             if (refused) setStoreFailed(!(await c.updater.openStore()))
             else if (offer) await c.updater.install()
+            else if (ready) window.location.reload()
             else await c.updater.check(true)
           })
         }

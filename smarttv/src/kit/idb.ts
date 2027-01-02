@@ -10,6 +10,8 @@
  *   - Many writes in one go go through [Idb.putMany] in ONE transaction: a few thousand rows per call is
  *     normal and much faster than one transaction per row.
  *   - A full disk is reported as [IdbQuotaError], so the caller can drop caches instead of crashing.
+ *   - A database that a newer version of the app already upgraded still opens: the Samsung app goes back to
+ *     the version before when a new one does not work (src/boot/versions.ts), and must keep what it knows.
  *   - Another tab or an update that wants a newer version closes this connection (versionchange) instead
  *     of blocking forever; [OpenOptions.onVersionChange] hears about it.
  */
@@ -107,7 +109,17 @@ export async function openIdb(opts: OpenOptions): Promise<Idb> {
   const factory: IDBFactory | undefined = typeof indexedDB === 'undefined' ? undefined : indexedDB
   if (!factory) return fallback(opts, 'IndexedDB does not exist here')
   try {
-    const db = await openReal(factory, opts)
+    let db: IDBDatabase
+    try {
+      db = await openReal(factory, opts, opts.version)
+    } catch (e) {
+      if (!e || (e as Error).name !== 'VersionError') throw e
+      db = await openReal(factory, opts, undefined)
+      if (opts.stores.some((s) => !db.objectStoreNames.contains(s.name))) {
+        db.close()
+        throw e
+      }
+    }
     return new RealIdb(db, opts)
   } catch (e) {
     return fallback(opts, e && (e as Error).message ? (e as Error).message : 'IndexedDB could not be opened')
@@ -119,11 +131,12 @@ function fallback(opts: OpenOptions, reason: string): Idb {
   return new MemoryIdb(opts.stores, reason)
 }
 
-function openReal(factory: IDBFactory, opts: OpenOptions): Promise<IDBDatabase> {
+/** [version] undefined: whichever version is there. */
+function openReal(factory: IDBFactory, opts: OpenOptions, version: number | undefined): Promise<IDBDatabase> {
   return new Promise<IDBDatabase>((resolve, reject) => {
     let req: IDBOpenDBRequest
     try {
-      req = factory.open(opts.name, opts.version)
+      req = version === undefined ? factory.open(opts.name) : factory.open(opts.name, version)
     } catch (e) {
       reject(e)
       return

@@ -91,6 +91,7 @@ def cut(job):
     font['hhea'].advanceWidthMax = max(a for a, _ in hmtx.values())
     font.flavor = 'woff2'
     font['head'].modified = font['head'].created   # the same bytes every run
+    font.recalcTimestamp = False  # fontTools puts the time of saving in it otherwise
     font.save(job['out'])
     return job['out']
 

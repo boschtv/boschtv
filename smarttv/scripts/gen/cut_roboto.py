@@ -23,6 +23,7 @@ for weight in weights:
     font = instancer.instantiateVariableFont(font, axes)
     font.flavor = "woff2"
     font["head"].modified = font["head"].created   # the same bytes every run
+    font.recalcTimestamp = False  # fontTools puts the time of saving in it otherwise
     path = os.path.join(out, f"roboto-{weight}.woff2")
     font.save(path)
     print(f"{path}: {len(font.getGlyphOrder())} glyphs")

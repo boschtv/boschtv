@@ -92,6 +92,20 @@ describe('idb', () => {
     expect((await pending).persistent).toBe(true)
   })
 
+  it('opens what a newer version of the app already upgraded', async () => {
+    const first = fresh()
+    const b = await openIdb({ ...first, version: 2, stores: [...first.stores, { name: 'more', keyPath: 'k' }] })
+    await b.put('rows', { id: 1 })
+    b.close()
+    const a = await openIdb(first)
+    expect(a.persistent).toBe(true)
+    expect(await a.get('rows', 1)).toEqual({ id: 1 })
+    a.close()
+    // Not one that misses a table this version needs.
+    const c = await openIdb({ ...first, stores: [...first.stores, { name: 'other', keyPath: 'k' }] })
+    expect(c.persistent).toBe(false)
+  })
+
   it('falls back to memory, and says why, when IndexedDB is not there', async () => {
     const real = globalThis.indexedDB
     ;(globalThis as { indexedDB?: unknown }).indexedDB = undefined

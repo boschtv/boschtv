@@ -6,11 +6,14 @@
  *  - LG ([SelfUpdate.installs]): downloads that package with the app's own service and hands it to the TV's
  *    installer, as Homebrew Channel does. The TV closes the app while it installs. When the TV refuses (not
  *    tried on a real TV yet), the app offers Homebrew Channel, where Update does the same by hand.
- *  - Samsung: only says that a new version is out. A Samsung TV installs only a package its owner signed
- *    for it, so it is installed again the way the first one was.
+ *
+ * Samsung works differently ([SelfUpdate.fetchNext]): a Samsung TV installs only a package its owner signed for
+ * it, so the app downloads the newer version's files while it is used, without a word, and opens them at the
+ * next start. A package from before that, or too old for the new version, only says that a new version is out:
+ * it is installed again the way the first one was.
  *
  * What differs from Android: the version is compared by name (the list has no versionCode), nothing goes in
- * by itself in the background (the TV would close the app under the viewer), and there are no release notes
+ * by itself on LG (the TV would close the app under the viewer), and there are no release notes
  * (the list carries none). Off when the build has no list address, or the TV has no [SelfUpdate].
  */
 import { orNull } from '../kit/scope'
@@ -45,6 +48,24 @@ export class UpdaterDownloading {
     readonly progress: number,
   ) {}
 }
+/** Samsung: a newer version is being downloaded, behind whatever the viewer does. */
+export class UpdaterFetching {
+  readonly kind = 'fetching'
+  constructor(
+    readonly versionName: string,
+    readonly progress: number,
+  ) {}
+}
+/** Samsung: it is here, and opens at the next start. */
+export class UpdaterReady {
+  readonly kind = 'ready'
+  constructor(readonly versionName: string) {}
+}
+/** Samsung: the newest version did not open properly on this TV, so the one before it is back. */
+export class UpdaterWentBack {
+  readonly kind = 'wentBack'
+  constructor(readonly versionName: string) {}
+}
 /** The TV has the file and installs it: it closes the app meanwhile. */
 export class UpdaterInstalling {
   readonly kind = 'installing'
@@ -70,6 +91,9 @@ export const UpdaterState = {
   UpToDate: new UpdaterUpToDate(),
   Available: UpdaterAvailable,
   Downloading: UpdaterDownloading,
+  Fetching: UpdaterFetching,
+  Ready: UpdaterReady,
+  WentBack: UpdaterWentBack,
   Installing: UpdaterInstalling,
   Refused: UpdaterRefused,
   Failed: UpdaterFailed,
@@ -80,6 +104,9 @@ export type UpdaterState =
   | UpdaterUpToDate
   | UpdaterAvailable
   | UpdaterDownloading
+  | UpdaterFetching
+  | UpdaterReady
+  | UpdaterWentBack
   | UpdaterInstalling
   | UpdaterRefused
   | UpdaterFailed
@@ -135,12 +162,17 @@ export class Updater {
   ) {}
 
   get enabled(): boolean {
-    return this.tv !== null && this.list !== ''
+    return this.tv !== null && (this.list !== '' || this.byItself)
   }
 
   /** True on a TV where the app installs the new version itself (LG); false where it only says so. */
   get installs(): boolean {
     return this.tv !== null && this.tv.installs
+  }
+
+  /** True where a newer version is downloaded by itself and opens at the next start (Samsung). */
+  get byItself(): boolean {
+    return this.tv !== null && this.tv.fetchNext !== undefined
   }
 
   /** Looks for a newer version; quiet unless one is found. At most once every few hours unless [force]. */
@@ -149,9 +181,10 @@ export class Updater {
     const now = this.now()
     if (!force && now - this.lastCheck < 3 * 3600_000) return
     const s = this._state.value
-    if (s instanceof UpdaterDownloading || s instanceof UpdaterInstalling) return
+    if (s instanceof UpdaterDownloading || s instanceof UpdaterInstalling || s instanceof UpdaterFetching) return
     this.lastCheck = now
     if (force) this._state.value = UpdaterState.Checking
+    if (this.tv!.fetchNext) return this.fetchNext(this.tv!.fetchNext, force, s)
     // A query that changes every time: a cached copy would hide a fresh release. (A Cache-Control header
     // would make the browser ask the server first, which a plain file host may not answer.)
     const found = await orNull(async () => readList(await this.http.json(this.list + (this.list.indexOf('?') < 0 ? '?' : '&') + 't=' + now)))
@@ -162,6 +195,28 @@ export class Updater {
     this._state.value = isNewer(found.versionName, this.running)
       ? new UpdaterState.Available(found.versionName, null, found.ipk, found.sha256)
       : UpdaterState.UpToDate
+  }
+
+  /** [before]: what was known; a check that fails does not take away a version that is ready. */
+  private async fetchNext(fetchNext: NonNullable<SelfUpdate['fetchNext']>, force: boolean, before: UpdaterState): Promise<void> {
+    let fetching = false
+    try {
+      const next = await fetchNext((v, p) => {
+        fetching = true
+        this._state.value = new UpdaterState.Fetching(v, Math.min(1, Math.max(0, p)))
+      })
+      this._state.value =
+        next.found === 'ready'
+          ? new UpdaterState.Ready(next.versionName)
+          : next.found === 'broken'
+            ? new UpdaterState.WentBack(next.versionName)
+            : next.found === 'reinstall'
+              ? new UpdaterState.Available(next.versionName, null, '', '')
+              : UpdaterState.UpToDate
+    } catch (_e) {
+      if (force) this._state.value = new UpdaterState.Failed(t(fetching ? 'download_failed' : 'check_failed'))
+      else this._state.value = before instanceof UpdaterReady ? before : UpdaterState.Idle
+    }
   }
 
   /** Downloads the new version and hands it to the TV's installer (LG). Does nothing where the TV cannot. */

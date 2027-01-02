@@ -12,6 +12,8 @@ export const BuildConfig = {
   SYNC_APP_KEY: __SYNC_APP_KEY__,
   /** The list with the newest LG and Samsung version (system/Updater.ts); empty: the app does not look. */
   UPDATE_LIST: __UPDATE_LIST__,
+  /** Where the Samsung app finds the files of a newer version (platform/tizenUpdate.ts); empty: nowhere. */
+  SAMSUNG_UPDATES: __SAMSUNG_UPDATES__,
   /** Which TV platform this build is for; 'web' is the build for a desktop browser. */
   PLATFORM: __PLATFORM__,
 } as const

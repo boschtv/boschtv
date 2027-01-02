@@ -565,6 +565,8 @@ export const App = {
     c.notices.start()
     // Independent of the catalog: never waits behind it. Again every few hours while the app stays open.
     c.scope.launch(async (s) => {
+      // Samsung downloads the new version at once: not while the app is still opening.
+      if (c.updater.byItself) await s.delay(60_000)
       for (;;) {
         await orNull(() => c.updater.check())
         await s.delay(6 * HOUR)
