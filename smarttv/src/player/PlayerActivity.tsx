@@ -853,13 +853,14 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   private rememberFile(ti: TitleEntity): void {
     const vf = this.player.videoFormat.value
     if (vf === null || vf.width <= 0) return
-    const seen = fileInfoOf(vf, 0) // no player here tells the file's size, so its weight stays the provider's word
+    // Only the desktop app's player tells the file's weight; elsewhere it stays the provider's word.
+    const seen = fileInfoOf(vf, Math.round((vf.fileBitrate ?? 0) / 1000))
     const id = this.playingListing(ti)
     const kept = this.c.catalog.files
     if (ti.kind === KIND_MOVIE) kept.change(FileInfos.film(id), (it) => it.seen(seen))
     else {
       this.files.set(id, (this.files.get(id) ?? KnownFile.NOTHING).seen(seen))
-      kept.change(FileInfos.series(id), (it) => it.seen(seen))
+      kept.change(FileInfos.series(id), (it) => it.seen(fileInfoOf(vf, 0)))
     }
   }
 
@@ -1333,7 +1334,8 @@ export class PlayerActivity extends Activity<PlayerIntent> {
   }
 
   private textInfos(tracks: Tracks): TrackInfo[] {
-    return tracks.text.map((f) => new TrackInfo(f.language, f.label, f.forced || TrackList.forced(f.label)))
+    // Pictures the desktop app cannot draw are no subtitles here: a download may stand in.
+    return tracks.text.filter((f) => f.supported).map((f) => new TrackInfo(f.language, f.label, f.forced || TrackList.forced(f.label)))
   }
 
   /** The sound playing is in [lang]. */

@@ -171,6 +171,8 @@ test.describe('desktop app', () => {
       // Sound is decoded (Chromium decodes none of the file's own), the film has its full length.
       await expect.poll(sound, { timeout: 10_000 }).toBeGreaterThan(0)
       expect(await num('lab-duration')).toBe(120_000)
+      // The file's own weight, which names its version.
+      await expect(page.getByTestId('lab-format')).toHaveText(/^1280×720 .*h264 \d+ kbps$/)
       expect(await video.evaluate((v: HTMLVideoElement) => v.src)).toMatch(/^blob:/)
       // Both tracks, in their languages, the file's default playing; the other one plays from where it was.
       await expect(page.getByTestId('lab-audio')).toContainText(/^eng.*selected \| dut/)
@@ -188,6 +190,18 @@ test.describe('desktop app', () => {
       expect(await num('lab-position')).toBeLessThan(85_000)
       await expect.poll(() => num('lab-position'), { timeout: 20_000 }).toBeGreaterThan(84_500)
       await expect.poll(sound, { timeout: 10_000 }).toBeGreaterThan(0)
+      // The file's own subtitles (a line every 5 seconds that names its second): chosen here, right after that seek.
+      await expect(page.getByTestId('lab-text')).toContainText(/^eng[^|]*\| dut/)
+      await button('Subtitles').click()
+      const cue = async () => {
+        const at = await num('lab-position')
+        const said = /English\D*(\d+)/.exec((await page.getByTestId('subtitles').allTextContents()).join(' '))
+        return said === null ? null : at - Number(said[1]) * 1000
+      }
+      await expect.poll(cue, { timeout: 15_000 }).not.toBeNull()
+      const late = await cue()
+      if (late !== null) expect(late).toBeGreaterThan(-400)
+      if (late !== null) expect(late).toBeLessThan(4600)
       // Back into what is loaded: the element's own seek.
       await page.getByTestId('lab-seek').fill('84000')
       await button('Seek to').click()
@@ -247,6 +261,10 @@ test.describe('desktop app', () => {
       await page.getByLabel('Subtitles and audio').first().click()
       await page.waitForTimeout(1200)
       await page.screenshot({ path: SHOTS + 'dolby-panel.png' })
+      await expect(page.getByText('English', { exact: true }).first()).toBeVisible()
+      await page.getByText('Dutch', { exact: true }).first().click()
+      await expect(page.getByTestId('subtitles').first()).toContainText('Nederlands', { timeout: 15_000 })
+      await page.screenshot({ path: SHOTS + 'dolby-subtitles.png' })
     } finally {
       await app.close()
     }

@@ -3,13 +3,16 @@
 // same in software for Bluetooth headphones (the FFmpeg audio decoder).
 //
 // The page (src/player/engine/TranscodingEngine.ts, through src/platform/desktop.ts) asks:
-//   boschtv-relay://transcode/probe?url=…    the file's length and sound tracks, as JSON
-//   boschtv-relay://transcode/stream?url=…&start=<ms>&audio=<n>&live=0|1&id=…&hevc=0|1
+//   boschtv-relay://transcode/probe?url=…    the file's length, weight, sound tracks and subtitles, as JSON
+//   boschtv-relay://transcode/stream?url=…&start=<ms>&audio=<n>&text=<n>,<n>&live=0|1&id=…&hevc=0|1
 //       a film: fragmented MP4 from <start>; a channel (live=1): MPEG-TS. Ends, and ffmpeg with it, when the page
 //       stops reading.
 //   boschtv-relay://transcode/start?id=…     where the picture of stream <id> really starts, as JSON: ffmpeg can
 //       only start a copied picture on a keyframe, up to a few seconds before <start>, and the page's clock (and
 //       with it the subtitles) must know by how much.
+//   boschtv-relay://transcode/text?id=…      the lines of stream <id>'s subtitles (the tracks in its text=), each as
+//       soon as ffmpeg comes by it, as one line of JSON: {"track":0,"start":ms,"end":ms,"text":"…"}, in the film's
+//       time. The same ffmpeg writes them next to the picture: no second connection to the provider.
 
 'use strict'
 
@@ -47,6 +50,52 @@ function startEntry(id) {
   return entry
 }
 
+/** Subtitles ffmpeg can write as text. The others are pictures (PGS, VobSub, DVB). */
+const TEXT_SUBTITLES = ['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt', 'text']
+
+/** The lines of each stream's subtitles, by its id: kept until the page reads them, then passed on as they come. */
+const texts = new Map()
+
+function textEntry(id) {
+  let entry = texts.get(id)
+  if (!entry) {
+    entry = { waiting: [], send: null, close: null, ended: false }
+    texts.set(id, entry)
+    // Never asked for, or for a stream that never came.
+    setTimeout(() => {
+      if (!entry.send) texts.delete(id)
+    }, 120000)
+  }
+  return entry
+}
+
+/** "01:02:03,456" -> ms. */
+function srtTime(h, m, s, f) {
+  return ((Number(h) * 60 + Number(m)) * 60 + Number(s)) * 1000 + Number(f)
+}
+
+/**
+ * Reads ffmpeg's SRT as it comes, in pieces of any size: gives [line] each subtitle once its closing empty line is
+ * there.
+ */
+function srtReader(line) {
+  let rest = ''
+  return (piece) => {
+    rest += piece.replace(/\r/g, '')
+    for (;;) {
+      const at = rest.indexOf('\n\n')
+      if (at < 0) return
+      const block = rest.slice(0, at)
+      rest = rest.slice(at + 2)
+      const m = /(\d+):(\d\d):(\d\d),(\d{3}) --> (\d+):(\d\d):(\d\d),(\d{3})[^\n]*\n([\s\S]+)$/.exec(block)
+      if (!m || !m[9].trim()) continue
+      const start = srtTime(m[1], m[2], m[3], m[4])
+      const end = srtTime(m[5], m[6], m[7], m[8])
+      if (end > start) line({ start, end, text: m[9].trim() })
+    }
+  }
+}
+
 function input(url, ua) {
   const a = []
   if (/^https?:/i.test(url)) a.push('-user_agent', ua || 'BoschTV', '-reconnect', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '4')
@@ -73,6 +122,9 @@ function streamArgs(o) {
   // From partway in, a second, tiny output: the first picture's time, which stays negative there (the lead-in
   // before <start>), so the page knows it.
   if (o.startMs > 0) a.push('-map', '0:v:0', '-c', 'copy', '-frames:v', '1', '-f', 'framecrc', 'pipe:2')
+  // The file's subtitles, each track to a pipe of its own, at the film's own times, every line at once.
+  const text = o.text || []
+  text.forEach((n, i) => a.push('-map', '0:s:' + n, '-c:s', 'srt', '-output_ts_offset', (o.startMs / 1000).toFixed(3), '-flush_packets', '1', '-f', 'srt', 'pipe:' + (3 + i)))
   return a
 }
 
@@ -97,16 +149,18 @@ function channels(text) {
   return count ? Number(count[1]) : null
 }
 
-/** What `ffmpeg -i` prints about a file -> its length and sound tracks. */
+/** What `ffmpeg -i` prints about a file -> its length, weight (kbit/s), sound tracks and subtitles. */
 function parseProbe(text) {
   const d = /Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)/.exec(text)
   const durationMs = d ? Math.round(((Number(d[1]) * 60 + Number(d[2])) * 60 + Number(d[3])) * 1000) : 0
+  const weight = /Duration: [^\n]*bitrate: (\d+) kb\/s/.exec(text)
   const audio = []
+  const subtitles = []
   let video = null
   let videoProfile = null
   const lines = text.split(/\r?\n/)
   for (let i = 0; i < lines.length; i++) {
-    const s = /^\s*Stream #0:\d+(?:\[[^\]]*\])?(?:\(([a-z]{2,3})\))?: (Video|Audio): ([a-z0-9_]+)([^\n]*)/i.exec(lines[i])
+    const s = /^\s*Stream #0:\d+(?:\[[^\]]*\])?(?:\(([a-z]{2,3})\))?: (Video|Audio|Subtitle): ([a-z0-9_]+)([^\n]*)/i.exec(lines[i])
     if (!s) continue
     if (s[2] === 'Video') {
       // The first picture that is not a cover image ("(attached pic)").
@@ -123,9 +177,14 @@ function parseProbe(text) {
       const t = /^\s+title\s*:\s*(.+)$/.exec(lines[j])
       if (t) title = t[1].trim()
     }
-    audio.push({ language: s[1] && s[1] !== 'und' ? s[1] : null, codec: s[3], channels: channels(s[4]), title, isDefault: /\(default\)/.test(s[4]) })
+    const language = s[1] && s[1] !== 'und' ? s[1] : null
+    if (s[2] === 'Subtitle') {
+      subtitles.push({ language, codec: s[3], title, forced: /\(forced\)/.test(s[4]), hearingImpaired: /\(hearing impaired\)/.test(s[4]), text: TEXT_SUBTITLES.includes(s[3]) })
+      continue
+    }
+    audio.push({ language, codec: s[3], channels: channels(s[4]), title, isDefault: /\(default\)/.test(s[4]) })
   }
-  return { durationMs, video, videoProfile, audio }
+  return { durationMs, kbps: weight ? Number(weight[1]) : 0, video, videoProfile, audio, subtitles }
 }
 
 function json(value, status) {
@@ -164,11 +223,32 @@ function stream(params, ua, signal) {
     audio: Math.max(0, Number(params.get('audio')) || 0),
     live: params.get('live') === '1',
     hevc: params.get('hevc') === '1',
+    text: (params.get('text') || '').split(',').filter((n) => /^\d+$/.test(n)).map(Number),
     ua,
   }
   if (!/^https?:/i.test(o.url)) return json({ error: 'The url parameter must be an http or https address.' }, 400)
   const id = params.get('id') || ''
-  const p = spawn(ffmpegPath(), streamArgs(o), { stdio: ['ignore', 'pipe', 'pipe'] })
+  if (o.live || !id) o.text = []
+  const p = spawn(ffmpegPath(), streamArgs(o), { stdio: ['ignore', 'pipe', 'pipe'].concat(o.text.map(() => 'pipe')) })
+  if (o.text.length > 0) {
+    const entry = textEntry(id)
+    o.text.forEach((track, i) => {
+      const read = srtReader((l) => {
+        const json = JSON.stringify({ track, start: l.start, end: l.end, text: l.text }) + '\n'
+        if (entry.send) entry.send(json)
+        else entry.waiting.push(json)
+      })
+      // Always read, whether the page listens or not: a full pipe would stop the picture too.
+      const pipe = p.stdio[3 + i]
+      pipe.setEncoding('utf8')
+      pipe.on('data', read)
+      pipe.on('error', () => {})
+    })
+    p.on('close', () => {
+      entry.ended = true
+      if (entry.close) entry.close()
+    })
+  }
   let errors = ''
   if (id && !o.live) {
     let settle = startEntry(id).settle
@@ -203,6 +283,34 @@ async function startOf(id) {
   return ms === null ? json({ error: 'no picture yet' }, 504) : json({ startMs: ms })
 }
 
+/** The lines of stream [id]'s subtitles, until its ffmpeg ends or the page stops reading. */
+function textOf(id) {
+  if (!id) return json({ error: 'no id' }, 400)
+  const entry = textEntry(id)
+  const encoder = new TextEncoder()
+  const body = new ReadableStream({
+    start(controller) {
+      const over = () => {
+        entry.send = () => {}
+        entry.close = null
+        texts.delete(id)
+      }
+      entry.send = (line) => controller.enqueue(encoder.encode(line))
+      entry.close = () => {
+        over()
+        controller.close()
+      }
+      entry.stop = over
+      for (const line of entry.waiting.splice(0)) entry.send(line)
+      if (entry.ended) entry.close()
+    },
+    cancel() {
+      if (entry.stop) entry.stop()
+    },
+  })
+  return new Response(body, { headers: { 'content-type': 'application/x-ndjson', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } })
+}
+
 /** One request of the page for boschtv-relay://transcode/…. */
 function handle(request) {
   const url = new URL(request.url)
@@ -210,8 +318,9 @@ function handle(request) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
   if (url.pathname === '/probe') return probe(url.searchParams.get('url') || '', ua)
   if (url.pathname === '/stream') return stream(url.searchParams, ua, request.signal)
+  if (url.pathname === '/text') return textOf(url.searchParams.get('id') || '')
   if (url.pathname === '/start') return startOf(url.searchParams.get('id') || '')
   return json({ error: 'not found' }, 404)
 }
 
-module.exports = { handle, useFfmpeg, streamArgs, leadIn, parseProbe }
+module.exports = { handle, useFfmpeg, streamArgs, leadIn, parseProbe, srtReader }

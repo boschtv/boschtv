@@ -305,8 +305,8 @@ private fun LazyListScope.numbers(groups: List<StatGroup>) {
 }
 
 @Composable
-private fun NoStats(loaded: Boolean) =
-    Text(if (loaded) stringResource(R.string.no_stats_yet) else "…", style = small(13), color = Ink.Muted, modifier = Modifier.padding(horizontal = MatchSide, vertical = 12.dp))
+private fun NoStats(loaded: Boolean, text: Int = R.string.no_stats_yet) =
+    Text(if (loaded) stringResource(text) else "…", style = small(13), color = Ink.Muted, modifier = Modifier.padding(horizontal = MatchSide, vertical = 12.dp))
 
 private fun LazyListScope.overview(e: SportEvent, s: MatchStats?, shown: Boolean, loaded: Boolean, places: Pair<Int?, Int?>, replay: ((Moment) -> Unit)?) {
     val lines = if (shown && s != null) statLines(s.home, s.away) { Texts.get(it) }.take(3) else emptyList()
@@ -339,7 +339,8 @@ private fun LazyListScope.overview(e: SportEvent, s: MatchStats?, shown: Boolean
     }
     val placed = places.first != null || places.second != null
     if (form || placed) item(key = "form") { FormLine(s?.homeForm.orEmpty(), s?.awayForm.orEmpty(), places) }
-    if (shown && lines.isEmpty()) item(key = "none") { NoStats(loaded) }
+    val waiting = e.state == EventState.PRE && (s?.homeLineUp ?: s?.awayLineUp) == null
+    if (shown && lines.isEmpty() || waiting) item(key = "none") { NoStats(loaded, if (waiting) R.string.line_ups_later else R.string.no_stats_yet) }
 }
 
 @Composable

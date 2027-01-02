@@ -210,6 +210,8 @@ export interface VideoFormat {
   frameRate: number
   codec: string | null
   bitrate: number
+  /** The whole file's weight, bits a second, worked out from its size; left out when the platform does not tell. */
+  fileBitrate?: number
 }
 
 /** LiveActivity's PictureSize: ORIGINAL fit, WIDE 16:9, STANDARD 4:3, STRETCH fill, ZOOM crop. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultAudio, mimeOf, needsTranscoder, soundRefused, type Probe, type ProbedAudio } from './TranscodingEngine'
+import { defaultAudio, mimeOf, needsTranscoder, soundRefused, TextLines, textTracks, type Probe, type ProbedAudio, type ProbedText } from './TranscodingEngine'
 
 const sound = (codec: string, isDefault = false): ProbedAudio => ({ language: 'eng', codec, channels: 2, title: null, isDefault })
 const file = (audio: ProbedAudio[], video: string | null = 'h264', videoProfile: string | null = 'High'): Probe => ({ durationMs: 60_000, video, videoProfile, audio })
@@ -11,6 +11,31 @@ describe('TranscodingEngine', () => {
     expect(needsTranscoder(file([]))).toBe(false)
     for (const codec of ['ac3', 'eac3', 'dts', 'truehd', 'mp2', 'pcm_s16le']) expect(needsTranscoder(file([sound(codec)]))).toBe(true)
     expect(needsTranscoder(file([sound('aac'), sound('aac')]))).toBe(true)
+  })
+
+  it('sends a file with subtitles of its own through it too, for those that are text', () => {
+    const sub = (codec: string, text: boolean): ProbedText => ({ language: 'dut', codec, title: null, forced: false, hearingImpaired: false, text })
+    const srt = { ...file([sound('aac')]), subtitles: [sub('hdmv_pgs_subtitle', false), sub('subrip', true)] }
+    expect(textTracks(srt)).toEqual([1])
+    expect(needsTranscoder(srt)).toBe(true)
+    expect(needsTranscoder({ ...srt, subtitles: [sub('hdmv_pgs_subtitle', false)] })).toBe(false)
+    expect(needsTranscoder({ ...srt, video: 'vp9' })).toBe(false)
+  })
+
+  it('shows the lines of a track at their time, and keeps a line that comes again only once', () => {
+    const lines = new TextLines()
+    const line = (track: number, start: number, end: number, text: string) => lines.add({ track, start, end, text })
+    line(0, 10_000, 12_000, 'later')
+    line(0, 2000, 5000, '{\\an8}<i>top</i>')
+    line(0, 2001, 5001, '{\\an8}<i>top</i>')
+    line(0, 4000, 6000, 'two at once')
+    line(1, 2000, 5000, 'other')
+    expect(lines.at(0, 1999)).toEqual([])
+    expect(lines.at(0, 2500)).toEqual([{ text: '<i>top</i>', top: true }])
+    expect(lines.at(0, 4500)).toEqual([{ text: '<i>top</i>', top: true }, { text: 'two at once', top: false }])
+    expect(lines.at(0, 6000)).toEqual([])
+    expect(lines.at(0, 10_000)).toEqual([{ text: 'later', top: false }])
+    expect(lines.at(2, 2500)).toEqual([])
   })
 
   it('starts on the track the file marks as default, else its first', () => {

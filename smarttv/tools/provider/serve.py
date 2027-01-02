@@ -40,8 +40,8 @@ serve.MOVIES.append({
     "duration_secs": SECONDS, "cast": "", "director": "", "trailer": None, "stream": None,
 })
 # "Surround test": sound a desktop browser does not play (E-AC-3 5.1, and AC-3 as a second track), for the
-# desktop app's software decoding (platforms/desktop/transcode.js). The clock in the picture shows where it is.
-DOLBY = HERE / ".cache" / "dolby-test.mkv"
+# desktop app's software decoding (platforms/desktop/transcode.js), with subtitles in the file (English, Dutch). The clock in the picture shows where it is.
+DOLBY = HERE / ".cache" / "dolby-test-2.mkv"
 DOLBY_PATH = "/testmedia/dolby-test.mkv"
 DOLBY_LIVE_PATH = "/testmedia/dolby-live.ts"
 DOLBY_ID = 1098
@@ -49,7 +49,8 @@ DOLBY_SECONDS = 120
 serve.MOVIES.append({
     "id": DOLBY_ID, "tmdb": 0, "name": "Surround test", "year": 2026, "licence": "generated test pattern",
     "categories": ["Test"], "genre": "Test", "rating": 0, "poster": "", "backdrop": "",
-    "plot": "A test pattern with Dolby sound: English E-AC-3 5.1 (a low tone) and Dutch AC-3 stereo (a higher one).",
+    "plot": "A test pattern with Dolby sound: English E-AC-3 5.1 (a low tone) and Dutch AC-3 stereo (a higher one), "
+            "with English and Dutch subtitles in the file.",
     "duration_secs": DOLBY_SECONDS, "cast": "", "director": "", "trailer": None, "stream": None,
 })
 serve.MOVIE_CATS = serve.categories(serve.MOVIES)
@@ -127,12 +128,23 @@ def make_dolby():
         return
     DOLBY.parent.mkdir(exist_ok=True)
     part = DOLBY.with_suffix(".part.mkv")
+    # A line every 5 seconds that says when it starts; every fourth at the top of the picture.
+    texts, top = [], "{\\an8}"
+    for name, word in (("en", "English"), ("nl", "Nederlands")):
+        file = DOLBY.with_suffix(f".{name}.srt")
+        file.write_text("".join(
+            f"{i + 1}\n00:{s // 60:02d}:{s % 60:02d},000 --> 00:{(s + 4) // 60:02d}:{(s + 4) % 60:02d},000\n"
+            f"{top if i % 4 == 3 else ''}{word} <i>{s}</i>\n\n"
+            for i, s in enumerate(range(0, DOLBY_SECONDS - 5, 5))), encoding="utf-8")
+        texts.append(file)
     command = [
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
         "-f", "lavfi", "-i", f"testsrc=size=1280x720:rate=25:duration={DOLBY_SECONDS}",
         "-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=48000:duration={DOLBY_SECONDS}",
         "-f", "lavfi", "-i", f"sine=frequency=660:sample_rate=48000:duration={DOLBY_SECONDS}",
-        "-map", "0:v", "-map", "1:a", "-map", "2:a",
+        "-i", str(texts[0]), "-i", str(texts[1]),
+        "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s", "-map", "4:s",
+        "-c:s", "srt", "-metadata:s:s:0", "language=eng", "-metadata:s:s:1", "language=dut",
         "-c:v", "libx264", "-preset", "medium", "-crf", "30", "-pix_fmt", "yuv420p", "-g", "50",
         "-c:a:0", "eac3", "-ac:a:0", "6", "-b:a:0", "192k", "-metadata:s:a:0", "language=eng", "-metadata:s:a:0", "title=English 5.1",
         "-c:a:1", "ac3", "-ac:a:1", "2", "-b:a:1", "96k", "-metadata:s:a:1", "language=dut", "-metadata:s:a:1", "title=Nederlands",

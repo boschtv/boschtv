@@ -1,10 +1,10 @@
 // The Kotlin app has no test for Espn; this one checks the caching and the failure rules its comment promises.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Http, HttpError } from '../../kit/http'
-import { Espn } from './Espn'
+import { Espn, summaryTtl } from './Espn'
 import { EspnParser } from './EspnParser'
 import { fixture } from './Fixtures'
-import { EventState, Leagues, Sport } from './Model'
+import { EventState, Leagues, Sport, type SportEvent } from './Model'
 
 const NOW = Date.parse('2026-12-09T20:53:00Z')
 
@@ -106,5 +106,15 @@ describe('Espn', () => {
     expect((await espn.tables(Leagues.of('ned.1')!))[0]!.rows.length).toBe(18)
     expect((await espn.f1Standings())!.drivers[0]!.name).toBe('Kimi Antonelli')
     expect(urls).toEqual(['https://site.api.espn.com/apis/v2/sports/soccer/ned.1/standings', 'https://site.api.espn.com/apis/v2/sports/racing/f1/standings'])
+  })
+})
+
+describe('summaryTtl', () => {
+  it('the line-ups are looked for every minute from an hour and a half before kick-off', () => {
+    const min = 60_000
+    const kept = (before: number, state: EventState = EventState.PRE) => summaryTtl({ start: 600 * min, state } as SportEvent, (600 - before) * min) / min
+    expect([300, 120, 100, 90, 60, -5].map((it) => kept(it))).toEqual([30, 30, 10, 1, 1, 1])
+    expect(kept(-30, EventState.LIVE)).toBe(1)
+    expect(kept(-130, EventState.DONE)).toBe(30)
   })
 })

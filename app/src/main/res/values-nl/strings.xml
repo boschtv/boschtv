@@ -493,6 +493,7 @@
     <string name="stat_fouls">Overtredingen</string>
     <string name="stat_yellow">Gele kaarten</string>
     <string name="no_stats_yet">Nog geen cijfers: die komen zodra de wedstrijd loopt.</string>
+    <string name="line_ups_later">De opstellingen komen meestal ongeveer een uur voor de aftrap, de cijfers zodra de wedstrijd loopt.</string>
     <string name="stats_source">Elke minuut bijgewerkt · ESPN</string>
     <string name="shows_tonight">Programma\'s vanavond</string>
     <string name="entertainment_on_tv">Talkshows &amp; amusement</string>

@@ -493,6 +493,7 @@
     <string name="stat_fouls">Fouls</string>
     <string name="stat_yellow">Gelbe Karten</string>
     <string name="no_stats_yet">Noch keine Zahlen: sie kommen, sobald das Spiel läuft.</string>
+    <string name="line_ups_later">Die Aufstellungen kommen meist etwa eine Stunde vor dem Anpfiff, die Zahlen, sobald das Spiel läuft.</string>
     <string name="stats_source">Jede Minute aktualisiert · ESPN</string>
     <string name="shows_tonight">Sendungen heute Abend</string>
     <string name="entertainment_on_tv">Talkshows &amp; Unterhaltung</string>

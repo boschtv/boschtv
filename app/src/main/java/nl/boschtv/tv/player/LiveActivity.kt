@@ -138,8 +138,11 @@ class LiveScreenUi {
     var unknownKey by mutableStateOf<String?>(null)
     /** The match, race or tournament on the channel being watched: the settings offer its other channels. */
     var event by mutableStateOf<nl.boschtv.tv.data.sport.LiveSport.Match?>(null)
-    /** The soccer match on the channel being watched (once it has started): its stats are a button in the bar. */
+
+    /** The match on this channel, also before kick-off: its line-ups come in then. */
     var match by mutableStateOf<nl.boschtv.tv.data.sport.LiveSport.Match?>(null)
+    /** [match] once it has begun. */
+    val begun get() = match?.takeIf { it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }
     /** The cameras of the race on the channel being watched (drivers, track map): a button in the bar. */
     var cameras by mutableStateOf<CameraSet<LiveChannel>?>(null)
     /** Where that race and the championship stand. */
@@ -255,7 +258,7 @@ class LiveActivity : ComponentActivity() {
     private fun saveForBreak(mm: LiveSport.MatchMoment) {
         val q = ui.queue
         val list = q?.moments.orEmpty().let { l -> if (l.any { it.key == mm.key }) l.filter { it.key != mm.key } else l + mm }
-        ui.queue = if (list.isEmpty()) null else BreakQueue(list, halfTime = q?.halfTime ?: (ui.match?.event?.sport == nl.boschtv.tv.data.sport.Sport.SOCCER),
+        ui.queue = if (list.isEmpty()) null else BreakQueue(list, halfTime = q?.halfTime ?: (ui.begun?.event?.sport == nl.boschtv.tv.data.sport.Sport.SOCCER),
             fullTime = q?.fullTime ?: (ui.match?.event?.secondHalf == true),
             show = q?.show ?: s.programmes.firstOrNull()?.title.orEmpty(),
             until = q?.until ?: (s.programmes.firstOrNull()?.stop ?: (System.currentTimeMillis() + 45 * 60_000)))
@@ -662,8 +665,8 @@ class LiveActivity : ComponentActivity() {
                     note(LiveNote(Texts.get(R.string.cameras), Texts.get(R.string.cameras_note), { open(LivePanel.CAMERAS) }))
                 }
                 ui.match = on
-                    ?.takeIf { LiveSport.hasStats(it.event) && it.event.state != nl.boschtv.tv.data.sport.EventState.PRE }
-                c.alerts.watching(ui.match?.event.takeIf { s.replay == null }, s.current)
+                    ?.takeIf { LiveSport.hasStats(it.event) }
+                c.alerts.watching(ui.begun?.event.takeIf { s.replay == null }, s.current)
                 // The last answer stays when the scoreboard doesn't give one now.
                 ui.race = if (ui.cameras == null && racing == null) null else c.sport.race().takeIf { it.weekend.isNotEmpty() || it.standings != null } ?: ui.race
                 // A boxing night is from the guide: only once its card is found there is something to show.
@@ -717,10 +720,10 @@ class LiveActivity : ComponentActivity() {
             }
         }
         // The break: saved moments are offered (not started) at half time, or when the programme ends.
-        LaunchedEffect(ui.queue?.moments, ui.match?.event?.clock) {
+        LaunchedEffect(ui.queue?.moments, ui.begun?.event?.clock) {
             while (true) {
                 val q = ui.queue ?: break
-                val e = ui.match?.event
+                val e = ui.begun?.event
                 val due = if (q.halfTime) (e == null || (if (q.fullTime) e.state == nl.boschtv.tv.data.sport.EventState.DONE else e.atBreak))
                     else System.currentTimeMillis() >= q.until
                 if (due && !q.offered) {
@@ -777,7 +780,7 @@ class LiveActivity : ComponentActivity() {
             }
             AnimatedVisibility(ui.panel == LivePanel.MOMENTS, modifier = Modifier.align(Alignment.CenterEnd), enter = fadeIn(), exit = fadeOut()) {
                 nl.boschtv.tv.ui.MomentsPanel(ui.moments, current = s.current?.family, queued = ui.queue?.moments.orEmpty().mapTo(HashSet()) { it.key },
-                    breakLabel = stringResource(when { ui.match?.event?.secondHalf == true -> R.string.at_full_time; ui.match?.event?.sport == nl.boschtv.tv.data.sport.Sport.SOCCER -> R.string.at_half_time; else -> R.string.at_show_end }),
+                    breakLabel = stringResource(when { ui.begun?.event?.secondHalf == true -> R.string.at_full_time; ui.begun?.event?.sport == nl.boschtv.tv.data.sport.Sport.SOCCER -> R.string.at_half_time; else -> R.string.at_show_end }),
                     onWatch = { mm -> close(); ui.bar = false; watchClips(listOf(mm)) },
                     onLater = { mm -> saveForBreak(mm) })
             }

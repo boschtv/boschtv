@@ -62,6 +62,20 @@ test.describe('on a TV', () => {
     await plays(page)
   })
 
+  test('before kick-off the match is there too, and says when the line-ups come', async ({ page }) => {
+    await page.route(/api\.espn\.com/, (route) => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }))
+    await page.goto('/#bench/live?channel=2003&match=before')
+    await plays(page)
+    await page.keyboard.press('Enter')
+    await expect(focused(page)).toHaveAttribute('aria-label', 'Pause')
+    await page.keyboard.press('ArrowDown')
+    await expect(focused(page)).toHaveAttribute('aria-label', 'Match stats')
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Line-ups usually come in about an hour before kick-off', { exact: false })).toBeVisible({ timeout: 15_000 })
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: SHOTS + 'before.png' })
+  })
+
   test('a refused channel is left alone, and the other channels open by themselves', async ({ page }) => {
     const asked = await refuse(page, 2007)
     await page.goto('/#bench/live?channel=2007&match=1')
@@ -132,6 +146,24 @@ test.describe('on a phone', () => {
     await expect(panel.getByTestId('option-other').first()).toBeVisible()
     await page.waitForTimeout(600)
     await page.screenshot({ path: SHOTS + 'phone-big.png' })
+  })
+
+  test('before kick-off: the match, and when its line-ups come', async ({ page }) => {
+    await page.route(/api\.espn\.com/, (route) => route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }))
+    await page.goto('/#bench/live?channel=2003&match=before&app=1')
+    await expect(page.getByTestId('live-video')).toHaveCount(1, { timeout: 30_000 })
+    const button = page.getByText('Match stats').first()
+    await expect(async () => {
+      if (!(await button.isVisible())) {
+        const b = (await page.getByTestId('live-video').boundingBox())!
+        await page.touchscreen.tap(b.x + 24, b.y + b.height / 2)
+        await page.getByTestId('phone-options').tap({ timeout: 1_500 })
+      }
+      await button.tap({ timeout: 1_500 })
+    }).toPass({ timeout: 20_000 })
+    await expect(page.getByTestId('phone-sport')).toContainText('Line-ups usually come in about an hour before kick-off', { timeout: 15_000 })
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: SHOTS + 'phone-before.png' })
   })
 
   test('the other channels open by themselves when one is refused', async ({ page }) => {

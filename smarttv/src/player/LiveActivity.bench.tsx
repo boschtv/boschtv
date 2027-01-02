@@ -17,13 +17,15 @@ import type { Benches } from '../workbench'
 import { Playback } from './Playback'
 
 /** Harbour FC against Valley United, an hour on its way, on [channel] and three others of the demo provider. */
-async function matchOn(c: AppContainer, channel: number): Promise<void> {
+async function matchOn(c: AppContainer, channel: number, before = false): Promise<void> {
   const snap = await c.live.snapshot()
-  const start = Date.now() - 3_600_000
+  const start = Date.now() + (before ? 1_800_000 : -3_600_000)
   const end = start + 2 * 3_600_000
-  const team = (id: string, name: string, score: number) => new Team(id, name, name, name.slice(0, 3).toUpperCase(), [], null, score)
-  const event = new SportEvent('m1', Sport.SOCCER, 'ned.1', 'Eredivisie', start, end, EventState.LIVE, "60'", team('1', 'Harbour FC', 3), team('2', 'Valley United', 0))
-  const on = (id: number, language: string, guess = false) => new LiveSport.Version(snap.of(id)!, language, start, end, guess)
+  // The channels are on air with it half an hour earlier.
+  const from = start - 3_600_000
+  const team = (id: string, name: string, score: number | null) => new Team(id, name, name, name.slice(0, 3).toUpperCase(), [], null, score)
+  const event = new SportEvent('m1', Sport.SOCCER, 'ned.1', 'Eredivisie', start, end, before ? EventState.PRE : EventState.LIVE, before ? '' : "60'", team('1', 'Harbour FC', before ? null : 3), team('2', 'Valley United', before ? null : 0))
+  const on = (id: number, language: string, guess = false) => new LiveSport.Version(snap.of(id)!, language, before ? from : start, end, guess)
   const match = new LiveSport.Match(event, [on(channel, 'nl'), on(2001, 'nl'), on(2006, 'en')], [], [on(2005, 'en', true)])
   c.sport.today = async () => [match]
   c.sport.onChannel = async (family) => (match.channelsNow(family).length > 0 ? match : null)
@@ -33,7 +35,7 @@ export const benches: Benches = {
   live: async (params, c) => {
     const channel = params.get('channel') !== null ? Number(params.get('channel')) : null
     const ago = params.get('ago')
-    if (params.get('match') === '1' && channel !== null) await matchOn(c, channel)
+    if (params.get('match') !== null && channel !== null) await matchOn(c, channel, params.get('match') === 'before')
     if (ago !== null && channel !== null) {
       const ch = (await c.live.snapshot()).of(channel)
       if (!ch) throw new Error('no such channel')
