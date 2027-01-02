@@ -51,7 +51,7 @@ and the same limits apply.
 
 Apps2Samsung is made by the
 community, not by Samsung and not by this project. The screen names below come from its published
-pages (version 3.3.1); your version may word them a little differently.
+pages (version 3.3.3); your version may word them a little differently.
 
 What you need: the TV (2019 or newer for BoschTV), a computer (Windows, macOS or Linux) **or** an
 Android phone or iPhone on the same home network, a free Samsung account
@@ -60,26 +60,40 @@ Android phone or iPhone on the same home network, a free Samsung account
 ### Step 1: get Apps2Samsung and the BoschTV file
 
 1. Download Apps2Samsung from https://github.com/Apps2Samsung/Apps2Samsung/releases/latest (under
-   **Assets**, the file for your computer; for a phone, the project's front page says where to get
-   it). Take
-   the version marked stable, not the beta.
+   **Assets**, the file for your computer, or for an Android phone the file that ends in `android.apk`). Take
+   the version marked stable, not the beta. On an iPhone it goes through SideStore, which needs a computer
+   and a cable once: [how to](https://github.com/Apps2Samsung/Apps2Samsung#iphone).
 2. Download `boschtv-samsung.wgt` on the **same** device:
    https://github.com/boschtv/boschtv/releases/latest/download/boschtv-samsung.wgt
-3. Find this device's own **IP address** (on a computer: the network settings; on a phone: Settings,
-   Wi-Fi, tap your network). You type it on the TV in Step 2.
+3. Turn on the TV and open Apps2Samsung, on the same Wi-Fi as the TV. It finds your TV by itself
+   (nothing has to be on the TV yet) and says that Developer Mode is off. Press **Fix Developer Mode**. Under **Enter this IP address** it shows the
+   number you type on the TV in Step 2. Leave this screen open.
+
+If Apps2Samsung does not show the number, look it up on the device that runs it. It looks like
+`192.168.1.20`:
+
+- **Android phone:** Settings, Wi-Fi (sometimes under Network or Connections), tap the network you are
+  connected to, and look for **IP address**. Some phones hide it under **Advanced** or **View more**.
+- **iPhone:** Settings, Wi-Fi, tap the **i** next to your network, and look for **IP Address**.
+- **Windows:** Settings, Network & internet, your network's properties, **IPv4 address**.
+- **Mac:** System Settings, Wi-Fi, **Details** next to your network, **IP address**.
 
 ### Step 2: switch on Developer mode on the TV
 
 Do [Part 2](#part-2-switch-on-developer-mode-on-the-tv) below. Where it asks for your computer's IP
-address, type the IP address of the device that runs Apps2Samsung (Step 1, item 3). Restart the TV
+address, type the number Apps2Samsung shows (Step 1, item 3), not the TV's own address. Restart the TV
 as described there.
 
 ### Step 3: install BoschTV
 
 1. Open Apps2Samsung and pick your TV. If the TV is not ready (Developer mode off, the wrong IP
    address on the TV, a restart still needed), Apps2Samsung says what is wrong.
-2. Choose to install **a file of your own** (not one from its catalog) and pick the downloaded
-   `boschtv-samsung.wgt`. Press **Install**.
+2. Choose the downloaded `boschtv-samsung.wgt` and press **Install**. The button for a file of your own is
+   easy to miss:
+   - **On a phone:** scroll to the very bottom of the **Install** tab and tap **WGT / TPK**. The list above
+     it is long; type a few random letters in the search box to empty it. The file is in your phone's
+     **Downloads**.
+   - **On a computer:** press **Install a file…**, next to the search box.
 3. The first time, Apps2Samsung asks you to sign in to Samsung once. It uses that to make the
    certificate for your TV, and reuses it for every later install.
 4. Open BoschTV from the TV's Apps panel and log in (Part 6 below).
@@ -94,8 +108,11 @@ Apps2Samsung the same way. No new sign-in is needed.
 
 ### What can go wrong
 
-- *Apps2Samsung does not find the TV:* both must be on the same network, Developer mode must be on,
-  and the IP address typed on the TV must be the one of the device running Apps2Samsung. A phone
+- *Apps2Samsung does not find the TV:* the TV must be on, and both must be on the same network (not
+  a guest network, and no VPN on the phone). If it still does not show up, open the **⋯** menu and choose
+  **Add TV by IP…**.
+- *It finds the TV but cannot install:* Developer mode must be on, and the IP address typed on the TV must
+  be the one of the device running Apps2Samsung. A phone
   can get a new IP address now and then; type the new one on the TV.
 - *BoschTV is gone after switching the TV off:* see "Does the app stay on the TV?" above. Install
   it again with Apps2Samsung; it takes a minute once the certificate exists.
@@ -134,19 +151,28 @@ Part 6 (log in) are the same for the easy way.
 
 ## Part 2: switch on Developer mode on the TV
 
-1. On the TV, open **Smart Hub** (the Home button) and go to **Apps**.
-2. Scroll down to **App Settings** and open it.
-3. Type **12345** with the remote (or the on-screen number pad). A window **Developer mode
-   configuration** opens.
+1. On the TV remote, press the **Home** button and open **Apps**, the screen with all the TV's apps.
+2. With that screen open, press **1 2 3 4 5** on the remote, one after the other. There is no box to type
+   in and you may not see the numbers. If your remote has no number keys, press the button with
+   **123** and four coloured dots, near the top: the numbers then appear on the screen. Choose 1 2 3 4 5
+   with the arrows and the middle button, then **Done** if the TV shows it. If you see coloured buttons
+   instead of numbers, press the 123 button again.
+3. A window **Developer mode configuration** opens by itself. If nothing happens, scroll down in Apps,
+   open **App Settings**, and press 1 2 3 4 5 there. Newer TVs want it there.
 4. Set **Developer mode** to **On**.
-5. Enter your **computer's** IP address (from Part 1, step 3) and choose **OK**.
+5. At **Host PC IP**, enter the IP address of your **computer** (from Part 1, step 3), or of the phone that
+   runs Apps2Samsung. There are four boxes: one part of the address in each, so `192.168.1.20` is 192, 168,
+   1 and 20. Choose **OK**.
 6. Restart the TV when asked. If the TV has **Samsung Instant On**, a restart is not enough: pull the
    power plug, wait a moment and plug it in again.
 7. Open **Apps** again. **Develop Mode** (Samsung's spelling) now shows at the top.
 
 What can go wrong:
-- *Nothing happens when you type 12345:* make sure you are in the Apps panel or App Settings, and
-  type it again. On some years the place differs.
+- *Nothing happens when you type 12345:* try both places, the Apps screen and **App Settings** inside it.
+  It does not work in the TV's normal Settings menu, or while you watch a channel.
+- *The remote has no number keys and no 123 button, or no numbers appear:* open the **Remote** tab in
+  Apps2Samsung. It works as a remote for the TV and has number keys
+  (on a phone: **Media**, then **123**). The TV asks once if it may connect.
 - *The IP address of your computer changes later* (routers sometimes give a new one): enter the new
   one here, or the computer can no longer reach the TV.
 

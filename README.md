@@ -81,14 +81,20 @@ About 30 minutes the first time, with clicks only. For TVs from 2019 on.
 
 1. On a computer, Android phone or iPhone on the same network, install **Apps2Samsung** (free:
    https://github.com/Apps2Samsung/Apps2Samsung/releases/latest) and download
-   https://github.com/boschtv/boschtv/releases/latest/download/boschtv-samsung.wgt. Note that device's IP
-   address.
-2. On the TV, open **Apps → App Settings** and type **12345**. Set **Developer mode** to **On**, enter the
-   IP address of the device running Apps2Samsung and restart the TV.
-3. In Apps2Samsung, pick the TV, choose your own file (`boschtv-samsung.wgt`) and press **Install**. The
-   first time it asks you to sign in to Samsung once, to make the certificate for your TV; it signs the file
+   https://github.com/boschtv/boschtv/releases/latest/download/boschtv-samsung.wgt. (An iPhone
+   needs a computer once to set Apps2Samsung up.)
+2. Turn on the TV and open Apps2Samsung on your computer or phone. It finds the TV by itself; nothing has
+   to be on the TV yet. Press **Fix Developer Mode**: it shows the IP address you need on the TV.
+3. On the TV remote, press **Home**, open **Apps** and press **1 2 3 4 5**. There is no box to type in: a
+   window opens by itself. No number keys? Press the button with **123** and four coloured dots, or use the
+   number keys in the **Remote** tab of Apps2Samsung. If nothing happens, scroll down in Apps, open
+   **App Settings** and press 1 2 3 4 5 there. In the window, set **Developer mode** to **On**, type that
+   IP address at **Host PC IP** (one part in each of the four boxes), choose **OK** and restart the TV.
+4. Back in Apps2Samsung, choose the downloaded `boschtv-samsung.wgt`: on a phone with **WGT / TPK**, at the
+   very bottom of the **Install** tab; on a computer with **Install a file…**, next to the search box. Press
+   **Install**. The first time it asks you to sign in to Samsung once, to make the certificate for your TV; it signs the file
    for you.
-4. Open BoschTV from the TV's Apps panel and log in with the remote. There is no QR code login on Samsung.
+5. Open BoschTV from the TV's Apps panel and log in with the remote. There is no QR code login on Samsung.
 
 Apps2Samsung is a community program, not Samsung's. The way with Samsung's own
 Tizen Studio is in the full guide. Samsung's own FAQ says apps installed this way are removed when the TV is
