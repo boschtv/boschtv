@@ -33,6 +33,7 @@ What this folder adds, and nothing more:
 | `preload.js` | The only things the page may ask of the main process (`window.boschtvDesktop`); the page itself runs sandboxed, with context isolation. |
 | `scripts/package.mjs` | The packages people install, with electron-builder (below). |
 | `scripts/make-icon.mjs`, `icons/icon.png` | The app's icon, made from the app's own logo (`app/src/main/res/drawable/ic_logo.xml`). |
+| `scripts/make-dmg-background.mjs`, `icons/dmg-background*.png` | The picture in the Mac's install window, made from the website's pictures. Where the icons stand in it is in `scripts/dmg-layout.mjs`. |
 
 The page's address must never change: what the app keeps (profiles, history, the catalog) belongs to it.
 
