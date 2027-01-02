@@ -310,8 +310,23 @@ object EspnParser {
     private fun stats(e: JsonObj): Map<String?, Int?> =
         e.list("stats").mapNotNull { it.asObj() }.associate { it.str("name") to (it.double("value")?.toInt() ?: it.int("displayValue")) }
 
-    /** The American clubs have a logo for a dark ground too; the usual one of some is dark itself. */
-    internal fun onDark(logo: String): String = logo.replace(Regex("(/teamlogos/(?:nba|nfl|nhl))/500/"), "$1/500-dark/")
+    /** Rugby's countries by ESPN's number for them, as their flags are called. */
+    private val RUGBY_FLAGS = mapOf(
+        "1" to "eng", "2" to "sco", "3" to "irl", "4" to "wal", "5" to "rsa", "6" to "aus", "8" to "nzl", "9" to "fra",
+        "10" to "arg", "11" to "usa", "12" to "rou", "14" to "fij", "15" to "sam", "16" to "tga", "20" to "ita", "23" to "jpn",
+        "25" to "can", "27" to "por", "29" to "uru", "33" to "bra", "57" to "rus", "81" to "geo", "82" to "nam", "289243" to "chi",
+    )
+    private val RUGBY_TEAM = Regex("/teamlogos/rugby/teams/500/(\\d+)\\.png")
+
+    /**
+     * The American clubs have a logo for a dark ground too; the usual one of some is dark itself. So are the crests of
+     * many rugby countries, without one for a dark ground: they get their flag, as ESPN gives the countries in football.
+     */
+    internal fun onDark(logo: String): String {
+        val flag = RUGBY_TEAM.find(logo)?.let { RUGBY_FLAGS[it.groupValues[1]] }
+        if (flag != null) return logo.replace(RUGBY_TEAM, "/teamlogos/countries/500/$flag.png")
+        return logo.replace(Regex("(/teamlogos/(?:nba|nfl|nhl))/500/"), "$1/500-dark/")
+    }
 
     private fun team(c: JsonObj, state: EventState, sport: Sport): Team? {
         val t = c.obj("team") ?: return null

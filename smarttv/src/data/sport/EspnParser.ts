@@ -67,9 +67,22 @@ function state(type: JsonObj | null): EventState | null {
   }
 }
 
-/** The American clubs have a logo for a dark ground too; the usual one of some is dark itself. */
+/** Rugby's countries by ESPN's number for them, as their flags are called. */
+const RUGBY_FLAGS: { [id: string]: string } = {
+  '1': 'eng', '2': 'sco', '3': 'irl', '4': 'wal', '5': 'rsa', '6': 'aus', '8': 'nzl', '9': 'fra',
+  '10': 'arg', '11': 'usa', '12': 'rou', '14': 'fij', '15': 'sam', '16': 'tga', '20': 'ita', '23': 'jpn',
+  '25': 'can', '27': 'por', '29': 'uru', '33': 'bra', '57': 'rus', '81': 'geo', '82': 'nam', '289243': 'chi',
+}
+const RUGBY_TEAM = /\/teamlogos\/rugby\/teams\/500\/(\d+)\.png/
+
+/**
+ * The American clubs have a logo for a dark ground too; the usual one of some is dark itself. So are the crests of many
+ * rugby countries, without one for a dark ground: they get their flag, as ESPN gives the countries in football.
+ */
 export function onDark(logo: string | null): string | null {
-  return logo === null ? null : logo.replace(/(\/teamlogos\/(?:nba|nfl|nhl))\/500\//, '$1/500-dark/')
+  if (logo === null) return null
+  const flag = RUGBY_FLAGS[RUGBY_TEAM.exec(logo)?.[1] ?? '']
+  return flag !== undefined ? logo.replace(RUGBY_TEAM, '/teamlogos/countries/500/' + flag + '.png') : logo.replace(/(\/teamlogos\/(?:nba|nfl|nhl))\/500\//, '$1/500-dark/')
 }
 
 function team(c: JsonObj, st: EventState, sport: Sport): Team | null {

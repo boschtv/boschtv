@@ -1,7 +1,8 @@
-/** data/sport/Game.kt: the numbers of a basketball, American football or ice hockey game, and how ESPN's summary is read. */
+/** data/sport/Game.kt: the numbers of a basketball, American football, ice hockey or rugby game, and how ESPN's summary is read. */
 import { JsonObj, asObj } from '../../core/Json'
 import { mapNotNull, sortedByDescending, take } from '../../kit/collections'
-import { SportKind } from './Model'
+import { SportKind, type Form, type LineUp } from './Model'
+import { Rugby } from './Rugby'
 
 /** The home side's chance to win, 0 to 1, [at] so many periods from the start. */
 export interface Chance {
@@ -45,7 +46,11 @@ export interface GameScore {
   player: string
   homeScore: number
   awayScore: number
+  /** Rugby only: there a side scores in more than one way. */
+  what?: Scored
 }
+
+export type Scored = 'TRY' | 'CONVERTED_TRY' | 'PENALTY_TRY' | 'CONVERSION' | 'PENALTY' | 'DROP_GOAL'
 
 export interface GameSide {
   /** ESPN's own names with what they stand at: "totalRebounds" to "41", "thirdDownEff" to "10-17". */
@@ -55,6 +60,9 @@ export interface GameSide {
   /** Won and lost this season: "20-13". */
   record: string | null
   tables: PlayerTable[]
+  /** Rugby only: the last matches before this one, and who plays. */
+  form?: Form[]
+  lineUp?: LineUp | null
 }
 
 export interface GameStats {
@@ -217,10 +225,11 @@ function scores(root: JsonObj, kind: SportKind, homeId: string | null): GameScor
 
 export const Game = {
   /** The sports that have numbers like these. */
-  has: (kind: SportKind): boolean => TABLES[kind.name] !== undefined,
+  has: (kind: SportKind): boolean => kind === SportKind.RUGBY || TABLES[kind.name] !== undefined,
 
   /** ESPN's summary of a game; null when it has no numbers for it yet. */
   read(root: JsonObj, kind: SportKind): GameStats | null {
+    if (kind === SportKind.RUGBY) return Rugby.read(root)
     const box = root.obj('boxscore')
     const header = objs(asObj(root.obj('header')?.list('competitions')[0])?.list('competitors') ?? [])
     const side = (where: string): GameSide => {

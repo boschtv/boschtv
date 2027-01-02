@@ -22,7 +22,7 @@ import { LiveBadge } from '../player/LiveActivity'
 import { ChoiceRow, floatingPanel, floatingPanelFocus, solidPanel } from './components/Basics'
 import { ordinal } from './DartsPanel'
 import { addGame, addPlayers, gameGroups, Records } from './GameStats'
-import { LineUps } from './LineUps'
+import { LineUps, type Fielded } from './LineUps'
 import { AWAY_BAR, HOME_BAR, OnTopChart, ShooterLine, ShotKey, ShotMap } from './MatchCharts'
 import { DuelLine, MatchSection, PanelFoot, PanelTabs, readsOn, VersusMiddle } from './MatchParts'
 import { scoreLine, useScoreShown } from './LiveHome'
@@ -220,9 +220,9 @@ function MatchPanelBody(p: { match: LiveSport.Match; solid: boolean; replay: Rep
   )
 }
 
-type GameTab = 'OVERVIEW' | 'NUMBERS' | 'PLAYERS'
+type GameTab = 'OVERVIEW' | 'NUMBERS' | 'PLAYERS' | 'LINE_UPS'
 
-/** A basketball, American football or ice hockey game: who was likely to win when, all the numbers, every player. */
+/** A basketball, American football, ice hockey or rugby game: who was likely to win when, all the numbers, every player. */
 function GamePanelBody(p: { match: LiveSport.Match; kind: SportKind; solid: boolean }): JSX.Element {
   const c = useContainer()
   const [m, setM] = useState(p.match)
@@ -247,6 +247,8 @@ function GamePanelBody(p: { match: LiveSport.Match; kind: SportKind; solid: bool
   const playing = shown && e.state !== EventState.PRE && stats !== null
   if (playing && groups.length > 0) tabs.push(['NUMBERS', t('match_numbers')])
   if (playing && stats.home.tables.length + stats.away.tables.length > 0) tabs.push(['PLAYERS', t('game_players')])
+  const lineUps: Fielded = { homeLineUp: stats?.home.lineUp ?? null, awayLineUp: stats?.away.lineUp ?? null }
+  if ((lineUps.homeLineUp ?? lineUps.awayLineUp) !== null) tabs.push(['LINE_UPS', t('lineups')])
   const [wanted, setWanted] = useState<GameTab>('OVERVIEW')
   const tab: GameTab = tabs.some((it) => it[0] === wanted) ? wanted : 'OVERVIEW'
   return (
@@ -258,17 +260,20 @@ function GamePanelBody(p: { match: LiveSport.Match; kind: SportKind; solid: bool
       tab={tab}
       onTab={setWanted}
       arrived={(stats !== null ? 1 : 0) + (playing && stats.chance.length > 1 ? 1 : 0)}
-      ownKeys={false}
+      ownKeys={tab === 'LINE_UPS'}
       foot={e.state === EventState.LIVE ? 'stats_source' : 'numbers_espn'}
       fill={(add) => {
         if (tab === 'NUMBERS') addNumbers(add, groups)
         else if (tab === 'PLAYERS') addPlayers(add, e, stats!)
+        else if (tab === 'LINE_UPS') add('line-ups', 800, <LineUps e={e} stats={lineUps} shown={shown} rugby />)
         else {
           if (playing) addGame(add, e, stats)
+          const [homeForm, awayForm] = [stats?.home.form ?? [], stats?.away.form ?? []]
+          if (homeForm.length + awayForm.length > 0) add('form', 56, <FormLine home={homeForm} away={awayForm} places={[null, null]} />)
           // How many they won and lost says who won this one too.
           const records: [string | null, string | null] = [stats?.home.record ?? null, stats?.away.record ?? null]
           if (shown && (records[0] ?? records[1]) !== null) add('record', 56, <Records kind={p.kind} home={records[0]} away={records[1]} />)
-          else if (shown && !playing) add('none', 41, <div className={css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
+          else if (shown && !playing && homeForm.length + awayForm.length === 0) add('none', 41, <div className={css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
         }
       }}
     />
@@ -397,26 +402,30 @@ function addOverview(add: Add, e: SportEvent, s: MatchStats | null, shown: boole
   }
   const placed = places[0] !== null || places[1] !== null
   if (placed || (s !== null && (s.homeForm.length > 0 || s.awayForm.length > 0)))
-    add(
-      'form',
-      56,
-      <>
-        <MatchSection text={t(placed ? 'match_place_form' : 'match_last_five')} />
-        <div className={css.form}>
-          {places[0] !== null ? <span className={css.place + ' ' + css.placeHome}>{ordinal(places[0])}</span> : null}
-          <FormChips form={s?.homeForm ?? []} />
-          <span className={css.weight} />
-          <FormChips form={s?.awayForm ?? []} />
-          {places[1] !== null ? <span className={css.place + ' ' + css.placeAway}>{ordinal(places[1])}</span> : null}
-        </div>
-      </>,
-    )
+    add('form', 56, <FormLine home={s?.homeForm ?? []} away={s?.awayForm ?? []} places={places} />)
   if (shown && lines.length === 0) add('none', 42, <div className={css.none}>{loaded ? t('no_stats_yet') : '…'}</div>)
 }
 
 const NumberLine = ({ l }: { l: StatLine }): JSX.Element => (
   <DuelLine label={l.label} leftText={l.home} rightText={l.away} left={l.left} right={l.right} leftColor={HOME_BAR} rightColor={AWAY_BAR} />
 )
+
+/** Both sides' last matches, and their places in the table where those are known. */
+function FormLine(p: { home: readonly Form[]; away: readonly Form[]; places: Places }): JSX.Element {
+  const { places } = p
+  return (
+    <>
+      <MatchSection text={t(places[0] !== null || places[1] !== null ? 'match_place_form' : 'match_last_five')} />
+      <div className={css.form}>
+        {places[0] !== null ? <span className={css.place + ' ' + css.placeHome}>{ordinal(places[0])}</span> : null}
+        <FormChips form={p.home} />
+        <span className={css.weight} />
+        <FormChips form={p.away} />
+        {places[1] !== null ? <span className={css.place + ' ' + css.placeAway}>{ordinal(places[1])}</span> : null}
+      </div>
+    </>
+  )
+}
 
 /** The matches before this one, the last one at the right. */
 function FormChips({ form }: { form: readonly Form[] }): JSX.Element {

@@ -7,6 +7,7 @@ import nl.boschtv.tv.data.sport.EspnParser
 import nl.boschtv.tv.data.sport.Game
 import nl.boschtv.tv.data.sport.GameScore
 import nl.boschtv.tv.data.sport.GameStats
+import nl.boschtv.tv.data.sport.Scored
 import nl.boschtv.tv.data.sport.SportKind
 import nl.boschtv.tv.ui.gameGroups
 import nl.boschtv.tv.ui.periodName
@@ -15,7 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What ESPN's summary of a basketball, American football or ice hockey game says. */
+/** What ESPN's summary of a basketball, American football, ice hockey or rugby game says. */
 class GameTest {
     private val nba = Game.read(fixture("summary-nba.json"), SportKind.BASKETBALL)!!
     private val nfl = Game.read(fixture("summary-nfl.json"), SportKind.AMERICAN_FOOTBALL)!!
@@ -62,9 +63,51 @@ class GameTest {
         assertEquals("0/1 1/3", number(nhl, R.string.game_power_play))
     }
 
+    @Test fun rugbyHasItsScoresOneByOneThePointsOfEachHalfAndTheNumbersOfTheLargeTournaments() {
+        val g = Game.read(fixture("summary-rugby.json"), SportKind.RUGBY)!!
+        assertEquals(listOf(19, 24) to listOf(7, 14), g.home.periods to g.away.periods)
+        assertEquals(
+            listOf(
+                GameScore(1, "3'", true, "Jamie Osborne", 7, 0, Scored.CONVERTED_TRY),
+                GameScore(1, "7'", false, "Darcy Graham", 7, 7, Scored.CONVERTED_TRY),
+                GameScore(1, "11'", true, "Dan Sheehan", 14, 7, Scored.CONVERTED_TRY),
+                GameScore(1, "19'", true, "Robert Baloucoune", 19, 7, Scored.TRY),
+            ),
+            g.scores.take(4),
+        )
+        assertEquals(43 to 21, g.scores.last().let { it.homeScore to it.awayScore })
+        assertEquals("44% 56%", number(g, R.string.stat_possession))
+        assertTrue(number(g, R.string.game_scrums)!!.matches(Regex("\\d+/\\d+ \\d+/\\d+")))
+    }
+
+    @Test fun aRugbyClubMatchWithoutNumbersCountsWhatWasScoredAndWhoCameOnForWhom() {
+        val g = Game.read(fixture("summary-rugby-club.json"), SportKind.RUGBY)!!
+        assertEquals(listOf(14, 20) to listOf(5, 0), g.home.periods to g.away.periods)
+        assertTrue(number(g, R.string.game_tries)!!.endsWith(" 1"))
+        val side = g.home.lineUp!!
+        assertEquals(listOf("15", "11 12 13 14", "10 9 8", "6 4 5 7", "1 2 3"), side.rows.map { row -> row.joinToString(" ") { it.number!! } })
+        assertEquals(8, side.bench.size)
+        val everyone = (side.rows.flatten() + side.bench).associateBy { it.name }
+        assertTrue(everyone.getValue("Will Knight").goals >= 2)
+        assertEquals("Ciaran Knight", everyone.getValue("Afolabi Fasogbon").forName)
+        assertTrue(everyone.getValue("Freddie Thomas").yellow)
+    }
+
+    @Test fun aRugbyMatchToComeHasTheFifteensAndTheFormAndNoScores() {
+        val g = Game.read(fixture("summary-rugby-before.json"), SportKind.RUGBY)!!
+        assertTrue(g.home.periods.isEmpty() && g.scores.isEmpty() && gameGroups(g) { "$it" }.isEmpty())
+        assertEquals(5 to 5, g.home.lineUp!!.rows.size to g.away.form.size)
+    }
+
+    @Test fun aRugbyCountryHasItsFlag() {
+        val at = "https://a.espncdn.com/i/teamlogos"
+        assertEquals("$at/countries/500/sco.png", EspnParser.onDark("$at/rugby/teams/500/2.png"))
+        assertEquals("$at/rugby/teams/500/25900.png", EspnParser.onDark("$at/rugby/teams/500/25900.png"))
+    }
+
     @Test fun aGameWithoutNumbersAndASportThatHasNone() {
         assertNull(Game.read(mapOf("boxscore" to emptyMap<String, Any>(), "header" to mapOf("competitions" to listOf(mapOf("competitors" to listOf(mapOf("homeAway" to "home", "id" to "1")))))).asObj()!!, SportKind.BASKETBALL))
-        assertEquals(listOf(true, true, false, false), listOf(SportKind.BASKETBALL, SportKind.ICE_HOCKEY, SportKind.RUGBY, SportKind.FOOTBALL).map { Game.has(it) })
+        assertEquals(listOf(true, true, true, false), listOf(SportKind.BASKETBALL, SportKind.ICE_HOCKEY, SportKind.RUGBY, SportKind.FOOTBALL).map { Game.has(it) })
     }
 
     @Test fun theLogoOfAnAmericanClubIsTheOneForADarkGround() {

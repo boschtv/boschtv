@@ -161,13 +161,13 @@ export class LiveSport {
     return orNull(() => this.espn.summary(m.event))
   }
 
-  /** Whether [e] has a panel with its numbers: football, basketball, American football and ice hockey. */
+  /** Whether [e] has a panel with its numbers: football, basketball, American football, ice hockey and rugby. */
   static hasStats(e: SportEvent): boolean {
     const kind = Leagues.of(e.league)?.kind
     return e.sport === Sport.SOCCER || (kind !== undefined && Game.has(kind))
   }
 
-  /** The numbers of a basketball, American football or ice hockey game; null when ESPN has none (yet) or can't be reached. */
+  /** The numbers of a basketball, American football, ice hockey or rugby game; null when ESPN has none (yet) or can't be reached. */
   game(m: LiveSport.Match): Promise<GameStats | null> {
     return orNull(() => this.espn.game(m.event))
   }

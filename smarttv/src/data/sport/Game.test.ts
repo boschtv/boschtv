@@ -6,7 +6,7 @@ import { fixture } from './Fixtures'
 import { Game } from './Game'
 import { SportKind } from './Model'
 
-/** GameTest.kt: what ESPN's summary of a basketball, American football or ice hockey game says. */
+/** GameTest.kt: what ESPN's summary of a basketball, American football, ice hockey or rugby game says. */
 describe('GameTest', () => {
   const nba = Game.read(fixture('summary-nba.json'), SportKind.BASKETBALL)!
   const nfl = Game.read(fixture('summary-nfl.json'), SportKind.AMERICAN_FOOTBALL)!
@@ -53,15 +53,54 @@ describe('GameTest', () => {
     expect(numbers(nhl)).toContain('game_power_play 0/1 1/3')
   })
 
+  it('rugby has its scores one by one, the points of each half and the numbers of the large tournaments', () => {
+    const g = Game.read(fixture('summary-rugby.json'), SportKind.RUGBY)!
+    expect([g.home.periods, g.away.periods]).toEqual([[19, 24], [7, 14]])
+    expect(g.scores.slice(0, 4).map((it) => [it.clock, it.home, it.player, it.what, it.homeScore, it.awayScore])).toEqual([
+      ["3'", true, 'Jamie Osborne', 'CONVERTED_TRY', 7, 0],
+      ["7'", false, 'Darcy Graham', 'CONVERTED_TRY', 7, 7],
+      ["11'", true, 'Dan Sheehan', 'CONVERTED_TRY', 14, 7],
+      ["19'", true, 'Robert Baloucoune', 'TRY', 19, 7],
+    ])
+    const last = g.scores[g.scores.length - 1]!
+    expect([last.homeScore, last.awayScore]).toEqual([43, 21])
+    const all = numbers(g)
+    expect(all.some((it) => it.indexOf('stat_possession ') === 0 && it.indexOf('%') > 0)).toBe(true)
+    expect(all.some((it) => /^game_scrums \d+\/\d+ \d+\/\d+$/.test(it))).toBe(true)
+  })
+
+  it('a rugby club match without numbers counts what was scored, and who came on for whom', () => {
+    const g = Game.read(fixture('summary-rugby-club.json'), SportKind.RUGBY)!
+    expect([g.home.periods, g.away.periods]).toEqual([[14, 20], [5, 0]])
+    expect(numbers(g)[0]).toMatch(/^game_tries \d 1$/)
+    const side = g.home.lineUp!
+    expect(side.rows.map((row) => row.map((it) => it.number))).toEqual([['15'], ['11', '12', '13', '14'], ['10', '9', '8'], ['6', '4', '5', '7'], ['1', '2', '3']])
+    expect(side.bench.length).toBe(8)
+    const everyone = side.rows.reduce((a, b) => a.concat(b), []).concat(side.bench)
+    expect(everyone.find((it) => it.name === 'Will Knight')!.goals).toBeGreaterThanOrEqual(2)
+    expect(everyone.find((it) => it.name === 'Afolabi Fasogbon')!.forName).toBe('Ciaran Knight')
+    expect(everyone.find((it) => it.name === 'Freddie Thomas')!.yellow).toBe(true)
+    // This match is among ESPN's last five once it is over: how it went stays out of the form.
+    expect(g.home.form!.length).toBeLessThanOrEqual(5)
+  })
+
+  it('a rugby match to come has the fifteens and the form, and no scores', () => {
+    const g = Game.read(fixture('summary-rugby-before.json'), SportKind.RUGBY)!
+    expect([g.home.periods, g.scores, gameGroups(g, (k) => k)]).toEqual([[], [], []])
+    expect([g.home.lineUp!.rows.length, g.away.form!.length]).toEqual([5, 5])
+  })
+
   it('a game without numbers, and a sport that has none', () => {
     expect(Game.read(asObj({ boxscore: {}, header: { competitions: [{ competitors: [{ homeAway: 'home', id: '1' }] }] } })!, SportKind.BASKETBALL)).toBeNull()
-    expect([SportKind.BASKETBALL, SportKind.ICE_HOCKEY, SportKind.RUGBY, SportKind.FOOTBALL].map((it) => Game.has(it))).toEqual([true, true, false, false])
+    expect([SportKind.BASKETBALL, SportKind.ICE_HOCKEY, SportKind.RUGBY, SportKind.FOOTBALL].map((it) => Game.has(it))).toEqual([true, true, true, false])
   })
 
   it('the logo of an American club is the one for a dark ground', () => {
     const at = 'https://a.espncdn.com/i/teamlogos'
     expect(onDark(at + '/nhl/500/scoreboard/wsh.png')).toBe(at + '/nhl/500-dark/scoreboard/wsh.png')
     expect(onDark(at + '/soccer/500/139.png')).toBe(at + '/soccer/500/139.png')
+    expect(onDark(at + '/rugby/teams/500/2.png')).toBe(at + '/countries/500/sco.png')
+    expect(onDark(at + '/rugby/teams/500/25900.png')).toBe(at + '/rugby/teams/500/25900.png')
   })
 
   it('overtime and the shoot-out have their own names', () => {

@@ -1,9 +1,9 @@
 /**
- * ui/GameStats.kt: what the panel of a basketball, American football or ice hockey game shows: who was likely to win
+ * ui/GameStats.kt: what the panel of a basketball, American football, ice hockey or rugby game shows: who was likely to win
  * when, the best players, the score by period, all the numbers and every player.
  */
 import type { ReactNode } from 'react'
-import type { BestPair, BestPlayer, Chance, GameScore, GameSide, GameStats, PlayerRow, PlayerTable } from '../data/sport/Game'
+import type { BestPair, BestPlayer, Chance, GameScore, GameSide, GameStats, PlayerRow, PlayerTable, Scored } from '../data/sport/Game'
 import { SportKind, type SportEvent, type Team } from '../data/sport/Model'
 import { Image } from '../kit/Image'
 import { DP } from '../kit/stage'
@@ -48,13 +48,40 @@ export function gameGroups(g: GameStats, labels: Labels): StatGroup[] {
     const [h, a] = [pair(g.home.numbers['totalPenaltiesYards']), pair(g.away.numbers['totalPenaltiesYards'])]
     return h === null || a === null ? null : line(labels('game_penalty_yards'), String(h[1]), String(a[1]), h[1], a[1])
   }
+  /** "0.440" is 44 per cent. */
+  const percent = (label: StringKey, name: string): StatLine | null => {
+    const [h, a] = [g.home.numbers[name], g.away.numbers[name]]
+    if (h === undefined || a === undefined) return null
+    const [x, y] = [Math.round(amount(h) * 100), Math.round(amount(a) * 100)]
+    return line(labels(label), x + '%', y + '%', x, y, 100)
+  }
   const group = (title: StringKey, lines: Array<StatLine | null>, note?: StringKey): StatGroup => ({
     title: labels(title),
     lines: lines.filter((it): it is StatLine => it !== null),
     note: note === undefined ? undefined : labels(note),
   })
   const all =
-    g.kind === SportKind.BASKETBALL
+    g.kind === SportKind.RUGBY
+      ? [
+          group('rugby_scores', [plain('game_tries', 'tries'), plain('game_conversions', 'conversionGoals'), plain('game_penalty_goals', 'penaltyGoals')]),
+          group('group_attack', [
+            percent('stat_possession', 'possession'),
+            percent('game_territory', 'territory'),
+            plain('game_metres', 'metres'),
+            plain('game_carries', 'runs'),
+            plain('game_clean_breaks', 'cleanBreaks'),
+            plain('game_defenders_beaten', 'defendersBeaten'),
+            plain('stat_passes', 'passes'),
+            plain('game_offloads', 'offload'),
+          ]),
+          group('group_defence', [plain('stat_tackles', 'tackles'), plain('game_missed_tackles', 'missedTackles'), plain('game_turnovers', 'turnoversConceded')]),
+          group('game_set_pieces', [
+            of('game_scrums', both(g.home, 'scrumsWon', 'scrumsTotal'), both(g.away, 'scrumsWon', 'scrumsTotal')),
+            of('game_lineouts', both(g.home, 'lineoutsWon', 'totalLineouts'), both(g.away, 'lineoutsWon', 'totalLineouts')),
+          ], 'game_won_of'),
+          group('group_discipline', [plain('game_penalties_conceded', 'penaltiesConceded'), plain('stat_yellow', 'yellowCards'), plain('alerts_red_cards', 'redCards')]),
+        ]
+      : g.kind === SportKind.BASKETBALL
       ? [
           group('game_shooting', [
             tried('game_field_goals', 'fieldGoalsMade-fieldGoalsAttempted'),
@@ -107,6 +134,7 @@ export function gameGroups(g: GameStats, labels: Labels): StatGroup[] {
 
 /** "Q3" or "2", and what comes after the normal periods: "OT", "2OT" and the shoot-out of ice hockey. */
 export function periodName(kind: SportKind, n: number, quarter: (n: number) => string = (it) => t('game_quarter', it)): string {
+  if (kind === SportKind.RUGBY) return String(n)
   const normal = kind === SportKind.ICE_HOCKEY ? 3 : 4
   if (n <= normal) return normal === 3 ? String(n) : quarter(n)
   if (normal === 3 && n === 5) return 'SO'
@@ -114,7 +142,7 @@ export function periodName(kind: SportKind, n: number, quarter: (n: number) => s
 }
 
 /** How many periods the drawing and the table have room for: the normal ones, and overtime once it is there. */
-export const periodsOf = (g: GameStats): number => Math.max(g.kind === SportKind.ICE_HOCKEY ? 3 : 4, g.home.periods.length, g.away.periods.length)
+export const periodsOf = (g: GameStats): number => Math.max(g.kind === SportKind.RUGBY ? 2 : g.kind === SportKind.ICE_HOCKEY ? 3 : 4, g.home.periods.length, g.away.periods.length)
 
 const BEST: { [what: string]: StringKey } = {
   points: 'game_points',
@@ -135,6 +163,15 @@ const TABLE: { [what: string]: StringKey } = {
   goalies: 'game_goalies',
 }
 
+const SCORED: Record<Scored, StringKey> = {
+  TRY: 'rugby_try',
+  CONVERTED_TRY: 'rugby_converted',
+  PENALTY_TRY: 'rugby_penalty_try',
+  CONVERSION: 'rugby_conversion',
+  PENALTY: 'rugby_penalty',
+  DROP_GOAL: 'rugby_drop_goal',
+}
+
 const nameOf = (team: Team | null): string => team?.shortName ?? team?.name ?? ''
 
 /** What the first tab shows under the switch for results. Only called with the score in sight. */
@@ -151,7 +188,7 @@ export function addGame(add: Add, e: SportEvent, g: GameStats): void {
   if (g.best.length > 0) add('best', 30, <MatchSection text={t('game_best')} />)
   g.best.forEach((b) => add('best-' + b.what, 36, <BestLine b={b} />))
   if (g.home.periods.length > 0) add('periods', 72, <Periods e={e} g={g} />)
-  if (g.scores.length > 0) add('scores', 30, <MatchSection text={t(g.kind === SportKind.ICE_HOCKEY ? 'game_goals' : 'game_scores')} />)
+  if (g.scores.length > 0) add('scores', 30, <MatchSection text={t(g.kind === SportKind.RUGBY ? 'rugby_scores' : g.kind === SportKind.ICE_HOCKEY ? 'game_goals' : 'game_scores')} />)
   g.scores.forEach((s, i) => add('score' + i, 22, <ScoreLine e={e} g={g} s={s} />))
 }
 
@@ -264,7 +301,7 @@ function Periods({ e, g }: { e: SportEvent; g: GameStats }): JSX.Element {
   return (
     <>
       <div className={css.head}>
-        <span className={css.headText}>{t(g.kind === SportKind.ICE_HOCKEY ? 'game_by_period' : 'game_by_quarter').toUpperCase()}</span>
+        <span className={css.headText}>{t(g.kind === SportKind.RUGBY ? 'game_by_half' : g.kind === SportKind.ICE_HOCKEY ? 'game_by_period' : 'game_by_quarter').toUpperCase()}</span>
         {numbers.map((i) => <span key={i} className={css.headPeriod}>{periodName(g.kind, i + 1)}</span>)}
       </div>
       {row(e.home, g.home.periods, g.away.periods)}
@@ -277,9 +314,9 @@ function Periods({ e, g }: { e: SportEvent; g: GameStats }): JSX.Element {
 function ScoreLine({ e, g, s }: { e: SportEvent; g: GameStats; s: GameScore }): JSX.Element {
   return (
     <div className={css.scoreLine}>
-      <span className={css.when}>{periodName(g.kind, s.period) + ' · ' + s.clock}</span>
+      <span className={css.when}>{s.what === undefined ? periodName(g.kind, s.period) + ' · ' + s.clock : s.clock}</span>
       <span className={css.whose}>{(s.home ? e.home : e.away)?.abbreviation ?? ''}</span>
-      <span className={css.by}>{s.player}</span>
+      <span className={css.by}>{[s.player, s.what === undefined ? '' : t(SCORED[s.what])].filter((it) => it !== '').join(' · ')}</span>
       <span className={css.now}>{`${s.homeScore} – ${s.awayScore}`}</span>
     </div>
   )

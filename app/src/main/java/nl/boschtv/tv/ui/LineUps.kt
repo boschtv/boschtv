@@ -34,6 +34,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -54,7 +56,6 @@ import coil.compose.AsyncImage
 import nl.boschtv.tv.R
 import nl.boschtv.tv.data.sport.Football
 import nl.boschtv.tv.data.sport.LineUp
-import nl.boschtv.tv.data.sport.MatchStats
 import nl.boschtv.tv.data.sport.Player
 import nl.boschtv.tv.data.sport.SportEvent
 import nl.boschtv.tv.player.LiveRed
@@ -66,26 +67,26 @@ import kotlin.math.sin
  * The line-ups, one side at a time on its own half: large enough to read from the couch, and the match stays in view
  * beside it. Below the field who came on for whom, and who is still on the bench.
  */
-fun LazyListScope.lineUps(e: SportEvent, stats: MatchStats, shown: Boolean) {
+fun LazyListScope.lineUps(e: SportEvent, homeLineUp: LineUp?, awayLineUp: LineUp?, shown: Boolean, rugby: Boolean = false) {
     item(key = "line-ups") {
-        var home by remember { mutableStateOf(stats.homeLineUp != null) }
+        var home by remember { mutableStateOf(homeLineUp != null) }
         val chosen = remember { FocusRequester() }
-        val side = (if (home) stats.homeLineUp else stats.awayLineUp) ?: return@item
+        val side = (if (home) homeLineUp else awayLineUp) ?: return@item
         androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().focusProperties { enter = { chosen } }.focusGroup().padding(start = 18.dp, end = MatchSide, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Going over a club shows it: no OK needed.
-                for ((isHome, team) in listOf(true to e.home, false to e.away)) if ((if (isHome) stats.homeLineUp else stats.awayLineUp) != null)
+                for ((isHome, team) in listOf(true to e.home, false to e.away)) if ((if (isHome) homeLineUp else awayLineUp) != null)
                     Pill(team?.shortName ?: team?.name.orEmpty(), { home = isHome }, (if (isHome == home) Modifier.focusRequester(chosen) else Modifier).onFocusChanged { if (it.isFocused) home = isHome }, selected = isHome == home, height = 28.dp)
                 Box(Modifier.weight(1f))
                 side.formation?.let { Text(it, style = small(13, FontWeight.SemiBold), color = Ink.Soft, maxLines = 1) }
             }
             // As tall for the one as for the other, so nothing jumps between them.
-            val rows = maxOf(stats.homeLineUp?.rows?.size ?: 0, stats.awayLineUp?.rows?.size ?: 0)
-            Field(side, shown, if (rows > 4) 430f else 372f)
+            val rows = maxOf(homeLineUp?.rows?.size ?: 0, awayLineUp?.rows?.size ?: 0)
+            Field(side, shown, if (rows > 4) 430f else 372f, rugby)
             val on = side.bench.filter { it.on != null }
             if (on.isNotEmpty()) {
                 MatchSection(stringResource(R.string.lineup_subs))
-                for (p in on) Change(p, shown)
+                for (p in on) Change(p, shown, if (rugby) RUGBY_BALL else BALL)
             }
             val bench = side.bench.filter { it.on == null }
             if (bench.isNotEmpty()) {
@@ -110,12 +111,12 @@ private const val DEPTH = 0.38f
 
 /** The side plays up the screen: its goalkeeper at the bottom, its left on the left. */
 @Composable
-private fun Field(side: LineUp, shown: Boolean, tall: Float) {
+private fun Field(side: LineUp, shown: Boolean, tall: Float, rugby: Boolean) {
     val fieldShirt = remember(side) { Football.shirt(side) }
     val keeperShirt = remember(side) { Football.keeper(fieldShirt) }
     val photos = side.photos
     Box(Modifier.padding(horizontal = 10.dp).size(WIDE.dp, tall.dp).clip(RoundedCornerShape(16.dp))) {
-        Canvas(Modifier.fillMaxSize()) { field(tall) }
+        Canvas(Modifier.fillMaxSize()) { if (rugby) rugbyField(tall) else field(tall) }
         val rows = side.rows.reversed() // the strikers first, at the top
         val n = rows.size
         // As large as fits between two rows.
@@ -126,40 +127,73 @@ private fun Field(side: LineUp, shown: Boolean, tall: Float) {
             val cell = WIDE * (0.8f + 0.2f * near) * 0.97f / row.size
             row.forEachIndexed { i, p ->
                 val x = WIDE / 2 + (i - (row.size - 1) / 2f) * cell
-                OnField(p, if (r == n - 1) keeperShirt else fieldShirt, photos, shown, x, foot, high, cell)
+                OnField(p, if (r == n - 1 && !rugby) keeperShirt else fieldShirt, if (rugby) RUGBY_BALL else BALL, photos, shown, x, foot, high, cell)
             }
         }
     }
 }
 
-private fun DrawScope.field(tall: Float) {
-    val u = size.width / WIDE
-    val goalLine = tall - BEHIND
-    /** [across] metres from the left side line and [deep] from the goal line. */
+private const val BALL = "⚽"
+private const val RUGBY_BALL = "🏉"
+
+/** Half a field of [width] by [half] metres: where each spot of it is drawn, [across] from the left side line and [deep] from the line at the bottom. */
+private class Ground(val u: Float, tall: Float, val width: Float, val half: Float) {
+    private val goalLine = tall - BEHIND
+
     fun at(across: Float, deep: Float): Offset {
-        val t = deep / 52.5f
+        val t = deep / half
         val s = 1 / (1 + DEPTH * t)
-        return Offset((WIDE / 2 + (across / 68 - 0.5f) * WIDE * s) * u, (goalLine - (goalLine - FAR) * t * (1 + DEPTH) * s) * u)
+        return Offset((WIDE / 2 + (across / width - 0.5f) * WIDE * s) * u, (goalLine - (goalLine - FAR) * t * (1 + DEPTH) * s) * u)
     }
-    fun path(points: List<Offset>, close: Boolean = false) = Path().apply {
-        points.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
-        if (close) close()
-    }
+}
+
+private fun path(points: List<Offset>, close: Boolean = false) = Path().apply {
+    points.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+    if (close) close()
+}
+
+private val Chalk = Color.White.copy(alpha = 0.42f)
+
+/** The mown grass with the lines around it; what else a sport draws on it comes on top. */
+private fun DrawScope.grass(g: Ground) {
+    val (w, half) = g.width to g.half
     drawRect(Color(0xFF1B5A35))
-    val band = 52.5f / 9
+    val band = half / 9
     for (i in -1..10) {
-        val top = at(0f, (i + 1) * band).y.coerceAtLeast(0f)
-        val low = if (i == -1) size.height else at(0f, i * band).y
+        val top = g.at(0f, (i + 1) * band).y.coerceAtLeast(0f)
+        val low = if (i == -1) size.height else g.at(0f, i * band).y
         if (i % 2 == 0 && low > top) drawRect(Color(0xFF21683E), Offset(0f, top), Size(size.width, low - top))
     }
     // Darker outside the side lines.
     val dark = Color(0xFF06180F).copy(alpha = 0.5f)
-    drawPath(path(listOf(Offset(0f, 0f), Offset(at(0f, 52.5f).x, 0f), at(0f, 52.5f), at(0f, 0f), Offset(0f, size.height)), close = true), dark)
-    drawPath(path(listOf(Offset(size.width, 0f), Offset(at(68f, 52.5f).x, 0f), at(68f, 52.5f), at(68f, 0f), Offset(size.width, size.height)), close = true), dark)
+    drawPath(path(listOf(Offset(0f, 0f), Offset(g.at(0f, half).x, 0f), g.at(0f, half), g.at(0f, 0f), Offset(0f, size.height)), close = true), dark)
+    drawPath(path(listOf(Offset(size.width, 0f), Offset(g.at(w, half).x, 0f), g.at(w, half), g.at(w, 0f), Offset(size.width, size.height)), close = true), dark)
     drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.34f), 0.45f to Color.Black.copy(alpha = 0.08f), 1f to Color.Transparent))
-    val line = Color.White.copy(alpha = 0.42f)
+    drawPath(path(listOf(g.at(0f, 0f), g.at(0f, half), g.at(w, half), g.at(w, 0f)), close = true), Chalk, style = Stroke(1.5f * g.u, join = StrokeJoin.Round))
+}
+
+/** Half a rugby field: the try line with the posts on it, the lines at 22 and 10 metres and the dashes at 5. */
+private fun DrawScope.rugbyField(tall: Float) {
+    val u = size.width / WIDE
+    val g = Ground(u, tall, 70f, 50f)
+    grass(g)
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(7 * u, 9 * u))
+    for ((deep, dashed) in listOf(5f to true, 22f to false, 40f to true)) drawLine(Chalk, g.at(0f, deep), g.at(70f, deep), 1.5f * u, pathEffect = dashes.takeIf { dashed })
+    for (side in listOf(5f, 65f)) drawLine(Color.White.copy(alpha = 0.24f), g.at(side, 0f), g.at(side, 50f), 1.5f * u, pathEffect = dashes)
+    val left = g.at(32.2f, 0f)
+    val right = g.at(37.8f, 0f)
+    val white = Color.White.copy(alpha = 0.9f)
+    for (post in listOf(left, right)) drawLine(white, Offset(post.x, post.y + 6 * u), Offset(post.x, post.y - 34 * u), 2 * u, StrokeCap.Round)
+    drawLine(white, Offset(left.x, left.y - 11 * u), Offset(right.x, right.y - 11 * u), 2 * u, StrokeCap.Round)
+}
+
+private fun DrawScope.field(tall: Float) {
+    val u = size.width / WIDE
+    val g = Ground(u, tall, 68f, 52.5f)
+    grass(g)
+    fun at(across: Float, deep: Float) = g.at(across, deep)
+    val line = Chalk
     val pen = Stroke(1.5f * u, join = StrokeJoin.Round)
-    drawPath(path(listOf(at(0f, 0f), at(0f, 52.5f), at(68f, 52.5f), at(68f, 0f)), close = true), line, style = pen)
     drawPath(path(listOf(at(13.85f, 0f), at(13.85f, 16.5f), at(54.15f, 16.5f), at(54.15f, 0f))), line, style = pen)
     drawPath(path(listOf(at(24.85f, 0f), at(24.85f, 5.5f), at(43.15f, 5.5f), at(43.15f, 0f))), line, style = pen)
     /** Part of a circle of 9.15 metres around the middle of the field at [deep], between two angles. */
@@ -183,7 +217,7 @@ private fun DrawScope.field(tall: Float) {
 
 /** A player standing at [x], [foot]: the photo cut out over the name, or the shirt with the number where there is none. */
 @Composable
-private fun BoxScope.OnField(p: Player, shirt: Football.Shirt, photos: Boolean, shown: Boolean, x: Float, foot: Float, high: Float, cell: Float) {
+private fun BoxScope.OnField(p: Player, shirt: Football.Shirt, ball: String, photos: Boolean, shown: Boolean, x: Float, foot: Float, high: Float, cell: Float) {
     val photo = p.photo.takeIf { photos }
     val wide = high * 75 / 64
     if (photo != null) AsyncImage(photo, null, contentScale = ContentScale.Crop, alignment = Alignment.BottomCenter,
@@ -200,7 +234,7 @@ private fun BoxScope.OnField(p: Player, shirt: Football.Shirt, photos: Boolean, 
     // Beside the head: a card at the left, goals at the right and the minute he went off under them (on a shirt: under the sleeve).
     val top = foot - high + 5
     if (shown && (p.yellow || p.red)) Box(Modifier.offset((x - 32).dp, top.dp).size(8.dp, 11.dp).clip(RoundedCornerShape(2.dp)).background(if (p.red) LiveRed else CardYellow))
-    if (shown && p.goals > 0) Text(if (p.goals > 1) "⚽${p.goals}" else "⚽", style = small(11, FontWeight.Bold), color = Ink.Text, maxLines = 1, modifier = Modifier.offset((x + 19).dp, (top - 3).dp))
+    if (shown && p.goals > 0) Text(if (p.goals > 1) "$ball${p.goals}" else ball, style = small(11, FontWeight.Bold), color = Ink.Text, maxLines = 1, modifier = Modifier.offset((x + 19).dp, (top - 3).dp))
     Football.minute(p.off.orEmpty())?.let { Text("↓$it'", style = small(10, FontWeight.Medium), color = Ink.Text, maxLines = 1, modifier = if (photo != null) Modifier.offset((x + 21).dp, (top + 12).dp) else Modifier.offset((x + 17).dp, (foot - 4 - high * 0.39f).dp)) }
 }
 
@@ -254,10 +288,10 @@ private fun Jersey(shirt: Football.Shirt, number: String, modifier: Modifier) {
 
 /** "59'  Slory  for Gürbüz". */
 @Composable
-private fun Change(p: Player, shown: Boolean) {
+private fun Change(p: Player, shown: Boolean, ball: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = MatchSide, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.on.orEmpty(), style = small(12), color = Ink.Muted, modifier = Modifier.width(44.dp), maxLines = 1)
-        Text(listOfNotNull(p.number, p.name).joinToString("  ") + (if (shown && p.goals > 0) "  ⚽" else ""), style = small(12), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(listOfNotNull(p.number, p.name).joinToString("  ") + (if (shown && p.goals > 0) "  $ball" else ""), style = small(12), color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false))
         p.forName?.let { Text(stringResource(R.string.lineup_for, it), style = small(12), color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
