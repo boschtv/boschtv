@@ -402,7 +402,7 @@
     <string name="remove_favorite">Favorilerden çıkar</string>
     <string name="add_favorite">Favorilere ekle</string>
     <string name="programme_info">Program ve yayın bilgisi</string>
-    <string name="version_best">bu ekran için en iyisi</string>
+    <string name="version_language">Hangi dili duyuyorsunuz?</string>
     <string name="no_choice">Bu kanalda seçenek yok</string>
     <string name="minutes_n">%1$d dakika</string>
     <string name="live_badge">CANLI</string>

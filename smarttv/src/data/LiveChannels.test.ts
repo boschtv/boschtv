@@ -8,7 +8,7 @@ import { Texts } from '../ui/Texts'
 import { AppDatabase } from './db/AppDatabase'
 import { ChannelEntity } from './db/Entities'
 import { UserDatabase } from './db/UserDatabase'
-import { COUNTRY, Category, FIRST_COUNTRY, LiveChannels } from './LiveChannels'
+import { ChannelVersion, COUNTRY, Category, FIRST_COUNTRY, LiveChannels } from './LiveChannels'
 import { MemoryStorage, Prefs } from './Prefs'
 
 beforeAll(() => Texts.init('en'))
@@ -129,5 +129,52 @@ describe('LiveChannels versions', () => {
     expect((await live.setting('0/npo1'))!.updatedAt).toBeGreaterThan(0)
     await live.saveSetting('0/npo1', (s) => ({ ...s, version: 'gone' }))
     expect((await live.versions(ch1)).map((v) => v.copy.id)).toEqual([3, 1, 4, 2])
+  })
+
+  const sport = [ch(1, 'Ziggo Sport 2 8K', '0/zs2'), ch(2, 'Ziggo Sport 2 8K', '0/zs2'), ch(3, 'Ziggo Sport 2 4K', '0/zs2'), ch(4, 'Ziggo Sport 2 FHD', '0/zs2')]
+  const ids = (list: ChannelVersion[]) => list.map((v) => v.copy.id)
+
+  it('tells two versions with one name apart, and remembers the very one chosen', async () => {
+    const { live } = await make(sport, () => 3840)
+    const zs2 = (await live.snapshot()).all[0]!
+    expect(live.offered(zs2).map((v) => v.label)).toEqual(['8K', '8K (2)', '4K', 'Full HD'])
+    await live.choose(zs2, live.offered(zs2)[1]!)
+    expect(ids(await live.versions(zs2))).toEqual([2, 1, 3, 4])
+    // Still that one once it is called otherwise, as it sends Full HD.
+    await live.learned(zs2, (await live.versions(zs2))[0]!, 1080, [])
+    expect((await live.versions(zs2))[0]!.copy.id).toBe(2)
+  })
+
+  it('goes by what a version sent once it has played, and keeps that', async () => {
+    const { live, user, db, prefs } = await make(sport, () => 3840)
+    const zs2 = (await live.snapshot()).all[0]!
+    const [eight, , four] = await live.versions(zs2)
+    expect(await live.learned(zs2, eight!, 1080, [])).toBe(true)
+    expect(await live.learned(zs2, eight!, 1080, [])).toBe(false)
+    expect(live.offered(zs2).map((v) => v.label)).toEqual(['Full HD', '8K', '4K', 'Full HD (2)'])
+    // One that has not played is never tried for its name alone; a sharper one that has played goes first.
+    expect(ids(await live.versions(zs2))).toEqual([1, 2, 3, 4])
+    await live.learned(zs2, four!, 2160, [])
+    expect(ids(await live.versions(zs2))).toEqual([3, 2, 1, 4])
+    expect(live.playsFirst(zs2).label).toBe('4K')
+    const again = new LiveChannels(db, user, prefs, () => 3840)
+    expect(ids(await again.versions(zs2))).toEqual([3, 2, 1, 4])
+  })
+
+  it("plays the viewer's language first, and finds the other commentary on the same channel", async () => {
+    const { live } = await make(sport, () => 3840)
+    const zs2 = (await live.snapshot()).all[0]!
+    const [eight, , four, full] = await live.versions(zs2)
+    await live.speaks(zs2, eight!, 'en')
+    expect(ids(await live.versions(zs2))).toEqual([2, 3, 4, 1])
+    await live.speaks(zs2, full!, 'nl')
+    await live.learned(zs2, four!, 2160, ['nl', 'en'])
+    const list = await live.versions(zs2)
+    expect(list[0]!.copy.id).toBe(4)
+    expect(ids(ChannelVersion.otherLanguages(list, list[0]!))).toEqual([1])
+    expect(ids(ChannelVersion.otherLanguages(list, null)).length).toBe(2)
+    await live.speaks(zs2, eight!, null)
+    expect((await live.versions(zs2)).find((v) => v.copy.id === 1)!.languages).toEqual([])
+    expect(await live.spoken()).toEqual(['nl', 'en'])
   })
 })

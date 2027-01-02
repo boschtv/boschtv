@@ -52,6 +52,10 @@ data class StreamStats(
 
 /** A picture that plays this long has really started; one that freezes sooner counts as a failed attempt. */
 private const val STEADY_S = 10
+
+/** An empty guide is looked at again this often (seconds). */
+private const val EMPTY_GUIDE_S = 20
+
 /** With no version left to try, the screen says the channel is down after this many attempts (and goes on trying). */
 private const val GIVE_UP = 6
 /** The wait between attempts from then on: a provider that is asked too often shuts the whole line. */
@@ -319,9 +323,49 @@ class LiveSession(private val c: AppContainer) {
     /** The viewer picked a version: it plays now and is remembered for this channel. */
     fun chooseVersion(v: ChannelVersion) {
         val ch = state.current ?: return
-        scope.launch { c.live.saveSetting(ch.family) { it.copy(version = v.label) } }
+        scope.launch { c.live.choose(ch, v) }
         tune(ch, immediate = true, version = v)
     }
+
+    /** The viewer says what is spoken on the version that plays; the same again takes it back. */
+    fun setSpoken(language: String) {
+        val ch = state.current ?: return
+        val v = state.version ?: return
+        scope.launch { if (c.live.speaks(ch, v, language.takeIf { v.fact.spoken != it })) renew(ch) }
+    }
+
+    /** What is known of the versions changed: their names and languages on the screen follow, what plays stays. */
+    private fun renew(ch: LiveChannel) {
+        if (state.current?.family != ch.family) return
+        state.versions = c.live.offered(ch)
+        state.version = state.versions.firstOrNull { it.copy.id == state.version?.copy?.id } ?: state.version
+    }
+
+    private var learning = ""
+
+    /** Keeps what the version that plays turns out to be. Only of live TV itself: a replay can come from another copy. */
+    private fun learn() {
+        val p = made ?: return
+        val ch = state.current ?: return
+        val v = state.version ?: return
+        if (!state.started || state.buffering || !p.isPlaying || state.behind || state.replay != null || state.elsewhere != null) return
+        val lines = p.videoFormat?.let { nl.boschtv.tv.core.CopyFact.lines(it.width, it.height) } ?: 0
+        if (lines <= 0) return
+        val tracks = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.length > 0 }
+        val spoken = tracks.mapNotNull { nl.boschtv.tv.core.TrackList.spoken(it.getTrackFormat(0).language) }.distinct()
+        val heard = if (spoken.size > 1) spoken else emptyList()
+        // Once for what was seen: a stream in several qualities goes up and down while it plays.
+        val seen = "${ch.family}|${v.copy.id}|$lines|$heard"
+        if (seen == learning) return
+        val more = learning.startsWith("${ch.family}|${v.copy.id}|") && lines < v.fact.lines
+        learning = seen
+        if (more) return
+        scope.launch { if (c.live.learned(ch, v, lines, heard)) renew(ch) }
+    }
+
+    /** The next versions to try, those in the language that was playing first. */
+    private fun left(cur: ChannelVersion?): List<ChannelVersion> =
+        state.versions.filter { it.copy.id !in tried }.let { l -> if (cur == null) l else l.filter { !it.foreignTo(cur) }.ifEmpty { l } }
 
     fun setSize(size: PictureSize) {
         state.size = size
@@ -369,7 +413,7 @@ class LiveSession(private val c: AppContainer) {
         val cur = state.version ?: return
         if (!shown || state.replay != null || cur.copy.id in tried) return
         tried += cur.copy.id
-        val next = state.versions.firstOrNull { it.copy.id !in tried } ?: return retry()
+        val next = left(cur).firstOrNull() ?: return retry()
         android.util.Log.i("BoschTV", "live: ${cur.label} is beyond this box, ${next.label} instead")
         attempt = 0; movedAt = System.currentTimeMillis()
         state.version = next
@@ -387,7 +431,7 @@ class LiveSession(private val c: AppContainer) {
         if (refusals >= 3) {
             ext = containers.first(System.currentTimeMillis())
             state.version?.let { tried += it.copy.id }
-            val next = if (refusals < REFUSALS) state.versions.firstOrNull { it.copy.id !in tried } else null
+            val next = if (refusals < REFUSALS) left(state.version).firstOrNull() else null
             if (next == null) {
                 retryJob?.cancel()
                 state.hint = null
@@ -424,7 +468,7 @@ class LiveSession(private val c: AppContainer) {
         if (attempt >= 3) {
             ext = containers.first(System.currentTimeMillis())   // the other container was no better
             state.version?.let { tried += it.copy.id }
-            val next = state.versions.firstOrNull { it.copy.id !in tried }
+            val next = left(state.version).firstOrNull()
             if (next != null) {
                 attempt = 0; movedAt = System.currentTimeMillis()
                 state.version = next
@@ -448,8 +492,9 @@ class LiveSession(private val c: AppContainer) {
         while (stalls.isNotEmpty() && now - stalls.first() > 120_000) stalls.removeFirst()
         val cur = state.version ?: return
         if (stalls.size < 3 || state.behind || state.replay != null) return
-        val lighter = state.versions.filter { it.tier < cur.tier && it.copy.id !in tried }.maxByOrNull { it.tier }
-            ?: state.versions.firstOrNull { it.tier == cur.tier && it.copy.id != cur.copy.id && it.copy.id !in tried } ?: return
+        val open = left(cur)
+        val lighter = open.filter { it.tier < cur.tier }.maxByOrNull { it.tier }
+            ?: open.firstOrNull { it.tier == cur.tier && it.copy.id != cur.copy.id } ?: return
         stalls.clear()
         tried += cur.copy.id
         movedAt = now
@@ -515,8 +560,9 @@ class LiveSession(private val c: AppContainer) {
         tuneJob?.cancel(); retryJob?.cancel()
         tuneJob = scope.launch {
             if (state.versions.isEmpty() || state.version?.let { ch.has(it.copy.id) } != true) {
+                val versions = c.live.versions(ch)
                 state.versions = c.live.offered(ch)
-                state.version = c.live.versions(ch).firstOrNull { it.copy.archive } ?: c.live.versions(ch).firstOrNull()
+                state.version = versions.firstOrNull { it.copy.archive } ?: versions.firstOrNull()
             }
             val copy = state.version?.copy?.takeIf { it.archive } ?: ch.copies.firstOrNull { it.archive } ?: ch.main
             val minutes = ((p.stop - p.start) / 60_000).toInt().coerceIn(5, 360) + 5
@@ -859,6 +905,24 @@ class LiveSession(private val c: AppContainer) {
         if (state.replay == null) state.problem = null
     }
 
+    /**
+     * Once a second. What is on changed (the next programme began): the banner and the page follow. The guide
+     * is also read when that did not happen yet (the page closed before it was), and now and then while it has
+     * nothing for this channel: it may still be loading.
+     */
+    private suspend fun followGuide() {
+        val ch = state.current ?: return
+        if (tuneJob?.isActive == true) return
+        val on = state.programmes.firstOrNull()
+        val due = state.guideOf != ch.family || if (on != null) on.stop < System.currentTimeMillis() else ++emptyFor % EMPTY_GUIDE_S == 0
+        if (!due) return
+        val found = schedule(ch, 2)
+        if (state.current?.family != ch.family) return
+        state.programmes = found
+        state.guideOf = ch.family
+    }
+    private var emptyFor = 0
+
     /** What plays counts for the stats. */
     private val played = PlayTime(android.os.SystemClock::elapsedRealtime) { channel, ms -> c.scope.launch { c.library.playedLive(channel, ms) } }
 
@@ -877,11 +941,11 @@ class LiveSession(private val c: AppContainer) {
                 played.tick(state.current?.name, shown && counted && made?.isPlaying == true)
                 if (!shown || made == null) { watchedSince = 0; stuckFor = 0; continue }
                 readStats()
+                learn()
                 unstick()
                 soundAgain()
                 steady()
-                // What is on changed (the next programme began): the banner and the page follow.
-                state.programmes.firstOrNull()?.let { if (it.stop < System.currentTimeMillis()) state.current?.let { ch -> state.programmes = schedule(ch, 2) } }
+                followGuide()
                 remember()
             }
         }

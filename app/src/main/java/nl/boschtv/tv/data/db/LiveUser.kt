@@ -19,10 +19,22 @@ data class ChannelSettingEntity(
     @PrimaryKey val family: String,
     /** [nl.boschtv.tv.player.PictureSize] ordinal; 0 is as the channel sends it. */
     val aspect: Int,
-    /** The label of the version chosen ("4K", "Full HD · 50 fps"); null is the best for the screen. */
+    /** The version chosen: what its name says ("4K", "Full HD · 50 fps") and, on a second line, which copy; null is the best for the screen. */
     val version: String?,
     val audio: String?,
     val subtitles: String?,
+    val updatedAt: Long,
+)
+
+/** What was learned of one copy of a channel by playing it, and the language the viewer says it speaks: [nl.boschtv.tv.core.CopyFact]. */
+@Entity(tableName = "copy_facts")
+data class CopyFactEntity(
+    /** The channel's family and the copy's mark ([nl.boschtv.tv.core.ChannelCopies.marks]). */
+    @PrimaryKey val id: String,
+    val lines: Int,
+    /** "nl,en"; empty when it has one sound track. */
+    val heard: String,
+    val spoken: String?,
     val updatedAt: Long,
 )
 
@@ -85,6 +97,9 @@ interface LiveUserDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveSetting(s: ChannelSettingEntity)
     @Query("SELECT * FROM channel_settings WHERE family = :family") suspend fun setting(family: String): ChannelSettingEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveFact(f: CopyFactEntity)
+    @Query("SELECT * FROM copy_facts") suspend fun facts(): List<CopyFactEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveWatch(h: LiveHistoryEntity)
     @Query("SELECT * FROM live_history WHERE profileId = :profile AND family = :family AND start = :start") suspend fun watch(profile: Long, family: String, start: Long): LiveHistoryEntity?

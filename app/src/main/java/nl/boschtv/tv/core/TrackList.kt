@@ -89,6 +89,10 @@ object TrackList {
             ?: tracks.indices.firstOrNull { code(tracks[it].language).let { c -> c == null || c == "und" } }
 
     /** Labels that would read the same get a number: "English", "English 2". */
+    /** "nl" for "nl-BE"; null for a tag that names no language ("und", "qaa"). */
+    fun spoken(tag: String?): String? = tag?.lowercase()?.substringBefore('-')?.substringBefore('_')
+        ?.takeIf { it.length in 2..3 && it !in setOf("und", "unk", "zxx", "mis", "mul") && !(it.length == 3 && it[0] == 'q') }
+
     fun distinct(labels: List<String>): List<String> {
         val seen = HashMap<String, Int>()
         return labels.map { l -> val n = (seen[l] ?: 0) + 1; seen[l] = n; if (n == 1) l else "$l $n" }

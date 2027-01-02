@@ -402,7 +402,7 @@
     <string name="remove_favorite">Aus Favoriten entfernen</string>
     <string name="add_favorite">Zu Favoriten hinzufügen</string>
     <string name="programme_info">Sendungs- und Streaminfo</string>
-    <string name="version_best">am besten für diesen Bildschirm</string>
+    <string name="version_language">Welche Sprache hörst du?</string>
     <string name="no_choice">Auf diesem Sender gibt es keine Auswahl</string>
     <string name="minutes_n">%1$d Minuten</string>
     <string name="live_badge">LIVE</string>

@@ -17,10 +17,21 @@ export interface ChannelSettingEntity {
   family: string
   /** PictureSize ordinal; 0 is as the channel sends it. */
   aspect: number
-  /** The label of the version chosen ("4K", "Full HD · 50 fps"); null is the best for the screen. */
+  /** The version chosen: what its name says ("4K", "Full HD · 50 fps") and, on a second line, which copy; null is the best for the screen. */
   version: string | null
   audio: string | null
   subtitles: string | null
+  updatedAt: number
+}
+
+/** What was learned of one copy of a channel by playing it, and the language the viewer says it speaks: [CopyFact]. */
+export interface CopyFactEntity {
+  /** The channel's family and the copy's mark ([ChannelCopies.marks]). */
+  id: string
+  lines: number
+  /** "nl,en"; empty when it has one sound track. */
+  heard: string
+  spoken: string | null
   updatedAt: number
 }
 
@@ -107,6 +118,16 @@ export class LiveUserDao {
   // SELECT * FROM channel_settings WHERE family = :family
   async setting(family: string): Promise<ChannelSettingEntity | null> {
     return this.db.channelSettingTable.get(family) ?? null
+  }
+
+  // @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveFact(f: CopyFactEntity)
+  async saveFact(f: CopyFactEntity): Promise<void> {
+    this.db.copyFactTable.replace(f)
+  }
+
+  // SELECT * FROM copy_facts
+  async facts(): Promise<CopyFactEntity[]> {
+    return this.db.copyFactTable.values()
   }
 
   // @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveWatch(h: LiveHistoryEntity)

@@ -670,7 +670,7 @@ function LiveControls(p: { activity: LiveActivity; big: boolean; setBig: (big: b
             <>
               {sport.label !== null ? <Action icon={<Icon sym="Leaderboard" size={24} />} label={sport.label} onTap={() => show('sport')} testId="action-sport" /> : null}
               {sport.cameras !== null ? <Action icon={<Icon sym="Videocam" size={24} />} label={t('cameras')} onTap={() => show('cameras')} testId="action-cameras" /> : null}
-              {sport.others.length > 0 ? <Action icon={<Icon sym="SwapHoriz" size={24} />} label={t('others_button')} onTap={() => show('others')} testId="action-others" /> : null}
+              {sport.others.length > 0 || sport.commentary.length > 0 ? <Action icon={<Icon sym="SwapHoriz" size={24} />} label={t('others_button')} onTap={() => show('others')} testId="action-others" /> : null}
               {sport.moments.length > 0 ? <Action icon={<Icon sym="History" size={24} />} label={t('moments')} onTap={() => show('moments')} testId="action-moments" /> : null}
               <Action icon={<Icon sym="Calendar" size={24} />} label={t('tv_guide')} onTap={() => show('guide')} testId="action-guide" />
               <Action icon={<Icon sym="List" size={24} />} label={t('all_channels')} onTap={() => show('channels')} testId="action-channels" />

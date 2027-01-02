@@ -11,6 +11,25 @@ data class CopyQuality(val tier: Int, val labelled: Boolean, val extras: List<St
     val score: Int get() = tier * 10 + (if (labelled) 1 else 0) - (if (backup) 5 else 0)
 }
 
+/**
+ * What is known of a copy beyond its name: the height of the picture it really sends ([lines], 0 until it has
+ * played), the languages of its sound when it has several tracks ([heard]; the tag of a single track is often
+ * the channel's country) and the language the viewer says is spoken ([spoken]).
+ */
+data class CopyFact(val lines: Int = 0, val heard: List<String> = emptyList(), val spoken: String? = null) {
+    val languages: List<String> get() = spoken?.let { listOf(it) } ?: heard
+    /** The picture class as [CopyQuality.tier] has it, 0 when not known. */
+    val tier: Int get() = when { lines <= 0 -> 0; lines >= 2900 -> 5; lines >= 1800 -> 4; lines >= 900 -> 3; lines >= 650 -> 2; else -> 1 }
+
+    /** How it comes in line for a viewer who speaks [home]: theirs by their own word first, one in another language last. */
+    fun rank(home: String?): Int = when { home == null -> 1; spoken == home -> 0; languages.isEmpty() || home in languages -> 1; else -> 2 }
+
+    companion object {
+        /** The height of a picture as a 16:9 one: 3840x1600 is 4K. */
+        fun lines(width: Int, height: Int): Int = maxOf(height, width * 9 / 16)
+    }
+}
+
 /** A channel as the viewer sees it: one name, with every copy the provider lists of it. */
 data class MergedChannel<T>(val key: String, val name: String, val copies: List<T>)
 
@@ -140,18 +159,33 @@ object ChannelCopies {
      * The copies in the order to try them: [preferredTier] (what the viewer last chose) or else the best the
      * screen shows ([maxTier]: Full HD on a Full HD screen, where a 4K copy only costs bandwidth); then the
      * sharper ones that remain, best first. A copy that failed goes to the back of the line, not out of it.
+     * Names promise more than they send ("8K" that is 1080p): the copies that have played ([fact]) are put among
+     * themselves by what they sent, the others keep their place. The language of the viewer ([home]) goes before it all.
      */
-    fun <T> order(copies: List<T>, name: (T) -> String, maxTier: Int, preferredTier: Int? = null): List<T> {
+    fun <T> order(copies: List<T>, name: (T) -> String, maxTier: Int, preferredTier: Int? = null, fact: (T) -> CopyFact = { CopyFact() }, home: String? = null): List<T> {
         val cap = preferredTier ?: maxTier
         val q = copies.associateWith { quality(name(it)) }
         val within = copies.filter { q.getValue(it).tier <= cap }.sortedByDescending { q.getValue(it).score }
         val above = copies.filter { q.getValue(it).tier > cap }.sortedBy { q.getValue(it).score }
-        return within + above
+        val line = within + above
+        val played = line.filter { fact(it).tier > 0 }.sortedBy { fact(it).tier.let { t -> if (t <= cap) -t else t } }.iterator()
+        return line.map { if (fact(it).tier > 0) played.next() else it }.sortedBy { fact(it).rank(home) }
     }
 
-    /** What to call a copy in the choice of versions: "Full HD · HEVC", "4K", "HD · backup". [standard] for a plain name. */
-    fun label(q: CopyQuality, standard: String, backupWord: String): String {
-        val tier = if (!q.labelled) null else when (q.tier) { 5 -> "8K"; 4 -> "4K"; 3 -> "Full HD"; 2 -> "HD"; else -> "SD" }
+    /** What tells copies apart, for the same names again with the next catalog: the name, and which of them with that name. */
+    fun marks(names: List<String>): List<String> = numbered(names) { n, i -> "$n#$i" }
+
+    /** "8K", "8K (2)": two versions that are called the same. */
+    fun apart(labels: List<String>): List<String> = numbered(labels) { l, i -> "$l ($i)" }
+
+    private fun numbered(list: List<String>, next: (String, Int) -> String): List<String> {
+        val seen = HashMap<String, Int>()
+        return list.map { val n = (seen[it] ?: 0) + 1; seen[it] = n; if (n == 1) it else next(it, n) }
+    }
+
+    /** What to call a copy in the choice of versions: "Full HD · HEVC", "4K", "HD · backup". [standard] for a plain name; [real]: what it sent when it played. */
+    fun label(q: CopyQuality, standard: String, backupWord: String, real: Int = 0): String {
+        val tier = if (real == 0 && !q.labelled) null else when (if (real > 0) real else q.tier) { 5 -> "8K"; 4 -> "4K"; 3 -> "Full HD"; 2 -> "HD"; else -> "SD" }
         val parts = listOfNotNull(tier) + q.extras + listOfNotNull(backupWord.takeIf { q.backup })
         return parts.joinToString(" · ").ifBlank { standard }
     }

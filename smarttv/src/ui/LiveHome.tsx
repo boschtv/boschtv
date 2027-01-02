@@ -1628,6 +1628,16 @@ export function useScoreShown(e: SportEvent | null): boolean {
   return e !== null && Scores.visible(e, hide, shown)
 }
 
+/** [languageName] without its brackets: "Dutch". */
+export function languageOnly(code: string): string {
+  return languageName(code)?.replace(/^[()]+|[()]+$/g, '') ?? code
+}
+
+/** What is spoken on a version of a channel: "Dutch", "Dutch, English". */
+export function languageNames(v: { languages: readonly string[] }): string {
+  return v.languages.map(languageOnly).join(', ')
+}
+
 /** "(Nederlands)", "(English)": the language a version is commentated in, in the viewer's own words. */
 export function languageName(code: string | null): string | null {
   if (code == null) return null

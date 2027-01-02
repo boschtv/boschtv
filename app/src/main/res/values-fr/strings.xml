@@ -402,7 +402,7 @@
     <string name="remove_favorite">Retirer des favoris</string>
     <string name="add_favorite">Ajouter aux favoris</string>
     <string name="programme_info">Infos programme et flux</string>
-    <string name="version_best">la meilleure pour cet écran</string>
+    <string name="version_language">Quelle langue entendez-vous ?</string>
     <string name="no_choice">Aucun choix sur cette chaîne</string>
     <string name="minutes_n">%1$d minutes</string>
     <string name="live_badge">DIRECT</string>

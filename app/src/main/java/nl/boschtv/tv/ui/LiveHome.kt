@@ -1053,6 +1053,12 @@ fun scoreShown(e: nl.boschtv.tv.data.sport.SportEvent): Boolean {
     return nl.boschtv.tv.data.sport.Scores.visible(e, hide, shown)
 }
 
+/** [languageName] without its brackets: "Dutch". */
+fun languageOnly(code: String): String = languageName(code)?.trim('(', ')') ?: code
+
+/** What is spoken on a version of a channel: "Dutch", "Dutch, English". */
+fun languageNames(v: nl.boschtv.tv.data.ChannelVersion): String = v.languages.joinToString(", ") { languageOnly(it) }
+
 /** "Nederlands", "English": the language a version is commentated in, in the viewer's own words. */
 fun languageName(code: String?): String? = code?.let {
     val l = java.util.Locale.forLanguageTag(it)

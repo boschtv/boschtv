@@ -12,6 +12,7 @@ import nl.boschtv.tv.core.CameraKind
 import nl.boschtv.tv.core.CameraSet
 import nl.boschtv.tv.core.Cameras
 import nl.boschtv.tv.core.ChannelCopies
+import nl.boschtv.tv.core.CopyFact
 import nl.boschtv.tv.core.ChannelKind
 import nl.boschtv.tv.core.ChannelKinds
 import nl.boschtv.tv.core.ContentPrefs
@@ -20,6 +21,7 @@ import nl.boschtv.tv.ui.title
 import nl.boschtv.tv.data.db.AppDatabase
 import nl.boschtv.tv.data.db.ChannelEntity
 import nl.boschtv.tv.data.db.ChannelSettingEntity
+import nl.boschtv.tv.data.db.CopyFactEntity
 import nl.boschtv.tv.data.db.UserDatabase
 
 /**
@@ -48,7 +50,21 @@ data class LiveChannel(
 data class LiveGroup(val id: String, val name: String, val channels: List<LiveChannel>)
 
 /** One version of a channel in the choice of versions: the copy and what to call it. */
-data class ChannelVersion(val copy: ChannelEntity, val label: String, val tier: Int)
+data class ChannelVersion(val copy: ChannelEntity, val label: String, val tier: Int, val mark: String = copy.name, val fact: CopyFact = CopyFact()) {
+    /** What is spoken, as far as known. */
+    val languages: List<String> get() = fact.languages
+
+    /** Known to be in another language than [v]. */
+    fun foreignTo(v: ChannelVersion): Boolean = languages.isNotEmpty() && v.languages.isNotEmpty() && languages.none { it in v.languages }
+
+    companion object {
+        /** The versions in another language than [now], the best of each language: the same programme with other commentary. */
+        fun otherLanguages(versions: List<ChannelVersion>, now: ChannelVersion?): List<ChannelVersion> {
+            val seen = now?.languages.orEmpty().toMutableSet()
+            return versions.filter { v -> v.copy.id != now?.copy?.id && v.languages.isNotEmpty() && v.languages.none { it in seen } && seen.addAll(v.languages) }
+        }
+    }
+}
 
 /**
  * The channel list with each channel once. Built from the catalog the first time it is asked for after a
@@ -244,31 +260,75 @@ class LiveChannels(private val context: Context, private val db: AppDatabase, pr
         settings[family] = next
     }
 
+    /** What is known of the copies, by family and mark. All of it at once: a line for each version ever played. */
+    @Volatile private var facts: Map<String, CopyFactEntity>? = null
+    /** The viewer's own language, as read by the last [versions]. */
+    @Volatile private var home: String? = null
+
+    private suspend fun facts(): Map<String, CopyFactEntity> =
+        facts ?: withContext(Dispatchers.IO) { user.live().facts().associateBy { it.id } }.also { facts = it }
+
+    private suspend fun saveFact(ch: LiveChannel, v: ChannelVersion, change: (CopyFactEntity) -> CopyFactEntity): Boolean {
+        val id = ch.family + "|" + v.mark
+        val now = facts()[id]
+        val next = change(now ?: CopyFactEntity(id, 0, "", null, 0))
+        if (next == (now ?: CopyFactEntity(id, 0, "", null, 0))) return false
+        val dated = next.copy(updatedAt = System.currentTimeMillis())
+        facts = facts().plus(id to dated)
+        withContext(Dispatchers.IO) { user.live().saveFact(dated) }
+        return true
+    }
+
+    /** What [v] sends, seen while it plays: the height of its picture and the languages of its sound tracks. True when that is new. */
+    suspend fun learned(ch: LiveChannel, v: ChannelVersion, lines: Int, heard: List<String>): Boolean =
+        saveFact(ch, v) { it.copy(lines = lines, heard = heard.joinToString(",")) }
+
+    /** The viewer says which language [v] speaks; null takes it back. */
+    suspend fun speaks(ch: LiveChannel, v: ChannelVersion, language: String?): Boolean = saveFact(ch, v) { it.copy(spoken = language) }
+
+    /** The viewer picked [v]: it plays first on this channel from now on. */
+    suspend fun choose(ch: LiveChannel, v: ChannelVersion) = saveSetting(ch.family) { it.copy(version = label(v.copy) + "\n" + v.mark) }
+
+    /** The languages to choose from for a version: the viewer's own, and English. */
+    suspend fun spoken(): List<String> = (prefs.content().steps.map { it.iso } + "en").distinct()
+
+    private fun all(ch: LiveChannel): List<ChannelVersion> {
+        val marks = ChannelCopies.marks(ch.copies.map { it.name })
+        return ch.copies.mapIndexed { i, it ->
+            val fact = facts?.get(ch.family + "|" + marks[i])?.let { f -> CopyFact(f.lines, f.heard.split(',').filter { l -> l.isNotEmpty() }, f.spoken) } ?: CopyFact()
+            ChannelVersion(it, label(it, fact.tier), ChannelCopies.quality(it.name).tier, marks[i], fact)
+        }
+    }
+
     /**
-     * The versions of a channel in the order to try them: the one chosen before (by its label, so it is
-     * still found after another provider), else the best this screen shows, then the rest. When one fails
-     * the player moves on to the next.
+     * The versions of a channel in the order to try them: the one chosen before (that very copy, or after
+     * another provider one that is called the same), else the viewer's language and then the best this screen
+     * shows, then the rest. When one fails the player moves on to the next.
      */
     suspend fun versions(ch: LiveChannel): List<ChannelVersion> {
-        val chosen = setting(ch.family)?.version
-        val labelled = ch.copies.map { ChannelVersion(it, label(it), ChannelCopies.quality(it.name).tier) }
-        val ordered = ChannelCopies.order(labelled, { it.copy.name }, screenTier)
-        val first = chosen?.let { c -> ordered.firstOrNull { it.label == c } }
+        facts()
+        home = prefs.content().home.spoken.iso
+        // Put in order as the provider lists them (as [playsFirst] does), then named as they are offered.
+        val named = offered(ch).associateBy { it.copy.id }
+        val ordered = ChannelCopies.order(all(ch), { it.copy.name }, screenTier, fact = { it.fact }, home = home).map { named[it.copy.id] ?: it }
+        val chosen = setting(ch.family)?.version ?: return ordered
+        val first = ordered.firstOrNull { it.mark == chosen.substringAfter('\n', "") } ?: ordered.firstOrNull { label(it.copy) == chosen.substringBefore('\n') }
         return if (first == null) ordered else listOf(first) + (ordered - first)
     }
 
     /** The version that plays when nothing was chosen: the best this screen shows (what the channel list tags it with). */
-    fun playsFirst(ch: LiveChannel): ChannelVersion =
-        ChannelCopies.order(ch.copies.map { ChannelVersion(it, label(it), ChannelCopies.quality(it.name).tier) }, { it.copy.name }, screenTier).first()
+    fun playsFirst(ch: LiveChannel): ChannelVersion = ChannelCopies.order(all(ch), { it.copy.name }, screenTier, fact = { it.fact }, home = home).first()
 
-    /** The versions as they are offered to choose from: best first. */
-    fun offered(ch: LiveChannel): List<ChannelVersion> =
-        ch.copies.map { ChannelVersion(it, label(it), ChannelCopies.quality(it.name).tier) }
-            .sortedByDescending { ChannelCopies.quality(it.copy.name).score }
+    /** The versions as they are offered to choose from: best first, each with a name of its own. */
+    fun offered(ch: LiveChannel): List<ChannelVersion> {
+        val list = ChannelCopies.order(all(ch), { it.copy.name }, 5, fact = { it.fact })
+        return ChannelCopies.apart(list.map { it.label }).mapIndexed { i, l -> list[i].copy(label = l) }
+    }
 
-    fun label(copy: ChannelEntity): String = ChannelCopies.label(
+    fun label(copy: ChannelEntity, real: Int = 0): String = ChannelCopies.label(
         ChannelCopies.quality(copy.name),
         nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.version_standard),
         nl.boschtv.tv.ui.Texts.get(nl.boschtv.tv.R.string.version_backup),
+        real,
     )
 }

@@ -76,6 +76,61 @@ test.describe('on a TV', () => {
     await page.screenshot({ path: SHOTS + 'before.png' })
   })
 
+  test('two commentaries on one channel: said once at Version, then a button away', async ({ page }) => {
+    await page.goto('/#bench/live?channel=2001')
+    await plays(page)
+    const settings = page.getByTestId('live-settings')
+    const versions = async () => {
+      // The green button opens the versions.
+      await page.evaluate(() => {
+        for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { keyCode: 404, bubbles: true } as KeyboardEventInit))
+      })
+      await expect(settings).toContainText('Which language do you hear?', { ignoreCase: true })
+      await page.waitForTimeout(600)
+    }
+    const pick = async (text: RegExp) => {
+      for (let i = 0; i < 8 && !text.test((await settings.locator('[data-focused]').textContent()) ?? ''); i++) {
+        await page.keyboard.press('ArrowDown')
+        await page.waitForTimeout(150)
+      }
+      await expect(settings.locator('[data-focused]')).toContainText(text)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(500)
+    }
+    await versions()
+    await page.screenshot({ path: SHOTS + 'version.png' })
+    await expect(settings.getByText('English')).toHaveCount(1)
+    await pick(/^English/)
+    // Said of this one: from now on the version itself carries it, and what plays went on.
+    await expect(settings.getByText('English')).toHaveCount(2)
+    await page.screenshot({ path: SHOTS + 'version-said.png' })
+    // To the other version: the first has a button of its own there.
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp')
+    await page.waitForTimeout(300)
+    if (((await settings.locator('[data-focused]').textContent()) ?? '').indexOf('English') >= 0) await page.keyboard.press('ArrowDown')
+    await expect(settings.locator('[data-focused]')).not.toContainText('English')
+    await page.keyboard.press('Enter')
+    await expect(settings).toHaveCount(0)
+    await plays(page)
+    await page.waitForTimeout(1_500)
+    await page.keyboard.press('Enter')
+    await expect(focused(page)).toHaveAttribute('aria-label', 'Pause')
+    await page.keyboard.press('ArrowDown')
+    for (let i = 0; i < 6 && (await focused(page).getAttribute('aria-label')) !== 'Other channels'; i++) {
+      await page.keyboard.press('ArrowRight')
+      await page.waitForTimeout(150)
+    }
+    await expect(focused(page)).toHaveAttribute('aria-label', 'Other channels')
+    await page.keyboard.press('Enter')
+    const panel = page.getByTestId('live-others')
+    await expect(panel.locator('[data-focused]')).toContainText('English')
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: SHOTS + 'commentary.png' })
+    await page.keyboard.press('Enter')
+    await expect(panel).toHaveCount(0)
+    await plays(page)
+  })
+
   test('a refused channel is left alone, and the other channels open by themselves', async ({ page }) => {
     const asked = await refuse(page, 2007)
     await page.goto('/#bench/live?channel=2007&match=1')
@@ -146,6 +201,36 @@ test.describe('on a phone', () => {
     await expect(panel.getByTestId('option-other').first()).toBeVisible()
     await page.waitForTimeout(600)
     await page.screenshot({ path: SHOTS + 'phone-big.png' })
+  })
+
+  test('two commentaries on one channel, said at Version and listed with the other channels', async ({ page }) => {
+    await page.goto('/#bench/live?channel=2001&app=1')
+    await expect(page.getByTestId('live-video')).toHaveCount(1, { timeout: 30_000 })
+    await plays(page)
+    const sheet = page.getByTestId('phone-options-sheet')
+    const menu = (line: string) =>
+      expect(async () => {
+        if (!(await sheet.isVisible())) {
+          const b = (await page.getByTestId('live-video').boundingBox())!
+          await page.touchscreen.tap(b.x + 24, b.y + b.height / 2)
+          await page.getByTestId('phone-options').tap({ timeout: 1_500 })
+        }
+        await sheet.getByTestId(line).tap({ timeout: 1_500 })
+      }).toPass({ timeout: 20_000 })
+    const versions = page.getByTestId('phone-versions')
+    await menu('menu-versions')
+    await versions.getByTestId('option-spoken').filter({ hasText: 'English' }).tap()
+    await expect(versions.getByTestId('option-version').filter({ hasText: 'English' })).toHaveCount(1)
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: SHOTS + 'phone-version.png' })
+    await versions.getByTestId('option-version').filter({ hasNotText: 'English' }).first().tap()
+    await expect(versions).toHaveCount(0)
+    await plays(page)
+    await menu('menu-others')
+    const panel = page.getByTestId('phone-others')
+    await expect(panel.getByTestId('option-commentary')).toContainText('English')
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: SHOTS + 'phone-commentary.png' })
   })
 
   test('before kick-off: the match, and when its line-ups come', async ({ page }) => {

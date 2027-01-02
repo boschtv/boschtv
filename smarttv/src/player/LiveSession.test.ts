@@ -2,6 +2,7 @@
 // replays, skipping, holding the one stream, counting as watching, and the track lists.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppContainer } from '../App'
+import { CopyFact } from '../core/ChannelCopies'
 import { ChannelEntity, type ProgrammeEntity } from '../data/db/Entities'
 import type { ChannelSettingEntity } from '../data/db/LiveUser'
 import { ChannelVersion, LiveChannel, Snapshot } from '../data/LiveChannels'
@@ -9,7 +10,7 @@ import { Watching } from '../data/Watching'
 import { Source } from '../data/xtream/Xtream'
 import { MutableStateFlow } from '../kit/flow'
 import { t, Texts } from '../ui/Texts'
-import { track, type PlayerError } from './engine/Engine'
+import { track, type PlayerError, type VideoFormat } from './engine/Engine'
 import { FakeEngine } from './engine/FakeEngine'
 import { CLIP_LAG_MS, LiveSession, PictureSize } from './LiveSession'
 
@@ -25,14 +26,17 @@ const a2 = copy(2, 'A HD', true)
 const b1 = copy(3, 'B HD', false)
 const A = new LiveChannel('a', 'A', null, [a1, a2], 1, ['g'])
 const B = new LiveChannel('b', 'B', null, [b1], 2, ['g'])
+/** What the viewer said is spoken, by copy. */
+const spoken = new Map<number, string | null>()
 const versionsOf = (ch: LiveChannel) =>
-  ch.copies.map((it) => new ChannelVersion(it, it.name.split(' ')[1] as string, it.name.indexOf('FHD') >= 0 ? 3 : 2))
+  ch.copies.map((it) => new ChannelVersion(it, it.name.split(' ')[1] as string, it.name.indexOf('FHD') >= 0 ? 3 : 2, it.name, new CopyFact(0, [], spoken.get(it.id) ?? null)))
 
 const network: PlayerError = { kind: 'network', message: 'dropped' }
 
 function container() {
   const settings = new Map<string, ChannelSettingEntity>()
   const saved: unknown[] = []
+  const learned: unknown[][] = []
   const programmes: ProgrammeEntity[] = []
   const c = {
     live: {
@@ -41,6 +45,15 @@ function container() {
       broadcastOf: async () => null,
       offered: (ch: LiveChannel) => versionsOf(ch),
       setting: async (family: string) => settings.get(family) ?? null,
+      learned: async (ch: LiveChannel, v: ChannelVersion, lines: number, heard: readonly string[]) => {
+        learned.push([ch.family, v.copy.id, lines, heard.join(',')])
+        return true
+      },
+      speaks: async (_ch: LiveChannel, v: ChannelVersion, l: string | null) => {
+        spoken.set(v.copy.id, l)
+        return true
+      },
+      choose: async (ch: LiveChannel, v: ChannelVersion) => c.live.saveSetting(ch.family, (it: ChannelSettingEntity) => ({ ...it, version: v.label })),
       saveSetting: async (family: string, change: (s: ChannelSettingEntity) => ChannelSettingEntity) => {
         settings.set(family, change(settings.get(family) ?? { family, aspect: 0, version: null, audio: null, subtitles: null, updatedAt: 0 }))
       },
@@ -61,7 +74,7 @@ function container() {
     profiles: { id: async () => 1 },
     liveLibrary: { changed: () => {} },
   }
-  return { c: c as unknown as AppContainer, settings, saved, programmes }
+  return { c: c as unknown as AppContainer, settings, saved, learned, programmes }
 }
 
 describe('LiveSession', () => {
@@ -76,6 +89,7 @@ describe('LiveSession', () => {
 
   beforeEach(async () => {
     vi.useFakeTimers()
+    spoken.clear()
     vi.setSystemTime(new Date('2026-12-17T20:00:00Z'))
     Texts.init('en')
     engine = new FakeEngine()
@@ -120,6 +134,43 @@ describe('LiveSession', () => {
     // Watching a programme from its start is a stream of its own.
     session.replay(B, { channelId: 3, start: Date.now() - 3600_000, stop: Date.now(), title: 'News', subtitle: null } as ProgrammeEntity)
     expect(session.state.started.value).toBe(false)
+  })
+
+  it('learnsWhatAVersionSendsWhileItPlaysLive', async () => {
+    const wide = (width: number, height: number) => {
+      engine.flows.videoFormat.value = { width, height } as VideoFormat
+    }
+    wide(1920, 1080)
+    await run(1000)
+    expect(fixture.learned).toEqual([]) // still loading: the format can be of the stream before
+    engine.state('ready')
+    await run(3000)
+    expect(fixture.learned).toEqual([['a', 1, 1080, '']])
+    engine.flows.tracks.value = {
+      audio: [track('audio', '1', { language: 'nl-NL', selected: true }), track('audio', '2', { language: 'en' }), track('audio', '3', { language: 'und' })],
+      video: [],
+      text: [],
+    }
+    await run(1000)
+    expect(fixture.learned[1]).toEqual(['a', 1, 1080, 'nl,en'])
+    // A replay can come from another copy.
+    session.replay(A, { channelId: 1, start: Date.now() - 3600_000, stop: Date.now(), title: 'News', subtitle: null } as ProgrammeEntity)
+    await run(100)
+    wide(1280, 720)
+    engine.state('ready')
+    await run(2000)
+    expect(fixture.learned.length).toBe(2)
+  })
+
+  it('theLanguageSaidOfAVersionShowsAtOnceAndTheSameAgainTakesItBack', async () => {
+    engine.state('ready')
+    session.setSpoken('nl')
+    await run()
+    expect(session.state.version.value?.languages).toEqual(['nl'])
+    session.setSpoken('nl')
+    await run()
+    expect(session.state.version.value?.languages).toEqual([])
+    expect(opened().length).toBe(1)
   })
 
   it('zapsWithAPauseAndRemembersThePrevious', async () => {
@@ -347,6 +398,31 @@ describe('LiveSession', () => {
     await run()
     expect(session.state.replay.value).toBeNull()
     expect(opened()[opened().length - 1]).not.toContain('/timeshift/')
+  })
+
+  it('theGuideIsReadLaterWhenThePageClosedBeforeItWas', async () => {
+    const on = { channelId: 1, start: Date.now() - 10_000, stop: Date.now() + 3600_000, title: 'On now', subtitle: null } as ProgrammeEntity
+    fixture.programmes.push(on)
+    session.tune(B, true)
+    session.detach(host)
+    await run()
+    session.state.guideOf = 'a'
+    session.state.programmes.value = []
+    session.attach(host)
+    await run()
+    engine.state('ready')
+    await run(1000)
+    expect(session.state.programmes.value.map((it) => it.title)).toEqual(['On now'])
+    expect(session.state.guideOf).toBe('b')
+  })
+
+  it('anEmptyGuideIsLookedAtAgain', async () => {
+    engine.state('ready')
+    await run(2000)
+    expect(session.state.programmes.value).toEqual([])
+    fixture.programmes.push({ channelId: 1, start: Date.now() - 10_000, stop: Date.now() + 3600_000, title: 'On now', subtitle: null } as ProgrammeEntity)
+    await run(21_000)
+    expect(session.state.programmes.value.map((it) => it.title)).toEqual(['On now'])
   })
 
   it('behindLiveTheProgrammeOnScreenIsTheOneOfThatMoment', async () => {
