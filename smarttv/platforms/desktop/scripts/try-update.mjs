@@ -54,11 +54,13 @@ if (!existsSync(page)) {
   writeFileSync(page, '<!doctype html><title>BoschTV</title>')
 }
 
+// CSC_FOR_PULL_REQUEST: electron-builder leaves a pull request's Mac app unsigned, which the updater rightly
+// refuses. There is no certificate to protect: a release is signed ad hoc too.
 function make(version) {
   const r = spawnSync(process.execPath, ['scripts/package.mjs', k.build], {
     cwd: here,
     stdio: ['ignore', 'ignore', 'inherit'],
-    env: { ...process.env, PACKAGE_VERSION: version, PACKAGE_DATA_NAME: NAME, UPDATE_BASE: `http://127.0.0.1:${PORT}/releases` },
+    env: { ...process.env, CSC_FOR_PULL_REQUEST: 'true', PACKAGE_VERSION: version, PACKAGE_DATA_NAME: NAME, UPDATE_BASE: `http://127.0.0.1:${PORT}/releases` },
   })
   if (r.status !== 0) throw new Error('packaging failed')
   const to = join(tmp, version + '-' + k.file)
@@ -97,7 +99,7 @@ const how = {
       execFileSync(file, ['/S'])
       away(windowsApp(), flags)
     },
-    version: () => execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Item '${windowsApp()}').VersionInfo.ProductVersion`], { encoding: 'utf8' }).trim().replace(/^(\d+\.\d+\.\d+)\.0$/, '$1'),
+    version: () => windowsApp() && execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Item '${windowsApp()}').VersionInfo.ProductVersion`], { encoding: 'utf8' }).trim().replace(/^(\d+\.\d+\.\d+)\.0$/, '$1'),
     runs: () => execFileSync('tasklist', ['/FI', 'IMAGENAME eq BoschTV.exe'], { encoding: 'utf8' }).includes('BoschTV.exe'),
     stop: () => spawnSync('taskkill', ['/F', '/IM', 'BoschTV.exe']),
   },
@@ -136,6 +138,7 @@ async function inPage(expression) {
   const socket = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((ok, no) => ((socket.onopen = ok), (socket.onerror = no)))
   return new Promise((ok, no) => {
+    setTimeout(() => no(new Error('no answer within 120 s to: ' + expression)), 120_000).unref()
     socket.onmessage = (m) => {
       const { id, result } = JSON.parse(m.data)
       if (id === 1) ok(result.exceptionDetails ? { thrown: result.exceptionDetails.exception?.description } : result.result.value)
@@ -170,7 +173,7 @@ try {
   if (found?.version !== NEW) throw new Error('the old version did not find the new one')
   if (how.version() !== OLD) throw new Error('the old version is not what was installed')
   const began = Date.now()
-  const answer = await inPage('boschtvDesktop.update.install(() => {})')
+  const answer = await inPage('boschtvDesktop.update.install((p) => { window.updateProgress = p })')
   console.log('install: ' + JSON.stringify(answer))
   // 'closed' or null: the app is ending. Anything else is what went wrong.
   if (answer !== 'closed' && answer != null) throw new Error('the app did not install it')
@@ -189,7 +192,15 @@ try {
 } catch (e) {
   failed = e
 }
-if (failed) console.error(failed)
+if (failed) {
+  console.error(failed)
+  // How far it got.
+  const look = (what, get) => Promise.race([Promise.resolve().then(get), sleep(10_000).then(() => 'no answer')]).then((r) => console.error(what + ': ' + r), (e) => console.error(what + ': ' + e.message))
+  await look('installed', () => how.version())
+  await look('update folder', () => (existsSync(join(kept, 'update')) ? readdirSync(join(kept, 'update')).map((f) => f + ' ' + statSync(join(kept, 'update', f)).size).join(', ') : 'gone'))
+  await look('programs', () => (process.platform === 'win32' ? execFileSync('tasklist', { encoding: 'utf8' }) : execFileSync('ps', ['-eo', 'pid,ppid,stat,args'], { encoding: 'utf8' })).split('\n').filter((l) => /boschtv|kill -0|dpkg|pkexec/i.test(l)).map((l) => '\n  ' + l.slice(0, 200)).join(''))
+  await look('progress', () => inPage('String(window.updateProgress)'))
+}
 how.stop()
 server.close()
 await sleep(2000)

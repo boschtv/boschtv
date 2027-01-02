@@ -151,7 +151,7 @@ jobs:
           - { os: ubuntu-latest, kind: appimage }
           - { os: ubuntu-latest, kind: deb }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: smarttv/platforms/desktop
